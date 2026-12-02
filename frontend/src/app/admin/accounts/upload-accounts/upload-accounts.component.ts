@@ -9,16 +9,16 @@ import {
   ViewChild,
   ViewChildren,
 } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription /* , finalize */ } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { AccountService, AlertService } from 'src/app/services';
 
 @Component({
   selector: 'app-upload-accounts',
-  standalone: false,
   templateUrl: './upload-accounts.component.html',
   styleUrls: ['./upload-accounts.component.less'],
+  imports: [RouterLink],
 })
 export class UploadAccountsComponent implements OnInit, AfterViewInit {
   @ViewChildren('progressFile') progressChildren!: QueryList<ElementRef>;

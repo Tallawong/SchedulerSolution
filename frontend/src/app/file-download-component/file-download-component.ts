@@ -12,11 +12,9 @@ import { FileDownloadService } from '../services/file-service/file-download-serv
         <label for="fileId">File ID or name:</label>
         <input id="fileId" [formField]="downloadForm.fileId" />
       </div>
-      <button type="submit" [disabled]="!fileUrl || downloadForm().invalid()">
-        Download File
-      </button>
+      <button type="submit" [disabled]="!fileUrl || downloadForm().invalid()">Download File</button>
     </form>
-  `
+  `,
 })
 export class FileDownloadComponent {
   // Base API URL, e.g. /api/files/download; the file ID is appended as a path segment.
@@ -25,7 +23,7 @@ export class FileDownloadComponent {
   private fileService = inject(FileDownloadService);
 
   fileModel = signal({
-    fileId: ''
+    fileId: '',
   });
 
   downloadForm = form(this.fileModel, (path) => {
@@ -46,7 +44,7 @@ export class FileDownloadComponent {
       next: (blob) => {
         this.triggerBrowserDownload(blob, this.fileName || resolvedFileId);
       },
-      error: (err) => console.error('Download failed:', err)
+      error: (err) => console.error('Download failed:', err),
     });
   }
 

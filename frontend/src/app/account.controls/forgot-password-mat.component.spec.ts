@@ -44,9 +44,10 @@ describe('ForgotPasswordMatComponent', () => {
     expect(component.success).toBe('Please check your email for password reset instructions');
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="alertdialog"] #fp-mat-confirmation-message').textContent).toBe(
-      'Please check your email for password reset instructions',
-    );
+    expect(
+      fixture.nativeElement.querySelector('[role="alertdialog"] #fp-mat-confirmation-message')
+        .textContent,
+    ).toBe('Please check your email for password reset instructions');
     expect(fixture.nativeElement.querySelector('form')).toBeNull();
     expect(submitted).toHaveBeenCalledOnce();
     component.onSubmit();
@@ -73,5 +74,4 @@ describe('ForgotPasswordMatComponent', () => {
     expect(fixture.nativeElement.querySelector('form')).not.toBeNull();
     expect(component.loading).toBe(false);
   });
-
 });

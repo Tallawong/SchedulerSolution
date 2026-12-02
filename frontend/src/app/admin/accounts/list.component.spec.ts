@@ -48,7 +48,13 @@ describe('ListComponent schedule actions', () => {
         { provide: AlertService, useValue: { clear: vi.fn(), error: alertError } },
         {
           provide: NgbModal,
-          useValue: { open: vi.fn().mockReturnValue({ componentInstance: {}, result: Promise.resolve(), close: vi.fn() }) },
+          useValue: {
+            open: vi.fn().mockReturnValue({
+              componentInstance: {},
+              result: Promise.resolve(),
+              close: vi.fn(),
+            }),
+          },
         },
       ],
     }).compileComponents();
@@ -65,10 +71,15 @@ describe('ListComponent schedule actions', () => {
     fixture.detectChanges();
   }
 
-  function buttons(): { modify: HTMLButtonElement; view: HTMLButtonElement; generate: HTMLButtonElement } {
+  function buttons(): {
+    modify: HTMLButtonElement;
+    view: HTMLButtonElement;
+    generate: HTMLButtonElement;
+  } {
     return {
-      modify: Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
-        .find((button) => button.textContent?.includes('Mod. Schedules'))!,
+      modify: Array.from(
+        fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
+      ).find((button) => button.textContent?.includes('Mod. Schedules'))!,
       view: fixture.nativeElement.querySelector('button[title="View Schedules in .pdf format"]'),
       generate: fixture.nativeElement.querySelector('button[title="Generate Schedules"]'),
     };
@@ -79,7 +90,9 @@ describe('ListComponent schedule actions', () => {
     generateSchedules.mockReturnValue(generation);
     getAllDates.mockReturnValue(of(availableDates));
     render();
-    const deleteButton: HTMLButtonElement = fixture.nativeElement.querySelector('button[title="Delete Accounts"]');
+    const deleteButton: HTMLButtonElement = fixture.nativeElement.querySelector(
+      'button[title="Delete Accounts"]',
+    );
     expect(deleteButton.disabled).toBe(true);
 
     component.accounts.set([new Account()]);

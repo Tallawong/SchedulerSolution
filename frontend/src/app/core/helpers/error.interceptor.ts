@@ -16,8 +16,11 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         // while the original logout request is still being processed.
         // A 403 means the account is authenticated but not permitted to use
         // this endpoint. It must not discard the user's session.
-        if (err.status === 401 && accountService.accountValue &&
-            !req.url.split('?')[0].endsWith('/Accounts/revoke-token')) {
+        if (
+          err.status === 401 &&
+          accountService.accountValue &&
+          !req.url.split('?')[0].endsWith('/Accounts/revoke-token')
+        ) {
           accountService.logout();
         }
         // dump the raw parsed response body so backend validation details aren't lost to console collapsing

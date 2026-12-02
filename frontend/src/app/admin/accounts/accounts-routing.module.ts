@@ -13,13 +13,11 @@ const routes: Routes = [
   { path: '', component: ListComponent },
   {
     path: 'add-edit',
-    loadChildren: () =>
-      import('./add.edit/add.edit.module').then(
-        (x) => x.AddEditModule,
-      ),
+    loadChildren: () => import('./add.edit/add.edit.module').then((x) => x.AddEditModule),
   },
   {
-    path: 'import-accounts', component:  UploadAccountsComponent
+    path: 'import-accounts',
+    component: UploadAccountsComponent,
   },
   {
     path: 'import-timeslots-tasks',

@@ -1,6 +1,6 @@
 import { AfterViewInit, Component, Inject, OnInit } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { first } from 'rxjs/operators';
 import { MustMatch } from 'src/app/core/helpers';
 
@@ -12,11 +12,32 @@ import { Constants } from 'src/app/core/helpers/constants';
 import { firstValueFrom } from 'rxjs';
 import { ColorConfig, TestService } from 'src/app/services/test/test.service';
 import { USERS_SERVICE_CONFIG_TOKEN } from 'src/app/services/test/test.tokens';
+import { NgClass } from '@angular/common';
+import { MatFormField, MatLabel, MatHint, MatSuffix, MatError } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
+import {
+  MatDatepickerInput,
+  MatDatepickerToggle,
+  MatDatepicker,
+} from '@angular/material/datepicker';
 
 @Component({
-  standalone: false,
   templateUrl: './add-edit.component.html',
   styleUrls: ['./add-edit.component.less'],
+  imports: [
+    ReactiveFormsModule,
+    NgClass,
+    MatFormField,
+    MatLabel,
+    MatInput,
+    MatDatepickerInput,
+    MatHint,
+    MatDatepickerToggle,
+    MatSuffix,
+    MatDatepicker,
+    MatError,
+    RouterLink,
+  ],
 })
 export class AddEditComponent implements OnInit, AfterViewInit {
   DATE_FORMAT = Constants.dateFormat;

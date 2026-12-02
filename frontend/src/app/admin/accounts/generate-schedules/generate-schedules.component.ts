@@ -7,7 +7,7 @@ import {
   QueryList,
   ViewChildren,
 } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { toDateTime } from '../../../core/helpers/date-time';
 import { Subscription /* , first */ } from 'rxjs';
@@ -18,12 +18,21 @@ import { User } from 'src/app/entities/user';
 import { AccountService, AlertService } from 'src/app/services';
 import { Constants } from 'src/app/core/helpers/constants';
 import { FunctionScheduleComponent } from '../function-schedule/function-schedule.component';
+import { ScheduleDateTimeComponent } from '../../../core/controls/schedule-date-time/schedule-date-time.component';
+import { NgClass } from '@angular/common';
+import { OrderByDateOrFunctionPipe } from '../../../application-pipes-module/order-by-date-or-function.pipe';
 
 @Component({
-  standalone: false,
   selector: 'app-generate-schedules',
   templateUrl: './generate-schedules.component.html',
   styleUrls: ['./generate-schedules.component.less'],
+  imports: [
+    ReactiveFormsModule,
+    ScheduleDateTimeComponent,
+    NgClass,
+    FunctionScheduleComponent,
+    OrderByDateOrFunctionPipe,
+  ],
 })
 export class GenerateSchedulesComponent implements OnInit, AfterViewInit {
   @ViewChildren('functionSchedule') functionComponents!: QueryList<FunctionScheduleComponent>;

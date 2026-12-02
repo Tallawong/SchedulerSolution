@@ -110,8 +110,12 @@ export class ForgotPasswordComponent implements OnInit {
     if (input) {
       const [year, month, day] = input.split('-').map(Number);
       const d = new Date(year, month - 1, day);
-      if (isNaN(d.getTime()) || d.getFullYear() !== year ||
-          d.getMonth() + 1 !== month || d.getDate() !== day) {
+      if (
+        isNaN(d.getTime()) ||
+        d.getFullYear() !== year ||
+        d.getMonth() + 1 !== month ||
+        d.getDate() !== day
+      ) {
         this.dobDate = null;
         this.model.dob = '';
       } else {

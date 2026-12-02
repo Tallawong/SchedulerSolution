@@ -79,10 +79,12 @@ export class ForgotPasswordMatComponent implements OnInit {
     const dob = this.formatDob(dobValue);
     this.accountService
       .forgotPassword({ email, dob })
-      .pipe(finalize(() => {
-        this.loading = false;
-        this.changeDetectorRef.markForCheck();
-      }))
+      .pipe(
+        finalize(() => {
+          this.loading = false;
+          this.changeDetectorRef.markForCheck();
+        }),
+      )
       .subscribe({
         next: () => {
           this.success = 'Please check your email for password reset instructions';

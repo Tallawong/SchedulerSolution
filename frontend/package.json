@@ -7,7 +7,7 @@
     "start:dev": "ng serve --host=localhost --ssl --ssl-cert \"./ssl/cert-from-pfx.pem\" --ssl-key \"./ssl/key-from-pfx.pem\" --configuration development",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "vitest",
+    "test": "ng test --debug",
     "test:debug": "node --inspect-brk --enable-source-maps ./node_modules/vitest/vitest.mjs run --maxWorkers=1",
     "test:debug:login-prompt": "node --inspect-brk --enable-source-maps ./node_modules/vitest/vitest.mjs run src/app/account.controls/login-prompt.component.spec.ts --maxWorkers=1",
     "test:ng:login-prompt": "ng test --include src/app/account.controls/login-prompt.component.spec.ts --watch=false",
@@ -19,7 +19,7 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "test:ci": "npm run test",
-    "prettier": "prettier \"src/**/*.{ts,html,css,scss,less,json}\""
+    "prettier": "prettier \"src/**/*.{ts,html,css,scss,less,json}\" --write"
   },
   "private": true,
   "packageManager": "npm@11.16.0",
@@ -58,6 +58,7 @@
     "@types/express": "^5.0.1",
     "@types/luxon": "^3.0.0",
     "@types/node": "^20.17.19",
+    "@vitest/ui": "^5.1.2",
     "eslint": "^10.11.0",
     "globals": "^17.12.0",
     "jsdom": "^28.0.0",
@@ -65,6 +66,7 @@
     "prettier": "^3.9.9",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.71.0",
+    "vite": "^8.4.0",
     "vitest": "^4.1.12"
   }
 }

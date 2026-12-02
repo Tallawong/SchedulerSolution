@@ -5,7 +5,6 @@ import { Constants } from 'src/app/core/helpers/constants';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatTableModule } from '@angular/material/table';
-import { MaterialModule } from 'src/app/material/material.module';
 
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { provideLuxonDateAdapter } from '@angular/material-luxon-adapter';
@@ -30,13 +29,10 @@ const CUSTOM_LUXON_FORMATS = {
 };
 
 @NgModule({
-  declarations: [AddEditComponent],
   imports: [
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
-
-    MaterialModule,
     MatCardModule,
     MatInputModule,
     MatTableModule,
@@ -44,6 +40,7 @@ const CUSTOM_LUXON_FORMATS = {
     MatFormFieldModule,
     RouterModule,
     AddEditRoutingModule,
+    AddEditComponent,
   ],
   exports: [
     /* CommonModule,

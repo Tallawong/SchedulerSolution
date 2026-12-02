@@ -1,16 +1,32 @@
 import { Component, OnInit, ViewChild } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { TimeHandler } from '../core/helpers/time.handler';
-import { MatDatepicker } from '@angular/material/datepicker';
+import {
+  MatDatepicker,
+  MatDatepickerInput,
+  MatDatepickerToggle,
+} from '@angular/material/datepicker';
 import { Constants } from '../core/helpers/constants';
 import { DateTime } from 'luxon';
 import { toDateTime } from '../core/helpers/date-time';
+import { MatFormField, MatLabel, MatHint, MatSuffix } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
 
 @Component({
-  standalone: false,
   selector: 'app-dob',
   templateUrl: './dob.component.html',
   styleUrls: ['./dob.component.less'],
+  imports: [
+    ReactiveFormsModule,
+    MatFormField,
+    MatLabel,
+    MatInput,
+    MatDatepickerInput,
+    MatHint,
+    MatDatepickerToggle,
+    MatSuffix,
+    MatDatepicker,
+  ],
 })
 export class DOBComponent implements OnInit {
   @ViewChild(MatDatepicker) datepicker!: MatDatepicker<DateTime>;

@@ -19,8 +19,7 @@ describe('App', () => {
     logoutCalls = 0;
     account = new BehaviorSubject<Account | null>(null);
     await TestBed.configureTestingModule({
-      imports: [CommonModule, RouterModule.forRoot([]), AlertStubComponent],
-      declarations: [App],
+      imports: [CommonModule, RouterModule.forRoot([]), AlertStubComponent, App],
       providers: [
         {
           provide: AccountService,
@@ -43,6 +42,11 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     expect(app).toBeTruthy();
+  });
+
+  it('should destroy the app before change detection', () => {
+    const fixture = TestBed.createComponent(App);
+    expect(() => fixture.destroy()).not.toThrow();
   });
 
   it('should render the shell without authenticated navigation when logged out', async () => {

@@ -68,29 +68,32 @@ export class ManualRegistrationComponent implements OnInit {
     if (this.isAddMode) return;
 
     this.loadingAccount.set(true);
-    this.accountService.getById(this.id).pipe(first(), takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (account) => {
-        this.account.set(account);
-        const dob = toDateTime(account.dob, Constants.dateFormat);
-        this.model.update((model) => ({
-          ...model,
-          title: account.title ?? '',
-          firstName: account.firstName ?? '',
-          lastName: account.lastName ?? '',
-          email: account.email ?? '',
-          dob: dob.isValid ? (dob.toISODate() ?? '') : '',
-          phoneNumber: account.phoneNumber ?? '',
-          role: account.role,
-        }));
-        this.loadingAccount.set(false);
-      },
-      error: (error) => {
-        this.loadingAccount.set(false);
-        this.loadFailed.set(true);
-        this.errorMessage.set('Unable to load the account.');
-        this.alertService.error(error);
-      },
-    });
+    this.accountService
+      .getById(this.id)
+      .pipe(first(), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (account) => {
+          this.account.set(account);
+          const dob = toDateTime(account.dob, Constants.dateFormat);
+          this.model.update((model) => ({
+            ...model,
+            title: account.title ?? '',
+            firstName: account.firstName ?? '',
+            lastName: account.lastName ?? '',
+            email: account.email ?? '',
+            dob: dob.isValid ? (dob.toISODate() ?? '') : '',
+            phoneNumber: account.phoneNumber ?? '',
+            role: account.role,
+          }));
+          this.loadingAccount.set(false);
+        },
+        error: (error) => {
+          this.loadingAccount.set(false);
+          this.loadFailed.set(true);
+          this.errorMessage.set('Unable to load the account.');
+          this.alertService.error(error);
+        },
+      });
   }
 
   onSubmit(): void {

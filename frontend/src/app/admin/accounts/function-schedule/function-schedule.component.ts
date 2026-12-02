@@ -10,10 +10,22 @@ import {
   ViewChild,
   signal,
 } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { MatPaginator, PageEvent } from '@angular/material/paginator';
-import { MatSort } from '@angular/material/sort';
-import { MatTableDataSource } from '@angular/material/table';
+import { MatSort, MatSortHeader } from '@angular/material/sort';
+import {
+  MatTableDataSource,
+  MatTable,
+  MatColumnDef,
+  MatHeaderCellDef,
+  MatHeaderCell,
+  MatCellDef,
+  MatCell,
+  MatHeaderRowDef,
+  MatHeaderRow,
+  MatRowDef,
+  MatRow,
+} from '@angular/material/table';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { first } from 'rxjs/operators';
@@ -26,6 +38,8 @@ import { AccountService, AlertService } from 'src/app/services';
 import { Constants } from 'src/app/core/helpers/constants';
 import { NgbdModalOptionsComponent } from '../ngbd-modal-options/ngbd-modal-options.component';
 import { NgbdModalConfirmComponent } from '../ngbd-modal-confirm/ngbd-modal-confirm.component';
+import { MatInput } from '@angular/material/input';
+import { NgClass } from '@angular/common';
 
 const COLUMNS_SCHEMA = [
   {
@@ -61,10 +75,27 @@ const COLUMNS_SCHEMA = [
 ];
 
 @Component({
-  standalone: false,
   selector: 'app-function-schedule',
   templateUrl: './function-schedule.component.html',
   styleUrls: ['./function-schedule.component.less'],
+  imports: [
+    ReactiveFormsModule,
+    MatTable,
+    MatSort,
+    MatColumnDef,
+    MatHeaderCellDef,
+    MatHeaderCell,
+    MatSortHeader,
+    MatCellDef,
+    MatCell,
+    MatInput,
+    NgClass,
+    MatHeaderRowDef,
+    MatHeaderRow,
+    MatRowDef,
+    MatRow,
+    MatPaginator,
+  ],
 })
 export class FunctionScheduleComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('paginator') paginator!: MatPaginator;

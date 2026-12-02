@@ -7,7 +7,6 @@ import { AccountService, AlertService } from '../services';
 import { first } from 'rxjs/operators';
 
 @Component({
-  standalone: false,
   selector: 'app-floating-schedules',
   templateUrl: './floating-schedules.component.html',
   styleUrls: ['./floating-schedules.component.less'],

@@ -6,36 +6,40 @@
   <div class="modal-body">
     <p>Select an Excel (.xlsx) file to import accounts.</p>
 
-    <input id="accounts-file"
-           #fileUpload
-           type="file"
-           class="visually-hidden"
-           accept=".xlsx"
-           (change)="onFileSelected($event)" />
+    <input
+      id="accounts-file"
+      #fileUpload
+      type="file"
+      class="visually-hidden"
+      accept=".xlsx"
+      (change)="onFileSelected($event)"
+    />
 
-    <label for="accounts-file" class="btn btn-outline-primary">
-      Choose file
-    </label>
+    <label for="accounts-file" class="btn btn-outline-primary"> Choose file </label>
     <span class="ms-3 text-muted">{{ fileName || 'No file selected' }}</span>
 
     @if (submitted) {
-    <div class="mt-4">
-      <label for="progress-bar" class="form-label">File progress</label>
-      <progress #progressFile
-                id="progress-bar"
-                class="upload-progress"
-                max="100"
-                [value]="uploadProgress"></progress>
-    </div>
+      <div class="mt-4">
+        <label for="progress-bar" class="form-label">File progress</label>
+        <progress
+          #progressFile
+          id="progress-bar"
+          class="upload-progress"
+          max="100"
+          [value]="uploadProgress"
+        ></progress>
+      </div>
     }
   </div>
 
   <div class="modal-footer">
     <a routerLink="../" class="btn btn-outline-secondary">Back</a>
-    <button type="button"
-            class="btn btn-outline-success"
-            [disabled]="!fileHasBeenSelected || submitted"
-            (click)="onSubmit(fileUpload)">
+    <button
+      type="button"
+      class="btn btn-outline-success"
+      [disabled]="!fileHasBeenSelected || submitted"
+      (click)="onSubmit(fileUpload)"
+    >
       Submit
     </button>
   </div>

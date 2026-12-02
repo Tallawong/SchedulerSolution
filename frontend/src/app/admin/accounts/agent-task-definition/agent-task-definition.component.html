@@ -14,7 +14,11 @@
         </mat-form-field>
         <mat-checkbox formControlName="isGroupBox">Is Group Task</mat-checkbox>
       </div>
-      <button type="submit" class="btn btn-primary task-action" [disabled]="!form.valid || isAdding">
+      <button
+        type="submit"
+        class="btn btn-primary task-action"
+        [disabled]="!form.valid || isAdding"
+      >
         @if (isAdding) {
           <span class="spinner-border spinner-border-sm mr-1"></span>
         }

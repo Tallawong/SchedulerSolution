@@ -38,7 +38,9 @@ describe('TimeSlotTasksEditorComponent', () => {
 
   it('renders task counters and disables Add/Update when the form is invalid', () => {
     const input: HTMLInputElement = fixture.nativeElement.querySelector('.task-counter input');
-    const button: HTMLButtonElement = fixture.nativeElement.querySelector('.time-slot-form .time-slot-action');
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '.time-slot-form .time-slot-action',
+    );
     expect(input.value).toBe('0');
     expect(button.disabled).toBe(false);
 
@@ -63,6 +65,8 @@ describe('TimeSlotTasksEditorComponent', () => {
     fixture.detectChanges();
     expect(component.f['Greeter'].value).toBe(2);
     expect(row.classList.contains('highlighted')).toBe(true);
-    expect(fixture.nativeElement.querySelector('a[routerLink="../"]').textContent).toContain('Back');
+    expect(fixture.nativeElement.querySelector('a[routerLink="../"]').textContent).toContain(
+      'Back',
+    );
   });
 });

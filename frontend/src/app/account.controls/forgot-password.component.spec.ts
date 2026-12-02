@@ -45,9 +45,10 @@ describe('ForgotPasswordComponent', () => {
     expect(component.success).toBe('Please check your email for password reset instructions');
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="alertdialog"] #fp-confirmation-message').textContent).toBe(
-      'Please check your email for password reset instructions',
-    );
+    expect(
+      fixture.nativeElement.querySelector('[role="alertdialog"] #fp-confirmation-message')
+        .textContent,
+    ).toBe('Please check your email for password reset instructions');
     expect(fixture.nativeElement.querySelector('.fp-form')).toBeNull();
     expect(submitted).toHaveBeenCalledOnce();
     component.onSubmit();
@@ -68,7 +69,9 @@ describe('ForgotPasswordComponent', () => {
     component.onSubmit();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.fp-error').textContent).toContain('Request failed');
+    expect(fixture.nativeElement.querySelector('.fp-error').textContent).toContain(
+      'Request failed',
+    );
     expect(fixture.nativeElement.querySelector('[role="alertdialog"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('.fp-form')).not.toBeNull();
     expect(component.loading).toBe(false);

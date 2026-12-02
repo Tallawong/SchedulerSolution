@@ -12,9 +12,9 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSortModule } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
-import { ApplicationPipesModuleModule } from 'src/app/application-pipes-module/application-pipes-module.module';
+
 import { DOBModule } from 'src/app/dob/dob.module';
-import { MaterialModule } from 'src/app/material/material.module';
+
 import { ScheduleModule } from 'src/app/schedule/schedule.module';
 import { AccountsRoutingModule } from './accounts-routing.module';
 import { CustomDateFormatDirective } from './custom-date-format.directive';
@@ -43,8 +43,6 @@ import { NgxMaterialTimepickerModule } from 'ngx-material-timepicker';
     ReactiveFormsModule,
     AccountsRoutingModule,
     ScheduleModule,
-
-    MaterialModule,
     MatSortModule,
     MatTableModule,
     MatPaginatorModule,
@@ -57,15 +55,12 @@ import { NgxMaterialTimepickerModule } from 'ngx-material-timepicker';
     MatSelectModule,
     DOBModule,
     MatProgressBarModule,
-    ApplicationPipesModuleModule,
     OrderByDateOrFunctionPipe,
     MatProgressSpinnerModule,
     MatCheckboxModule,
     TextFieldModule,
     NgbModule,
     NgxMaterialTimepickerModule,
-  ],
-  declarations: [
     ListComponent,
     FunctionComponent,
     ScheduleAllocatorComponent,

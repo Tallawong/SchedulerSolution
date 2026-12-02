@@ -10,8 +10,14 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { FormBuilder, FormControl, FormGroup, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import {
+  FormBuilder,
+  FormControl,
+  FormGroup,
+  Validators,
+  ReactiveFormsModule,
+} from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toDateTime } from '../../core/helpers/date-time';
 import { first } from 'rxjs/operators';
 import { Account, Role } from 'src/app/entities';
@@ -21,18 +27,35 @@ import { Task } from 'src/app/entities/task';
 import { AccountService, AlertService } from 'src/app/services';
 import { environment } from 'src/environments/environment';
 
-import { MatTableDataSource } from '@angular/material/table';
+import {
+  MatTableDataSource,
+  MatTable,
+  MatColumnDef,
+  MatHeaderCellDef,
+  MatHeaderCell,
+  MatCellDef,
+  MatCell,
+  MatHeaderRowDef,
+  MatHeaderRow,
+  MatRowDef,
+  MatRow,
+} from '@angular/material/table';
 
-import { UpperCasePipe } from '@angular/common';
+import { UpperCasePipe, NgClass } from '@angular/common';
 import { ThemePalette } from '@angular/material/core';
 import { MatPaginator } from '@angular/material/paginator';
-import { MatSort, Sort } from '@angular/material/sort';
+import { MatSort, Sort, MatSortHeader } from '@angular/material/sort';
 import * as signalR from '@microsoft/signalr';
 import { TimeHandler } from 'src/app/core/helpers/time.handler';
 import { AgentTaskConfig } from 'src/app/entities/agenttaskconfig';
 import { Constants } from '../../core/helpers/constants';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { NgbdModalConfirmComponent } from './ngbd-modal-confirm/ngbd-modal-confirm.component';
+import { ScheduleDateTimeComponent } from '../../core/controls/schedule-date-time/schedule-date-time.component';
+import { MatFormField, MatLabel, MatError } from '@angular/material/form-field';
+import { MatSelect, MatOption } from '@angular/material/select';
+import { MatInput } from '@angular/material/input';
+import { MatButton } from '@angular/material/button';
 
 const COLUMNS_SCHEMA = [
   {
@@ -58,9 +81,34 @@ const COLUMNS_SCHEMA = [
 ];
 
 @Component({
-  standalone: false,
   templateUrl: './schedule.allocator.component.html',
   styleUrls: ['./schedule.allocator.component.less'],
+  imports: [
+    ReactiveFormsModule,
+    ScheduleDateTimeComponent,
+    MatFormField,
+    MatLabel,
+    MatSelect,
+    NgClass,
+    MatOption,
+    MatError,
+    MatInput,
+    MatTable,
+    MatSort,
+    MatColumnDef,
+    MatHeaderCellDef,
+    MatHeaderCell,
+    MatSortHeader,
+    MatCellDef,
+    MatCell,
+    MatButton,
+    MatHeaderRowDef,
+    MatHeaderRow,
+    MatRowDef,
+    MatRow,
+    MatPaginator,
+    RouterLink,
+  ],
 })
 export class ScheduleAllocatorComponent implements OnInit, AfterViewInit {
   @ViewChild('paginator') paginator!: MatPaginator;

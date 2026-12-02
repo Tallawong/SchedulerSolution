@@ -37,7 +37,6 @@ describe('LoginPromptComponent', () => {
   });
 
   it('renders login again after a successful login and route recreation', () => {
-
     const response: MfaResponse = { dob: '01-01-2000', mfaRequired: false, jwtToken: 'jwt' };
     login.mockReturnValue(of(response));
 
@@ -61,7 +60,6 @@ describe('LoginPromptComponent', () => {
   });
 
   it('continues to honor visibility changes while the login component is active', async () => {
-
     modalService.hideLogin();
     fixture.detectChanges();
     await fixture.whenStable();
@@ -341,7 +339,11 @@ describe('LoginPromptComponent', () => {
   it('updates errorMessage/loading state on login failure/success', async () => {
     const response: MfaResponse = { dob: '01-01-2000', mfaRequired: false, jwtToken: 'jwt' };
     login.mockReturnValue(of(response));
-    component.loginModel.set({ email: 'user@example.test', password: 'password', dob: '2000-01-01' });
+    component.loginModel.set({
+      email: 'user@example.test',
+      password: 'password',
+      dob: '2000-01-01',
+    });
 
     component.onSubmit();
     fixture.detectChanges();

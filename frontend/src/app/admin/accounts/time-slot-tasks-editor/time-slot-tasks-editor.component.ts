@@ -1,8 +1,26 @@
 import { signal, Component, OnInit, ViewChild, AfterViewInit, inject } from '@angular/core';
-import { FormBuilder, FormGroup, ValidatorFn, Validators } from '@angular/forms';
+import {
+  FormBuilder,
+  FormGroup,
+  ValidatorFn,
+  Validators,
+  ReactiveFormsModule,
+} from '@angular/forms';
 import { MatPaginator, PageEvent } from '@angular/material/paginator';
-import { MatSort, Sort } from '@angular/material/sort';
-import { MatTableDataSource } from '@angular/material/table';
+import { MatSort, Sort, MatSortHeader } from '@angular/material/sort';
+import {
+  MatTableDataSource,
+  MatTable,
+  MatColumnDef,
+  MatHeaderCellDef,
+  MatHeaderCell,
+  MatCellDef,
+  MatCell,
+  MatHeaderRowDef,
+  MatHeaderRow,
+  MatRowDef,
+  MatRow,
+} from '@angular/material/table';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { toDateTime } from '../../../core/helpers/date-time';
 
@@ -15,6 +33,10 @@ import { AccountService, AlertService } from 'src/app/services';
 import { Constants } from 'src/app/core/helpers/constants';
 import { NgbdModalConfirmComponent } from '../ngbd-modal-confirm/ngbd-modal-confirm.component';
 import { ThemePalette } from '@angular/material/core';
+import { ScheduleDateTimeComponent } from '../../../core/controls/schedule-date-time/schedule-date-time.component';
+import { MatInput } from '@angular/material/input';
+import { NgClass } from '@angular/common';
+import { RouterLink } from '@angular/router';
 
 const COLUMNS_SCHEMA = [
   {
@@ -34,10 +56,29 @@ const COLUMNS_SCHEMA = [
   },
 ];
 @Component({
-  standalone: false,
   selector: 'app-time-slot-tasks-editor',
   templateUrl: './time-slot-tasks-editor.component.html',
   styleUrl: './time-slot-tasks-editor.component.less',
+  imports: [
+    ReactiveFormsModule,
+    ScheduleDateTimeComponent,
+    MatTable,
+    MatSort,
+    MatColumnDef,
+    MatHeaderCellDef,
+    MatHeaderCell,
+    MatSortHeader,
+    MatCellDef,
+    MatCell,
+    MatInput,
+    MatHeaderRowDef,
+    MatHeaderRow,
+    MatRowDef,
+    MatRow,
+    NgClass,
+    MatPaginator,
+    RouterLink,
+  ],
 })
 export class TimeSlotTasksEditorComponent implements OnInit, AfterViewInit {
   @ViewChild('paginator') paginator!: MatPaginator;

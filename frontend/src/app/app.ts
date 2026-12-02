@@ -4,12 +4,15 @@ import { Account } from './entities/account';
 import { Role } from './entities/role';
 import { AccountService } from './services/account/account.service';
 import { TestService } from './services/test/test.service';
+import { NgClass } from '@angular/common';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AlertComponent } from './core/components/alert/alert.component';
 
 @Component({
   selector: 'app-root',
   templateUrl: './app.html',
-  standalone: false,
   styleUrls: ['./app.css'],
+  imports: [NgClass, RouterLink, RouterLinkActive, RouterOutlet, AlertComponent],
 })
 export class App {
   readonly Role = Role;

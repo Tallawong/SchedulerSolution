@@ -2,7 +2,11 @@
   <header class="account-editor-header">
     <h1>{{ isAddMode ? 'Create Account' : 'Edit Account' }}</h1>
     <p class="text-muted mb-0">
-      {{ isAddMode ? 'Add a new account and set its access details.' : 'Update account details and access.' }}
+      {{
+        isAddMode
+          ? 'Add a new account and set its access details.'
+          : 'Update account details and access.'
+      }}
     </p>
   </header>
   <form [formGroup]="form" (ngSubmit)="onSubmit()" class="account-editor-form">

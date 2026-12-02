@@ -6,16 +6,16 @@ import {
   QueryList,
   ViewChildren,
 } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription /* , finalize */ } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { AccountService, AlertService } from 'src/app/services';
 
 @Component({
-  standalone: false,
   selector: 'app-auto-generator',
   templateUrl: './upload-timeslots-tasks.component.html',
   styleUrls: ['./upload-timeslots-tasks.component.less'],
+  imports: [RouterLink],
 })
 export class UploadTimeslotsTasksComponent implements OnInit, AfterViewInit {
   @ViewChildren('progressFile') progressChildren!: QueryList<ElementRef>;

@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FloatingSchedulesComponent } from './floating-schedules.component';
 import * as signalR from '@microsoft/signalr';
 import { AlertService } from '../services';
+
 describe('FloatingSchedulesComponent', () => {
   let component: FloatingSchedulesComponent;
   let fixture: ComponentFixture<FloatingSchedulesComponent>;
@@ -14,7 +15,6 @@ describe('FloatingSchedulesComponent', () => {
     vi.spyOn(signalR.HubConnection.prototype, 'start').mockResolvedValue();
     vi.spyOn(signalR.HubConnection.prototype, 'stop').mockResolvedValue();
     await TestBed.configureTestingModule({
-      declarations: [FloatingSchedulesComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
 
@@ -25,13 +25,17 @@ describe('FloatingSchedulesComponent', () => {
   });
 
   afterEach(() => {
-    http.verify();
-    fixture.destroy();
-    vi.restoreAllMocks();
+    try {
+      http.verify();
+    } finally {
+      fixture.destroy();
+      vi.restoreAllMocks();
+    }
   });
 
   it('should create', () => {
-    http.expectOne((request) => request.url.endsWith('/Accounts/all-available-pool-elements'))
+    http
+      .expectOne((request) => request.url.endsWith('/Accounts/all-available-pool-elements'))
       .flush({ schedulePoolElements: [] });
     expect(component).toBeTruthy();
   });
@@ -47,7 +51,9 @@ describe('FloatingSchedulesComponent', () => {
       userAvailability: true,
       deleting: false,
     };
-    const request = http.expectOne((item) => item.url.endsWith('/Accounts/all-available-pool-elements'));
+    const request = http.expectOne((item) =>
+      item.url.endsWith('/Accounts/all-available-pool-elements'),
+    );
     expect(request.request.method).toBe('GET');
     request.flush({ schedulePoolElements: [schedule] });
 
@@ -61,7 +67,8 @@ describe('FloatingSchedulesComponent', () => {
     let message = '';
     const subscription = alertService.onAlert().subscribe((alert) => (message = alert.message));
 
-    http.expectOne((request) => request.url.endsWith('/Accounts/all-available-pool-elements'))
+    http
+      .expectOne((request) => request.url.endsWith('/Accounts/all-available-pool-elements'))
       .flush({ message: 'Schedules unavailable' }, { status: 500, statusText: 'Server Error' });
 
     expect(errorSpy).toHaveBeenCalledOnce();

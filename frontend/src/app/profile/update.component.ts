@@ -1,6 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { first } from 'rxjs/operators';
 
 import { toDateTime } from '../core/helpers/date-time';
@@ -9,11 +9,32 @@ import { Schedule } from '../entities/schedule';
 import { AccountService, AlertService } from '../services';
 import { Constants } from '../core/helpers/constants';
 import { CustomValidators } from '../core/helpers/custom-validators';
+import { NgClass } from '@angular/common';
+import { MatFormField, MatLabel, MatHint, MatSuffix, MatError } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
+import {
+  MatDatepickerInput,
+  MatDatepickerToggle,
+  MatDatepicker,
+} from '@angular/material/datepicker';
 
 @Component({
-  standalone: false,
   templateUrl: 'update.component.html',
   styleUrls: ['./update.component.less'],
+  imports: [
+    ReactiveFormsModule,
+    NgClass,
+    MatFormField,
+    MatLabel,
+    MatInput,
+    MatDatepickerInput,
+    MatHint,
+    MatDatepickerToggle,
+    MatSuffix,
+    MatDatepicker,
+    MatError,
+    RouterLink,
+  ],
 })
 export class UpdateComponent implements OnInit {
   DATE_FORMAT = Constants.dateFormat;

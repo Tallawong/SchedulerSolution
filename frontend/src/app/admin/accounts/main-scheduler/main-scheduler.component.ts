@@ -1,8 +1,26 @@
 import { Component, ViewChild, signal } from '@angular/core';
-import { FormBuilder, FormControl, FormGroup, Validators } from '@angular/forms';
+import {
+  FormBuilder,
+  FormControl,
+  FormGroup,
+  Validators,
+  ReactiveFormsModule,
+} from '@angular/forms';
 import { MatPaginator, PageEvent } from '@angular/material/paginator';
-import { MatSort, Sort } from '@angular/material/sort';
-import { MatTableDataSource } from '@angular/material/table';
+import { MatSort, Sort, MatSortHeader } from '@angular/material/sort';
+import {
+  MatTableDataSource,
+  MatTable,
+  MatColumnDef,
+  MatHeaderCellDef,
+  MatHeaderCell,
+  MatCellDef,
+  MatCell,
+  MatHeaderRowDef,
+  MatHeaderRow,
+  MatRowDef,
+  MatRow,
+} from '@angular/material/table';
 import { toDateTime } from '../../../core/helpers/date-time';
 import { first } from 'rxjs/operators';
 import { TimeHandler } from 'src/app/core/helpers/time.handler';
@@ -15,6 +33,9 @@ import { GenerateSchedulesComponent } from '../generate-schedules/generate-sched
 import { NgbdModalOptionsComponent } from '../ngbd-modal-options/ngbd-modal-options.component';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { NgbdModalConfirmComponent } from '../ngbd-modal-confirm/ngbd-modal-confirm.component';
+import { RouterLink } from '@angular/router';
+import { MatInput } from '@angular/material/input';
+import { NgClass } from '@angular/common';
 const COLUMNS_SCHEMA = [
   {
     key: 'scheduleDate',
@@ -34,10 +55,29 @@ const COLUMNS_SCHEMA = [
 ];
 
 @Component({
-  standalone: false,
   selector: 'app-main-scheduler',
   templateUrl: './main-scheduler.component.html',
   styleUrls: ['./main-scheduler.component.less'],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    MatTable,
+    MatSort,
+    MatColumnDef,
+    MatHeaderCellDef,
+    MatHeaderCell,
+    MatSortHeader,
+    MatCellDef,
+    MatCell,
+    MatInput,
+    NgClass,
+    MatHeaderRowDef,
+    MatHeaderRow,
+    MatRowDef,
+    MatRow,
+    MatPaginator,
+    GenerateSchedulesComponent,
+  ],
 })
 export class MainSchedulerComponent {
   @ViewChild(MatPaginator) paginator!: MatPaginator;

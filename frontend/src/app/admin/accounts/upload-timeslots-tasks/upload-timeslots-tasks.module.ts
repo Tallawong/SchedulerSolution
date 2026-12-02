@@ -12,8 +12,8 @@ import { UploadTimeslotsTasksRoutingModule } from './upload-timeslots-tasks-rout
     ReactiveFormsModule,
     RouterModule,
     UploadTimeslotsTasksRoutingModule,
+    UploadTimeslotsTasksComponent,
   ],
-  declarations: [UploadTimeslotsTasksComponent],
   exports: [UploadTimeslotsTasksComponent],
 })
 export class UploadTimeslotsTasksModule {}

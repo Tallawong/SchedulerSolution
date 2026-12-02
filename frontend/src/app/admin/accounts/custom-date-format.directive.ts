@@ -15,7 +15,6 @@ export const FORMAT = {
 };
 
 @Directive({
-  standalone: false,
   selector: '[appCustomDateFormat]',
   providers: [{ provide: MAT_DATE_FORMATS, useValue: FORMAT }],
 })

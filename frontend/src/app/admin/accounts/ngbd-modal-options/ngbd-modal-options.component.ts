@@ -3,10 +3,8 @@ import { ViewEncapsulation } from '@angular/core';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 
 @Component({
-  standalone: false,
   selector: 'app-ngbd-modal-options',
   encapsulation: ViewEncapsulation.None,
-
   templateUrl: './ngbd-modal-options.component.html',
   styles: [
     `

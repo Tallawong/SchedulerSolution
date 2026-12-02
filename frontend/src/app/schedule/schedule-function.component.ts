@@ -1,13 +1,22 @@
 import { Component, OnInit } from '@angular/core';
-import { FormBuilder, FormControl, FormGroup, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import {
+  FormBuilder,
+  FormControl,
+  FormGroup,
+  Validators,
+  ReactiveFormsModule,
+} from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { first } from 'rxjs/operators';
 import { Account, Role } from '../entities';
 import { AgentTaskConfig } from '../entities/agenttaskconfig';
 import { Task } from '../entities/task';
 import { AccountService, AlertService } from '../services';
 
-@Component({ standalone: false, templateUrl: 'schedule-function.component.html' })
+@Component({
+  templateUrl: 'schedule-function.component.html',
+  imports: [ReactiveFormsModule, RouterLink],
+})
 export class ScheduleFunctionComponent implements OnInit {
   id: string;
   account!: Account;

@@ -18,7 +18,13 @@ describe('AgentTaskDefinitionComponent', () => {
       imports: [AccountsModule],
       providers: [
         provideRouter([]),
-        { provide: AccountService, useValue: { getAllAgentTaskConfigs: () => of([{ ...task }]), updateAgentTaskConfig: updateTask } },
+        {
+          provide: AccountService,
+          useValue: {
+            getAllAgentTaskConfigs: () => of([{ ...task }]),
+            updateAgentTaskConfig: updateTask,
+          },
+        },
         { provide: AlertService, useValue: { clear: vi.fn(), error: vi.fn() } },
       ],
     }).compileComponents();
@@ -37,15 +43,22 @@ describe('AgentTaskDefinitionComponent', () => {
     expect(button.disabled).toBe(true);
     expect(component.f['isGroupBox'].disabled).toBe(true);
 
-    const input: HTMLInputElement = fixture.nativeElement.querySelector('input[formControlName="agentTaskName"]');
+    const input: HTMLInputElement = fixture.nativeElement.querySelector(
+      'input[formControlName="agentTaskName"]',
+    );
     input.value = 'Greeter';
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
     expect(button.disabled).toBe(false);
     expect(component.f['isGroupBox'].enabled).toBe(true);
-    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    expect(updateTask).toHaveBeenCalledWith('Greeter', expect.objectContaining({ agentTaskStr: 'Greeter', isGroup: false }));
+    fixture.nativeElement
+      .querySelector('form')
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(updateTask).toHaveBeenCalledWith(
+      'Greeter',
+      expect.objectContaining({ agentTaskStr: 'Greeter', isGroup: false }),
+    );
   });
 
   it('renders tasks and selects a row for editing', () => {
@@ -56,6 +69,8 @@ describe('AgentTaskDefinitionComponent', () => {
     expect(component.f['agentTaskName'].value).toBe('Greeter');
     expect(component.f['isGroupBox'].value).toBe(true);
     expect(row.classList.contains('highlighted')).toBe(true);
-    expect(fixture.nativeElement.querySelector('a[routerLink="../"]').textContent).toContain('Back');
+    expect(fixture.nativeElement.querySelector('a[routerLink="../"]').textContent).toContain(
+      'Back',
+    );
   });
 });

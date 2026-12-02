@@ -18,7 +18,7 @@ import { MatPaginatorModule } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSortModule } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
-import { MaterialModule } from 'src/app/material/material.module';
+
 import { Constants } from '../core/helpers/constants';
 
 const CUSTOM_LUXON_FORMATS = {
@@ -38,8 +38,6 @@ const CUSTOM_LUXON_FORMATS = {
     ReactiveFormsModule,
     ProfileRoutingModule,
     ScheduleModule,
-
-    MaterialModule,
     MatSortModule,
     MatTableModule,
     MatPaginatorModule,
@@ -49,8 +47,10 @@ const CUSTOM_LUXON_FORMATS = {
     MatInputModule,
     MatFormFieldModule,
     MatSelectModule,
+    LayoutComponent,
+    DetailsComponent,
+    UpdateComponent,
   ],
-  declarations: [LayoutComponent, DetailsComponent, UpdateComponent],
   providers: [provideLuxonDateAdapter(CUSTOM_LUXON_FORMATS)],
 })
 export class ProfileModule {}

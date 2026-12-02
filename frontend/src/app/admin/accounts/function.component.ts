@@ -15,11 +15,24 @@ import {
   FormGroup,
   ValidationErrors,
   Validators,
+  ReactiveFormsModule,
 } from '@angular/forms';
 import { MatPaginator, PageEvent } from '@angular/material/paginator';
-import { MatSort } from '@angular/material/sort';
-import { MatTableDataSource } from '@angular/material/table';
-import { ActivatedRoute, Router } from '@angular/router';
+import { MatSort, MatSortHeader } from '@angular/material/sort';
+import {
+  MatTableDataSource,
+  MatTable,
+  MatColumnDef,
+  MatHeaderCellDef,
+  MatHeaderCell,
+  MatCellDef,
+  MatCell,
+  MatHeaderRowDef,
+  MatHeaderRow,
+  MatRowDef,
+  MatRow,
+} from '@angular/material/table';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { first } from 'rxjs/operators';
 import { Account, Role } from 'src/app/entities';
@@ -28,6 +41,9 @@ import { Task } from 'src/app/entities/task';
 import { AccountService, AlertService } from 'src/app/services';
 import { NgbdModalConfirmComponent } from './ngbd-modal-confirm/ngbd-modal-confirm.component';
 import { toDateTime } from '../../core/helpers/date-time';
+import { NgClass } from '@angular/common';
+import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
 
 const COLUMNS_SCHEMA = [
   {
@@ -53,12 +69,32 @@ const COLUMNS_SCHEMA = [
 ];
 
 @Component({
-  standalone: false,
   templateUrl: 'function.component.html',
   styleUrls: ['./function.component.less'],
   host: {
     '(click)': 'onToObservable()',
   },
+  imports: [
+    RouterLink,
+    ReactiveFormsModule,
+    NgClass,
+    MatFormField,
+    MatLabel,
+    MatInput,
+    MatTable,
+    MatSort,
+    MatColumnDef,
+    MatHeaderCellDef,
+    MatHeaderCell,
+    MatSortHeader,
+    MatCellDef,
+    MatCell,
+    MatHeaderRowDef,
+    MatHeaderRow,
+    MatRowDef,
+    MatRow,
+    MatPaginator,
+  ],
 })
 export class FunctionComponent implements OnInit, AfterViewInit {
   @ViewChild('paginator') set paginatorView(paginator: MatPaginator | undefined) {

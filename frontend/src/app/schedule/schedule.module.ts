@@ -17,21 +17,12 @@ import { MatPaginatorModule } from '@angular/material/paginator';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSortModule } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
-import { MaterialModule } from '../material/material.module';
 
 @NgModule({
-  declarations: [
-    ScheduleComponent,
-    ScheduleListComponent,
-    ScheduleFunctionComponent,
-    ScheduleLayoutComponent,
-    NavScheduleComponent,
-  ],
   imports: [
     CommonModule,
     ReactiveFormsModule,
     ScheduleRoutingModule,
-    MaterialModule,
     MatSortModule,
     MatTableModule,
     MatPaginatorModule,
@@ -41,6 +32,11 @@ import { MaterialModule } from '../material/material.module';
     MatInputModule,
     MatFormFieldModule,
     MatSelectModule,
+    ScheduleComponent,
+    ScheduleListComponent,
+    ScheduleFunctionComponent,
+    ScheduleLayoutComponent,
+    NavScheduleComponent,
   ],
   exports: [ScheduleComponent],
   providers: [],

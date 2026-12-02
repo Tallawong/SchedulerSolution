@@ -1,8 +1,12 @@
 import { Component, OnInit } from '@angular/core';
 
 import { AccountService } from '../services';
+import { RouterLink } from '@angular/router';
 
-@Component({ standalone: false, templateUrl: 'schedule-list.component.html' })
+@Component({
+  templateUrl: 'schedule-list.component.html',
+  imports: [RouterLink],
+})
 export class ScheduleListComponent implements OnInit {
   //accounts: any[];
   get account() {

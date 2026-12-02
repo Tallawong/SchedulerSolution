@@ -89,15 +89,35 @@ describe('ManualRegistrationComponent', () => {
 
   it('rejects invalid input and mismatched passwords', () => {
     render();
-    component.model.set({ ...validForm, email: 'invalid', dob: '2026-02-31', confirmPassword: 'different' });
+    component.model.set({
+      ...validForm,
+      email: 'invalid',
+      dob: '2026-02-31',
+      confirmPassword: 'different',
+    });
 
     component.onSubmit();
     fixture.detectChanges();
 
     expect(create).not.toHaveBeenCalled();
-    expect(component.form.email().errors().some((error) => error.kind === 'email')).toBe(true);
-    expect(component.form.dob().errors().some((error) => error.kind === 'invalidDate')).toBe(true);
-    expect(component.form.confirmPassword().errors().some((error) => error.kind === 'mustMatch')).toBe(true);
+    expect(
+      component.form
+        .email()
+        .errors()
+        .some((error) => error.kind === 'email'),
+    ).toBe(true);
+    expect(
+      component.form
+        .dob()
+        .errors()
+        .some((error) => error.kind === 'invalidDate'),
+    ).toBe(true);
+    expect(
+      component.form
+        .confirmPassword()
+        .errors()
+        .some((error) => error.kind === 'mustMatch'),
+    ).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Passwords must match.');
   });
 
@@ -107,7 +127,12 @@ describe('ManualRegistrationComponent', () => {
 
     component.onSubmit();
 
-    expect(component.form.password().errors().some((error) => error.kind === 'required')).toBe(true);
+    expect(
+      component.form
+        .password()
+        .errors()
+        .some((error) => error.kind === 'required'),
+    ).toBe(true);
     expect(create).not.toHaveBeenCalled();
   });
 
@@ -121,9 +146,15 @@ describe('ManualRegistrationComponent', () => {
     fixture.detectChanges();
 
     expect(component.model().firstName).toBe('Updated');
-    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
+    fixture.nativeElement
+      .querySelector('form')
+      .dispatchEvent(new Event('submit', { cancelable: true }));
 
-    expect(create).toHaveBeenCalledExactlyOnceWith({ ...validForm, firstName: 'Updated', dob: '29-02-2000' });
+    expect(create).toHaveBeenCalledExactlyOnceWith({
+      ...validForm,
+      firstName: 'Updated',
+      dob: '29-02-2000',
+    });
   });
 
   it('revalidates the confirmation when the password changes', () => {
@@ -202,7 +233,9 @@ describe('ManualRegistrationComponent', () => {
 
     expect(update).not.toHaveBeenCalled();
     expect(alertError).toHaveBeenCalledWith(error);
-    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Unable to load');
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(
+      'Unable to load',
+    );
   });
 
   it('reports save errors and permits another attempt', () => {
@@ -216,7 +249,9 @@ describe('ManualRegistrationComponent', () => {
 
     expect(alertError).toHaveBeenCalledWith(error);
     expect(component.loading()).toBe(false);
-    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Unable to save');
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(
+      'Unable to save',
+    );
   });
 
   it('disables related actions for an unverified user', () => {

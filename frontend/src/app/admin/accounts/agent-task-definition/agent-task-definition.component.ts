@@ -1,12 +1,29 @@
 import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { MatPaginator, PageEvent } from '@angular/material/paginator';
-import { MatSort, Sort, SortDirection } from '@angular/material/sort';
-import { MatTableDataSource } from '@angular/material/table';
+import { MatSort, Sort, SortDirection, MatSortHeader } from '@angular/material/sort';
+import {
+  MatTableDataSource,
+  MatTable,
+  MatColumnDef,
+  MatHeaderCellDef,
+  MatHeaderCell,
+  MatCellDef,
+  MatCell,
+  MatHeaderRowDef,
+  MatHeaderRow,
+  MatRowDef,
+  MatRow,
+} from '@angular/material/table';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { AgentTaskConfig } from 'src/app/entities/agenttaskconfig';
 import { AccountService, AlertService } from 'src/app/services';
 import { NgbdModalConfirmComponent } from '../ngbd-modal-confirm/ngbd-modal-confirm.component';
+import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
+import { MatCheckbox } from '@angular/material/checkbox';
+import { NgClass } from '@angular/common';
+import { RouterLink } from '@angular/router';
 
 const COLUMNS_SCHEMA = [
   {
@@ -27,10 +44,31 @@ const COLUMNS_SCHEMA = [
 ];
 
 @Component({
-  standalone: false,
   selector: 'app-agent-task-definition',
   templateUrl: './agent-task-definition.component.html',
   styleUrl: './agent-task-definition.component.less',
+  imports: [
+    ReactiveFormsModule,
+    MatFormField,
+    MatLabel,
+    MatInput,
+    MatCheckbox,
+    MatTable,
+    MatSort,
+    MatColumnDef,
+    MatHeaderCellDef,
+    MatHeaderCell,
+    MatSortHeader,
+    MatCellDef,
+    MatCell,
+    MatHeaderRowDef,
+    MatHeaderRow,
+    MatRowDef,
+    MatRow,
+    NgClass,
+    MatPaginator,
+    RouterLink,
+  ],
 })
 export class AgentTaskDefinitionComponent implements OnInit {
   @ViewChild('paginator') paginator!: MatPaginator;

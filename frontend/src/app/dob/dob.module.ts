@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { MatNativeDateModule } from '@angular/material/core';
 import { DOBComponent } from '../dob/dob.component';
 import { MatTableModule } from '@angular/material/table';
-import { MaterialModule } from 'src/app/material/material.module';
+
 import { MatSortModule } from '@angular/material/sort';
 import { MatPaginatorModule } from '@angular/material/paginator';
 import { MatButtonModule } from '@angular/material/button';
@@ -53,13 +53,10 @@ export const CUSTOM_LUXON_FORMATS = {
 // }
 
 @NgModule({
-  declarations: [DOBComponent],
   imports: [
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
-
-    MaterialModule,
     MatSortModule,
     MatTableModule,
     MatPaginatorModule,
@@ -69,11 +66,11 @@ export const CUSTOM_LUXON_FORMATS = {
     MatInputModule,
     MatFormFieldModule,
     MatSelectModule,
+    DOBComponent,
   ],
   exports: [DOBComponent],
   providers: [
     provideLuxonDateAdapter(CUSTOM_LUXON_FORMATS),
-
     // {
     //   provide: MAT_DATE_FORMATS, useValue: CUSTOM_LUXON_FORMATS
     // },

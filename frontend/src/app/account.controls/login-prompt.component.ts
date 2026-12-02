@@ -2,13 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, signal } from '@angular/core';
 import { form, FormField } from '@angular/forms/signals';
 
-import {
-  EventEmitter,
-  Input,
-  OnDestroy,
-  OnInit,
-  Output,
-} from '@angular/core';
+import { EventEmitter, Input, OnDestroy, OnInit, Output } from '@angular/core';
 import { finalize, Subscription } from 'rxjs';
 import { MAT_LUXON_DATE_FORMATS, provideLuxonDateAdapter } from '@angular/material-luxon-adapter';
 
@@ -38,9 +32,7 @@ interface LoginData {
       display: { ...MAT_LUXON_DATE_FORMATS.display, dateInput: Constants.dateFormat },
     }),
   ],
-  imports: [
-    FormField,
-  ],
+  imports: [FormField],
   selector: 'app-login-prompt',
   templateUrl: './login-prompt.component.html',
   styleUrls: ['./login-prompt.component.css'],

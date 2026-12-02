@@ -21,8 +21,8 @@ export class AlertComponent implements OnInit, OnDestroy {
   //alerts: Alert[] = [];
 
   alerts = signal<Alert[]>([]);
-  alertSubscription!: Subscription;
-  routeSubscription!: Subscription;
+  alertSubscription?: Subscription;
+  routeSubscription?: Subscription;
 
   constructor(
     private router: Router,
@@ -63,8 +63,8 @@ export class AlertComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     // unsubscribe to avoid memory leaks
-    this.alertSubscription.unsubscribe();
-    this.routeSubscription.unsubscribe();
+    this.alertSubscription?.unsubscribe();
+    this.routeSubscription?.unsubscribe();
   }
 
   removeAlert(alert: Alert) {

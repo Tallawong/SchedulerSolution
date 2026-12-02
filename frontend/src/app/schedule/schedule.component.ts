@@ -1,10 +1,22 @@
 import { AfterViewInit, ChangeDetectorRef, Component, OnInit, ViewChild } from '@angular/core';
-import { FormBuilder, FormControl, FormGroup } from '@angular/forms';
+import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ThemePalette } from '@angular/material/core';
 import { MatPaginator } from '@angular/material/paginator';
-import { MatSort, MatSortable, Sort } from '@angular/material/sort';
-import { MatTable, MatTableDataSource } from '@angular/material/table';
-import { ActivatedRoute, Router } from '@angular/router';
+import { MatSort, MatSortable, Sort, MatSortHeader } from '@angular/material/sort';
+import {
+  MatTable,
+  MatTableDataSource,
+  MatColumnDef,
+  MatHeaderCellDef,
+  MatHeaderCell,
+  MatCellDef,
+  MatCell,
+  MatHeaderRowDef,
+  MatHeaderRow,
+  MatRowDef,
+  MatRow,
+} from '@angular/material/table';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import * as signalR from '@microsoft/signalr';
 import { toDateTime } from '../core/helpers/date-time';
 import { first } from 'rxjs/operators';
@@ -17,6 +29,7 @@ import { AccountService, AlertService } from '../services';
 import { Constants } from '../core/helpers/constants';
 import { AgentTaskConfig } from '../entities/agenttaskconfig';
 import { TimeHandler } from '../core/helpers/time.handler';
+import { NgClass } from '@angular/common';
 
 const COLUMNS_SCHEMA = [
   {
@@ -44,10 +57,27 @@ const COLUMNS_SCHEMA = [
 const VALID_TO_SERVICE_TIMEOUT = 1000 * 60 * 60 * 24; // 1 DAY
 
 @Component({
-  standalone: false,
   selector: 'app-schedule',
   templateUrl: './schedule.component.html',
   styleUrls: ['./schedule.component.less'],
+  imports: [
+    ReactiveFormsModule,
+    NgClass,
+    MatTable,
+    MatSort,
+    MatColumnDef,
+    MatHeaderCellDef,
+    MatHeaderCell,
+    MatSortHeader,
+    MatCellDef,
+    MatCell,
+    MatHeaderRowDef,
+    MatHeaderRow,
+    MatRowDef,
+    MatRow,
+    MatPaginator,
+    RouterLink,
+  ],
 })
 export class ScheduleComponent implements OnInit, AfterViewInit {
   @ViewChild('paginator') paginator!: MatPaginator;
