@@ -1,0 +1,32 @@
+[
+  {
+    "Name": "Backend and Frontend",
+    "Projects": [
+      {
+        "Path": "backend\\backend.csproj",
+        "Action": "Start",
+        "DebugTarget": "backend"
+      },
+      {
+        "Path": "frontend\\frontend.esproj",
+        "Action": "Start",
+        "DebugTarget": "Start Angular development server"
+      }
+    ]
+  },
+  {
+    "Name": "Backend and Frontend No Debug",
+    "Projects": [
+      {
+        "Path": "backend\\backend.csproj",
+        "Action": "StartWithoutDebugging",
+        "DebugTarget": "backend"
+      },
+      {
+        "Path": "frontend\\frontend.esproj",
+        "Action": "StartWithoutDebugging",
+        "DebugTarget": "Start Angular development server"
+      }
+    ]
+  }
+]

@@ -4,6 +4,30 @@
   "tasks": [
     {
       "type": "npm",
+      "script": "start:dev",
+      "label": "npm: start:dev",
+      "detail": "dev server",
+      "isBackground": true,
+      "problemMatcher": [
+        {
+          "pattern": [
+            {
+              "regexp": ".",
+              "file": 1,
+              "location": 2,
+              "message": 3
+            }
+          ],
+          "background": {
+            "activeOnStart": true,
+            "beginsPattern": ".",
+            "endsPattern": "Local:\\s+https?://"
+          }
+        }
+      ]
+    },
+    {
+      "type": "npm",
       "script": "start",
       "isBackground": true,
       "problemMatcher": {

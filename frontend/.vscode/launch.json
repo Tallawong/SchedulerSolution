@@ -3,12 +3,13 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "ng serve",
+      // launch.json defines available debug targets. It can start a browser
+      //or a Node program, depending on the target’s type.
+      "name": "Start Angular development server",
       "type": "chrome",
       "request": "launch",
-      //"preLaunchTask": "angular-start",
       "url": "https://localhost:4200/",
-      "webRoot": "${workspaceFolder}"
+      "webRoot": "C:\\SchedulerSolution\\frontend"
     },
     {
       "name": "ng test",

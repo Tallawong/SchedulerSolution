@@ -36,12 +36,17 @@
               }
             ],
             "styles": [
+              "node_modules/minireset.css/minireset.css",
               "src/material-theme.scss",
               "node_modules/bootstrap/dist/css/bootstrap.min.css",
               "src/styles.css",
-              "src/styles/dialog-theme.css"
+              "src/styles/dialog-theme.css",
+              "node_modules/igniteui-angular/styles/igniteui-angular.css"
             ],
-            "scripts": ["node_modules/bootstrap/dist/js/bootstrap.bundle.min.js"]
+            "scripts": ["node_modules/bootstrap/dist/js/bootstrap.bundle.min.js"],
+            "stylePreprocessorOptions": {
+              "includePaths": ["node_modules"]
+            }
           },
           "configurations": {
             "production": {
@@ -88,7 +93,11 @@
             "tsConfig": "tsconfig.spec.json",
             "runnerConfig": "vitest-base.config.mts",
             "runner": "vitest",
-            "buildTarget": "::development"
+            "buildTarget": "::development",
+            "stylePreprocessorOptions": {
+              "includePaths": ["node_modules"]
+            },
+            "styles": ["node_modules/igniteui-angular/styles/igniteui-angular.css"]
           }
         }
       }
