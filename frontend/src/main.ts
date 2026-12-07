@@ -1,8 +1,8 @@
 import { BrowserModule, bootstrapApplication } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
 
-import { provideRouter, withDebugTracing, RouterModule } from '@angular/router';
-import { routes, AppRoutingModule } from './app/app-routing-module';
+import { provideRouter, withDebugTracing } from '@angular/router';
+import { routes } from './app/app-routing-module';
 import {
   provideBrowserGlobalErrorListeners,
   provideAppInitializer,
@@ -28,8 +28,6 @@ bootstrapApplication(App, {
       BrowserModule,
       FormsModule,
       ReactiveFormsModule,
-      AppRoutingModule,
-      RouterModule,
     ),
     provideRouter(routes, withDebugTracing()),
     provideAnimations(),
