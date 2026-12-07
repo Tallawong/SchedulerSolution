@@ -74,7 +74,7 @@ export class RegisterDialogComponent {
   }
   errorMessage = signal('');
   successMessage = signal('');
-  loading: boolean = false;
+  readonly loading = signal(false);
   private readonly redirectDelayMs = 3000;
 
   //register honorifics
@@ -179,7 +179,7 @@ export class RegisterDialogComponent {
       return;
     }
 
-    this.loading = true;
+    this.loading.set(true);
 
     const registerRequest: RegisterRequest = {
       email: this.payload.email,
@@ -202,7 +202,7 @@ export class RegisterDialogComponent {
             registerRequest.email +
             ' for verification instructions',
         );
-        this.loading = false;
+        this.loading.set(false);
       },
       error: (err: HttpErrorResponse) => {
         console.error('Registration error:', err);
@@ -243,7 +243,7 @@ export class RegisterDialogComponent {
         }
 
         this.errorMessage.set(errorMsg);
-        this.loading = false;
+        this.loading.set(false);
       },
     });
   }

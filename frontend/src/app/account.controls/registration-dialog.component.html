@@ -3,7 +3,7 @@
   [sub-title]="message()"
   [errMsgAlert]="errorMessage()"
   [succMsgAlert]="successMessage()"
-  [loading]="loading"
+  [loading]="loading()"
   (cancel)="onCancel()"
   (register)="onRegister()"
   ><div reg-body>
@@ -23,7 +23,7 @@
   @if (successMessage()) {
   <button type="button" class="btn-primary" (click)="onCancel()">Close</button>
   } @else {
-  <button type="button" class="btn-primary" [disabled]="loading" (click)="onRegister()">
+  <button type="button" class="btn-primary" [disabled]="loading()" (click)="onRegister()">
     Register
   </button>
   <button type="button" class="btn-secondary" (click)="onCancel()">Cancel</button>

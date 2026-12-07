@@ -7,7 +7,7 @@
     "start:dev": "ng serve --host=localhost --ssl --ssl-cert \"./ssl/cert-from-pfx.pem\" --ssl-key \"./ssl/key-from-pfx.pem\" --configuration development",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test --debug",
+    "test": "ng test",
     "test:debug": "node --inspect-brk --enable-source-maps ./node_modules/vitest/vitest.mjs run --maxWorkers=1",
     "test:debug:login-prompt": "node --inspect-brk --enable-source-maps ./node_modules/vitest/vitest.mjs run src/app/account.controls/login-prompt.component.spec.ts --maxWorkers=1",
     "test:ng:login-prompt": "ng test --include src/app/account.controls/login-prompt.component.spec.ts --watch=false",
@@ -64,7 +64,7 @@
     "@types/express": "^5.0.1",
     "@types/luxon": "^3.0.0",
     "@types/node": "^20.17.19",
-    "@vitest/ui": "^5.1.2",
+    "@vitest/ui": "4.1.12",
     "eslint": "^10.11.0",
     "globals": "^17.12.0",
     "jsdom": "^28.0.0",
@@ -73,6 +73,6 @@
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.71.0",
     "vite": "^8.4.0",
-    "vitest": "^4.1.12"
+    "vitest": "4.1.12"
   }
 }

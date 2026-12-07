@@ -47,7 +47,7 @@ describe('MainListComponent', () => {
 
   it('selects only one row at a time', () => {
     const grid = fixture.debugElement.query(By.directive(IgxGridComponent)).componentInstance as IgxGridComponent;
-    const selectors: NodeListOf<HTMLElement> = fixture.nativeElement.querySelectorAll('.igx-grid__cbx-selection');
+    const selectors: NodeListOf<HTMLInputElement> = fixture.nativeElement.querySelectorAll('igx-grid-row .igx-grid__cbx-selection input[type="checkbox"]');
     const selectedCount = () => fixture.nativeElement.textContent as string;
 
     expect(grid.rowSelection).toBe('single');
@@ -69,7 +69,7 @@ describe('MainListComponent', () => {
     const grid = fixture.debugElement.query(By.directive(IgxGridComponent)).componentInstance as IgxGridComponent;
     const dialog = fixture.debugElement.query(By.directive(CellDetailsDialogComponent)).componentInstance as CellDetailsDialogComponent;
     const open = vi.spyOn(dialog, 'open');
-    const button: HTMLButtonElement = fixture.nativeElement.querySelector('.export-csv');
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('.row-layout_11 .export-csv');
     expect(button.disabled).toBe(true);
 
     grid.selected.emit({ cell: { column: { header: 'Name', field: 'fullName' }, value: 'Test 0' } } as unknown as IGridCellEventArgs);
@@ -160,7 +160,7 @@ describe('MainListComponent', () => {
     component.category.setValue('2');
     component.status.setValue('2');
 
-    const button: HTMLButtonElement = fixture.nativeElement.querySelector('.refresh');
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('.filter-actions .refresh');
     button.click();
 
     expect(component.searchQuery.value).toBe('');

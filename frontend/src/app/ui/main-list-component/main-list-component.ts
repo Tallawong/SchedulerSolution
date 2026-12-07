@@ -77,7 +77,6 @@ export class MainListComponent implements OnInit, OnDestroy {
           ...a,
           fullName: `${a.firstName} ${a.lastName}`
         })));
-        let test = this.accounts();
         //this.accounts = newArray;
         this.changeDetectorRef.markForCheck();
       }

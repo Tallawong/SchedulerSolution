@@ -91,13 +91,8 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "tsConfig": "tsconfig.spec.json",
-            "runnerConfig": "vitest-base.config.mts",
             "runner": "vitest",
-            "buildTarget": "::development",
-            "stylePreprocessorOptions": {
-              "includePaths": ["node_modules"]
-            },
-            "styles": ["node_modules/igniteui-angular/styles/igniteui-angular.css"]
+            "buildTarget": "::development"
           }
         }
       }

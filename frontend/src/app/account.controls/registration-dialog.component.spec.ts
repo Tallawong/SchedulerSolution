@@ -48,7 +48,7 @@ describe('RegisterDialogComponent string dates', () => {
   });
 
   it('updates the footer for loading and registration success', async () => {
-    component.loading = true;
+    component.loading.set(true);
     fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     await fixture.whenStable();
@@ -87,7 +87,7 @@ describe('RegisterDialogComponent string dates', () => {
     } satisfies RegisterRequest);
     expect(component.errorMessage()).toBe('');
     expect(component.successMessage()).toContain('Registration successful');
-    expect(component.loading).toBe(false);
+    expect(component.loading()).toBe(false);
   });
 
   it.each(['2026-02-31', '31-02-2026', 'not a date'])('rejects invalid DOB %s', (dob) => {
@@ -97,7 +97,7 @@ describe('RegisterDialogComponent string dates', () => {
 
     expect(register).not.toHaveBeenCalled();
     expect(component.errorMessage()).toBe('Please provide a valid date of birth.');
-    expect(component.loading).toBe(false);
+    expect(component.loading()).toBe(false);
   });
 
   it('requires a DOB before submitting', () => {
