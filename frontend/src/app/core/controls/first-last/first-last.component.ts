@@ -33,7 +33,7 @@ export class FirstLastComponent {
   readonly model = model<FirstLast>({ first: '', last: '' });
 
   readonly form = form(this.model, (d) => {
-    //buildAccountSection(d);
+    //buildFirstLastNameSection(d);
     required(d.first, { message: 'First name is required' });
     required(d.last, { message: 'Last name is required' });
     validate(d.first, ({ value }) => {

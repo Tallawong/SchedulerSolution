@@ -1,0 +1,49 @@
+:host { display: block; }
+h2, h3 { margin: 0 0 12px; }
+section { margin-top: 24px; }
+.paired-fields { display: grid; gap: 20px; min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
+.role-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: 16px; }
+:host .role-select { display: block; min-width: 0; width: 100%; }
+:host ::ng-deep .role-select igx-input-group.input-group { display: grid; width: 100%; }
+:host .role-select label[igxLabel] {
+  position: absolute;
+  z-index: 1;
+  inset: 4px auto auto 8px;
+  translate: none;
+  transform: none;
+  margin: 0;
+  padding-inline: 0;
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+:host ::ng-deep .role-select .igx-input-group__bundle-main { padding-inline-start: 8px; }
+:host ::ng-deep .role-select input[igxInput] {
+  box-sizing: border-box;
+  height: var(--size);
+  min-height: 0;
+  line-height: normal;
+  padding-inline-start: 0;
+  padding-block-start: 18px;
+  padding-block-end: 2px;
+}
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.actions button { --disabled-background: #e2e5e9; --disabled-foreground: #606872; --disabled-border-color: #b9c0c8; }
+.actions .save-button {
+  --background: #3974a8; --foreground: #fff; --border-color: #3974a8;
+  --hover-background: #2f6597; --hover-foreground: #fff; --hover-border-color: #2f6597;
+  --active-background: #285982; --active-foreground: #fff; --active-border-color: #285982;
+  --focus-visible-background: #3974a8; --focus-visible-foreground: #fff; --focus-visible-border-color: #174e7a;
+  --focus-hover-background: #2f6597; --focus-hover-foreground: #fff;
+  --focus-background: #285982; --focus-foreground: #fff; --focus-border-color: #174e7a;
+}
+.actions .discard-button {
+  --background: #edf5fc; --foreground: #24577f; --border-color: #3974a8;
+  --hover-background: #dcecf9; --hover-foreground: #174a73; --hover-border-color: #2f6597;
+  --active-background: #c9e2f5; --active-foreground: #174a73; --active-border-color: #285982;
+  --focus-visible-background: #edf5fc; --focus-visible-foreground: #24577f; --focus-visible-border-color: #174e7a;
+  --focus-hover-background: #dcecf9; --focus-hover-foreground: #174a73;
+  --focus-background: #c9e2f5; --focus-foreground: #174a73; --focus-border-color: #174e7a;
+}
+.actions button:focus-visible { outline: 2px solid #174e7a; outline-offset: 2px; }
+.error { color: #a11b1b; }
+.success { color: #17632a; }

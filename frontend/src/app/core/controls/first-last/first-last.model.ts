@@ -5,7 +5,7 @@ export interface FirstLast {
   last: string;
 }
 
-export function buildAccountSection(a: SchemaPathTree<FirstLast>) {
+export function buildFirstLastNameSection(a: SchemaPathTree<FirstLast>) {
   required(a.first, { message: 'First name is required' });
   required(a.last, { message: 'Last name is required' });
 }

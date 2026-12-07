@@ -38,4 +38,12 @@ describe('RegistrationSkeletonComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('keeps the body and footer in separate sections', () => {
+    const body: HTMLElement = fixture.nativeElement.querySelector('.lp-body');
+    const footer: HTMLElement = fixture.nativeElement.querySelector('.lp-actions');
+
+    expect(body.parentElement).toBe(footer.parentElement);
+    expect(body.contains(footer)).toBe(false);
+  });
 });

@@ -1,0 +1,30 @@
+<form class="login-form" [formRoot]="form">
+  <div class="row">
+    <div class="col-6">
+      <label class="form-label">
+        Title
+        <input type="text" class="form-control" [formField]="form.title" />
+      </label>
+      @if (form.title().invalid() && form.title().touched()) {
+      <div class="error">
+        @for (error of form.title().errors(); track error.kind) {
+        <span>{{ error.message }}</span>
+        }
+      </div>
+      }
+    </div>
+    <div class="col-6">
+      <label class="form-label">
+        Phone number
+        <input type="tel" class="form-control" [formField]="form.phone" />
+      </label>
+      @if (form.phone().invalid() && form.phone().touched()) {
+      <div class="error">
+        @for (error of form.phone().errors(); track error.kind) {
+        <span>{{ error.message }}</span>
+        }
+      </div>
+      }
+    </div>
+  </div>
+</form>

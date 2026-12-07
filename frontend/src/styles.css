@@ -2,6 +2,12 @@
 :root {
   --app-control-height: 36px;
   --app-control-line-height: 24px;
+  --app-ignite-input-height-reduction: 8px;
+  --app-ignite-button-height: 28px;
+  --app-button-background: linear-gradient(90deg, #6a11cb 0%, #2575fc 100%);
+  --app-button-foreground: #fff;
+  --app-button-disabled-background: #e2e5e9;
+  --app-button-disabled-foreground: #606872;
   --app-control-padding-y: calc(
     (var(--app-control-height) - var(--app-control-line-height) - 2px) / 2
   );
@@ -37,7 +43,8 @@ body
     [role='option'],
     [role='menuitem']
   ):not(:where(ngxsmk-datepicker *, ngxsmk-datepicker-content *, mat-calendar *)),
-body a.btn {
+body a.btn,
+body a[igxButton] {
   box-sizing: border-box;
   height: var(--app-control-height);
   min-height: var(--app-control-height);
@@ -60,6 +67,36 @@ body .mat-mdc-form-field .mat-mdc-icon-button {
   height: var(--app-control-height);
   padding: calc((var(--app-control-height) - 24px) / 2);
 }
+
+.igx-input-group {
+  --igx-input-group-size: calc(max(var(--is-large, 1) * 3.5rem, var(--is-medium, 1) * 3rem, var(--is-small, 1) * 2.5rem) - var(--app-ignite-input-height-reduction));
+}
+
+igx-input-group.input-group {
+  display: grid;
+}
+
+body igx-input-group input[igxInput]:not([type='file']) {
+  height: var(--size);
+  min-height: 0;
+}
+
+body button[igxButton],
+body a[igxButton] {
+  --app-control-height: var(--app-ignite-button-height);
+  --app-control-padding-y: calc((var(--app-control-height) - var(--app-control-line-height) - 2px) / 2);
+}
+
+body :is(button, input[type='button'], input[type='submit'], input[type='reset'], a.btn, a[igxButton], [role='button']):not(:disabled, [disabled], .disabled, [aria-disabled='true'], igx-tree *) {
+  background: var(--app-button-background) !important;
+  color: var(--app-button-foreground) !important;
+}
+
+body :is(button, input[type='button'], input[type='submit'], input[type='reset'], a.btn, a[igxButton], [role='button']):is(:disabled, [disabled], .disabled, [aria-disabled='true']) {
+  background: var(--app-button-disabled-background) !important;
+  color: var(--app-button-disabled-foreground) !important;
+}
+
 .app-main-nav {
   background: linear-gradient(90deg, #6a11cb 0%, #2575fc 100%);
 }

@@ -1,0 +1,63 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { email, form, FormField, minLength, required, validate } from '@angular/forms/signals';
+import { Router } from '@angular/router';
+import { IgxButtonDirective, IgxLabelDirective, IgxSelectComponent, IgxSelectItemComponent } from 'igniteui-angular';
+import { first, finalize } from 'rxjs';
+import { Constants } from '../../core/helpers/constants';
+import { toDateTime } from '../../core/helpers/date-time';
+import { Role } from '../../entities';
+import { AccountService } from '../../services';
+import { IgniteAcceptTermsComponent, IgniteEmailAndDobComponent, IgniteFirstLastComponent, IgniteHonorificsComponent, IgniteMobileNumberComponent, IgnitePasswordComponent } from '../../core/ignite-controls';
+import { HonorificsData } from '../../core/controls/honorifics/honorifics.component';
+import { MobileNumber } from '../../core/controls/mobile-number/mobile-number.model';
+import { FirstLast } from '../../core/controls/first-last/first-last.model';
+import { EmailAndDob } from '../../core/controls/email-dob/email-dob.model';
+import { PasswordConfirm } from '../../core/controls/password/password.model';
+
+@Component({
+  selector: 'app-ignite-create-account',
+  imports: [FormField, IgxButtonDirective, IgxLabelDirective, IgxSelectComponent, IgxSelectItemComponent, IgniteHonorificsComponent, IgniteMobileNumberComponent, IgniteFirstLastComponent, IgniteEmailAndDobComponent, IgnitePasswordComponent, IgniteAcceptTermsComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './ignite-create-account.component.html',
+  styleUrl: './ignite-admin.css',
+})
+export class IgniteCreateAccountComponent {
+  private readonly service = inject(AccountService);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly roles = Object.values(Role);
+  readonly model = signal({ title: '', firstName: '', lastName: '', email: '', dob: '', phoneNumber: '', role: Role.User, password: '', confirmPassword: '' });
+  readonly form = form(this.model, (path) => {
+    required(path.title); required(path.firstName); required(path.lastName); required(path.email); email(path.email);
+    required(path.dob); validate(path.dob, ({ value }) => !value() || toDateTime(value()).isValid ? null : { kind: 'invalidDate' });
+    required(path.role); required(path.password); minLength(path.password, 6);
+    validate(path.confirmPassword, ({ value }) => value() === this.model().password ? null : { kind: 'mustMatch' });
+  });
+  readonly busy = signal(false);
+  readonly error = signal('');
+  readonly termsAccepted = signal(false);
+
+  updateTitle(value: HonorificsData): void { this.model.update((model) => ({ ...model, title: value.salutation })); }
+  updatePhone(value: MobileNumber): void { this.model.update((model) => ({ ...model, phoneNumber: value.phoneNumber })); }
+  updateName(value: FirstLast): void { this.model.update((model) => ({ ...model, firstName: value.first, lastName: value.last })); }
+  updateEmailDob(value: EmailAndDob): void { this.model.update((model) => ({ ...model, ...value })); }
+  updatePassword(value: PasswordConfirm): void { this.model.update((model) => ({ ...model, ...value })); }
+  cancel(): void { if (!this.busy()) void this.router.navigate(['/accounts/tree']); }
+
+  save(): void {
+    if (this.busy()) return;
+    if (this.form().invalid() || !this.termsAccepted()) {
+      this.form().markAsTouched();
+      this.error.set(!this.termsAccepted() ? 'Accept the terms before creating an account.' : 'Enter valid values for all required fields. Passwords must match and be at least 6 characters.');
+      return;
+    }
+    const values = this.model();
+    this.error.set('');
+    this.busy.set(true);
+    this.service.create({ ...values, dob: toDateTime(values.dob).toFormat(Constants.dateFormat) }).pipe(first(), finalize(() => this.busy.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => void this.router.navigate(['/accounts/tree']),
+      error: () => this.error.set('Unable to create the account.'),
+    });
+  }
+}

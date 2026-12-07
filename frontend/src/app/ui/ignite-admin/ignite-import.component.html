@@ -1,0 +1,15 @@
+<section class="admin-page" aria-labelledby="import-heading">
+  <h1 id="import-heading">Import {{ isAccounts ? 'Accounts' : 'Time Slots' }}</h1>
+  <p>Select an Excel (.xlsx) file to import {{ isAccounts ? 'accounts' : 'time slots and tasks' }}.</p>
+  <div class="form-section">
+    <div class="import-controls">
+      <label for="import-file">Choose file:</label>
+      <input id="import-file" type="file" accept=".xlsx" [disabled]="busy()" (change)="selectFile($event)" />
+      <button igxButton="contained" type="button" [disabled]="!file() || busy()" (click)="upload()">Import</button>
+    </div>
+    @if (file(); as selected) { <p>{{ selected.name }}</p> }
+    @if (busy()) { <p role="status">Importing file...</p><igx-linear-bar [indeterminate]="true"></igx-linear-bar> }
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  </div>
+  @if (!busy()) { <a igxButton="outlined" routerLink="/accounts/tree">Back</a> }
+</section>

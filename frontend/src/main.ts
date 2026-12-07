@@ -1,4 +1,5 @@
 import { BrowserModule, bootstrapApplication } from '@angular/platform-browser';
+import { provideAnimations } from '@angular/platform-browser/animations';
 
 import { provideRouter, withDebugTracing, RouterModule } from '@angular/router';
 import { routes, AppRoutingModule } from './app/app-routing-module';
@@ -31,6 +32,7 @@ bootstrapApplication(App, {
       RouterModule,
     ),
     provideRouter(routes, withDebugTracing()),
+    provideAnimations(),
     provideBrowserGlobalErrorListeners(),
     provideHttpClient(withInterceptors([accountApiInterceptor, jwtInterceptor, errorInterceptor])),
     provideApi({ basePath: environment.apiUrl, withCredentials: true }),

@@ -1,0 +1,148 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, OnChanges, SimpleChanges, inject, input, output, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { IgxButtonDirective, IgxLabelDirective, IgxSelectComponent, IgxSelectItemComponent } from 'igniteui-angular';
+import { first } from 'rxjs';
+import { Constants } from '../helpers/constants';
+import { toDateTime } from '../helpers/date-time';
+import { Account, Role } from '../../entities';
+import { AccountService } from '../../services';
+import { FirstLast } from '../controls/first-last/first-last.model';
+import { EmailAndDob } from '../controls/email-dob/email-dob.model';
+import { PasswordConfirm } from '../controls/password/password.model';
+import { TitlePhone } from '../controls/title-phone/title-phone.model';
+import { IgniteFirstLastComponent } from './first-last/ignite-first-last.component';
+import { IgniteEmailAndDobComponent } from './email-dob/ignite-email-dob.component';
+import { IgnitePasswordComponent } from './password/ignite-password.component';
+import { IgniteTitlePhone } from './title-phone/ignite-title-phone';
+
+function passwordsMatch(control: AbstractControl): ValidationErrors | null {
+  return control.get('password')?.value === control.get('confirmPassword')?.value ? null : { passwordMismatch: true };
+}
+
+@Component({
+  selector: 'app-ignite-account-edit',
+  imports: [ReactiveFormsModule, IgxButtonDirective, IgxLabelDirective, IgxSelectComponent, IgxSelectItemComponent, IgniteFirstLastComponent, IgniteEmailAndDobComponent, IgnitePasswordComponent, IgniteTitlePhone],
+  templateUrl: './ignite-account-edit.component.html',
+  styleUrl: './ignite-account-edit.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class IgniteAccountEditComponent implements OnChanges {
+  private readonly accountService = inject(AccountService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly formBuilder = inject(FormBuilder).nonNullable;
+
+  readonly account = input.required<Account>();
+  readonly saved = output<Account>();
+  readonly saving = signal(false);
+  readonly error = signal('');
+  readonly message = signal('');
+  readonly roles = Object.values(Role);
+  readonly titlePhone = signal<TitlePhone>({ title: '', phone: '' });
+  readonly firstLast = signal<FirstLast>({ first: '', last: '' });
+  readonly emailDob = signal<EmailAndDob>({ email: '', dob: '' });
+  readonly passwordPair = signal<PasswordConfirm>({ password: '', confirmPassword: '' });
+  readonly form = this.formBuilder.group({
+    title: ['', Validators.required],
+    firstName: ['', Validators.required],
+    lastName: ['', Validators.required],
+    email: ['', [Validators.required, Validators.email]],
+    phoneNumber: [''],
+    role: [Role.User, Validators.required],
+    dob: ['', Validators.required],
+    password: ['', Validators.minLength(6)],
+    confirmPassword: [''],
+  }, { validators: passwordsMatch });
+
+  constructor() {
+    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.syncPairs());
+  }
+
+  updateTitlePhone(value: TitlePhone): void { this.updateFields({ title: value.title, phoneNumber: value.phone }); }
+  updateFirstLast(value: FirstLast): void { this.updateFields({ firstName: value.first, lastName: value.last }); }
+  updateEmailDob(value: EmailAndDob): void { this.updateFields(value); }
+  updatePassword(value: PasswordConfirm): void { this.updateFields(value); }
+
+  private updateFields(values: Partial<ReturnType<typeof this.form.getRawValue>>): void {
+    if (this.saving()) return;
+    const current = this.form.getRawValue();
+    if (Object.entries(values).every(([key, value]) => current[key as keyof typeof current] === value)) return;
+    this.form.patchValue(values);
+    this.form.markAsDirty();
+  }
+
+  private syncPairs(): void {
+    const value = this.form.getRawValue();
+    this.titlePhone.set({ title: value.title, phone: value.phoneNumber });
+    this.firstLast.set({ first: value.firstName, last: value.lastName });
+    this.emailDob.set({ email: value.email, dob: value.dob });
+    this.passwordPair.set({ password: value.password, confirmPassword: value.confirmPassword });
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    const change = changes['account'];
+    if (change && !change.firstChange && change.previousValue?.id === change.currentValue?.id) return;
+    this.resetForm(this.account());
+    this.error.set('');
+    this.message.set('');
+  }
+
+  discardChanges(): void {
+    if (this.saving()) return;
+    this.resetForm(this.account());
+    this.error.set('');
+    this.message.set('');
+  }
+
+  save(): void {
+    if (this.saving()) return;
+    this.error.set('');
+    this.message.set('');
+    const values = this.form.getRawValue();
+    const dob = toDateTime(values.dob);
+    if (this.form.invalid || !dob.isValid) {
+      this.form.markAllAsTouched();
+      this.error.set('Enter valid values for all required fields. Passwords must match and be at least 6 characters.');
+      return;
+    }
+    const { password, confirmPassword, ...properties } = values;
+    const request = {
+      ...properties,
+      dob: dob.toFormat(Constants.dateFormat),
+      ...(password ? { password, confirmPassword } : {}),
+    };
+    const account = this.account();
+    this.saving.set(true);
+    this.form.disable();
+    this.accountService.update(account.id, request).pipe(first(), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (updated) => {
+        const saved = { ...account, ...updated };
+        this.form.enable();
+        this.resetForm(saved);
+        this.saving.set(false);
+        this.message.set('Account updated successfully.');
+        this.saved.emit(saved);
+      },
+      error: () => {
+        this.form.enable();
+        this.saving.set(false);
+        this.error.set('Unable to save the account. Your changes have been kept.');
+      },
+    });
+  }
+
+  private resetForm(account: Account): void {
+    const dob = toDateTime(account.dob, Constants.dateFormat);
+    this.form.reset({
+      title: account.title ?? '',
+      firstName: account.firstName ?? '',
+      lastName: account.lastName ?? '',
+      email: account.email ?? '',
+      phoneNumber: account.phoneNumber ?? '',
+      role: account.role ?? Role.User,
+      dob: dob.isValid ? dob.toISODate() ?? '' : '',
+      password: '',
+      confirmPassword: '',
+    });
+  }
+}

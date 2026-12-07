@@ -1,0 +1,65 @@
+:host { display: block; margin: 16px; }
+.admin-page { padding: 24px; border: 1px solid #d0d0d0; border-radius: 12px; background: var(--ig-surface-50); }
+h1, h2 { margin: 0 0 12px; }
+.form-section { margin: 24px 0; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 16px; align-items: center; margin-bottom: 16px; }
+.import-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.import-controls input[type='file']::file-selector-button { margin-inline-end: 8px; }
+.slot-panel { box-sizing: border-box; min-width: 0; padding: 12px; border: 1px solid #d6dbe8; border-radius: 8px; }
+.slot-fields { grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), min(100%, 300px))); max-width: 1248px; margin-top: 16px; }
+.slot-page button, .slot-page > a { max-width: 300px; }
+:host ::ng-deep .slot-page app-ignite-schedule-date-time .schedule-date-time > div { max-width: 300px; }
+:host ::ng-deep .slot-page igx-input-group input[igxInput]:not([type='file']) {
+  line-height: normal;
+  padding-block: var(--_input-top-spacing, 0) max(0px, calc(var(--_input-bottom-spacing, 0px) - 4px));
+}
+.task-panel { box-sizing: border-box; width: 50%; min-width: 0; padding: 12px; border: 1px solid #d6dbe8; border-radius: 8px; }
+.create-account-form { border: 0; padding: 0; }
+.create-fields, .create-confirmation { box-sizing: border-box; min-width: 0; margin: 0; padding: 12px; border: 1px solid #d6dbe8; border-radius: 8px; }
+.create-confirmation { margin-top: 16px; }
+.create-confirmation .task-actions { margin-top: 16px; }
+.create-fields > * + * { margin-block-start: 16px; }
+.create-fields > .fields { margin-bottom: 0; }
+.create-role-row { row-gap: 0; }
+.create-role-row::after { content: ''; }
+.task-actions, .slot-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.task-actions > .task-submit, .slot-actions > button, .slot-actions > a { width: 8rem; max-width: 100%; }
+:host .task-panel input#task-name {
+  line-height: normal;
+  padding-block: 18px 2px;
+}
+.task-panel igx-grid, .slot-panel igx-grid {
+  --igx-grid-row-selected-background: var(--igx-tree-background-active, var(--ig-tree-background-active, var(--ig-gray-200)));
+  --igx-grid-row-selected-hover-background: linear-gradient(var(--igx-tree-hover-color, var(--ig-tree-hover-color, hsl(from var(--ig-gray-900) h s l / 0.1))), var(--igx-tree-hover-color, var(--ig-tree-hover-color, hsl(from var(--ig-gray-900) h s l / 0.1)))), var(--igx-tree-background-active, var(--ig-tree-background-active, var(--ig-gray-200)));
+  --igx-grid-row-selected-text-color: #0756a3;
+  --igx-grid-row-selected-hover-text-color: #0756a3;
+  --igx-grid-cell-selected-within-background: var(--igx-tree-background-active, var(--ig-tree-background-active, var(--ig-gray-200)));
+  --igx-grid-cell-selected-within-text-color: #0756a3;
+  --igx-grid-cell-active-border-color: #0756a3;
+}
+:host ::ng-deep .task-panel igx-grid .igx-grid__tr--selected .igx-grid__td:first-of-type,
+:host ::ng-deep .slot-panel igx-grid .igx-grid__tr--selected .igx-grid__td:first-of-type { font-weight: 700; }
+:host ::ng-deep .task-panel igx-grid .igx-grid__tr--selected:hover .igx-grid__td--selected,
+:host ::ng-deep .slot-panel igx-grid .igx-grid__tr--selected:hover .igx-grid__td--selected {
+  background: var(--row-selected-hover-background);
+}
+:host ::ng-deep .task-panel igx-grid .igx-grid__cbx-selection igx-checkbox,
+:host ::ng-deep .slot-panel igx-grid .igx-grid__cbx-selection igx-checkbox {
+  --igx-checkbox-fill-color: #0756a3;
+  --igx-checkbox-fill-color-hover: #0756a3;
+  --igx-checkbox-tick-color: #fff;
+}
+@media (max-width: 700px) { .task-panel { width: 100%; } }
+.task-checkbox { --fill-color: #6a11cb; --fill-color-hover: #2575fc; --tick-color: #fff; }
+:host ::ng-deep .task-checkbox.igx-checkbox--checked:not(.igx-checkbox--disabled) .igx-checkbox__composite {
+  background: linear-gradient(90deg, #6a11cb, #2575fc);
+  border-color: #6a11cb;
+}
+.task-submit {
+  --foreground: #fff; --hover-foreground: #fff; --active-foreground: #fff;
+  --focus-visible-foreground: #fff; --focus-foreground: #fff;
+  --disabled-background: #e2e5e9; --disabled-foreground: #606872; --disabled-border-color: #b9c0c8;
+}
+.task-submit:not(:disabled) { background: linear-gradient(90deg, #6a11cb, #2575fc); box-shadow: 0 6px 18px rgba(37, 117, 252, 0.25); }
+.admin-page > a { margin-top: 20px; }
+.error { color: #a11b1b; }

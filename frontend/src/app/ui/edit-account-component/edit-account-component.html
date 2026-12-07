@@ -1,0 +1,38 @@
+<h2 id="details-heading">Edit account</h2>
+<p>Update account details and access.</p>
+@if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+@if (message()) { <p class="success" role="status">{{ message() }}</p> }
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <section aria-labelledby="personal-details-heading">
+    <h3 id="personal-details-heading">Personal details</h3>
+    <div class="fields">
+      <igx-input-group><label igxLabel for="account-title">Title</label><input igxInput id="account-title" formControlName="title" required /></igx-input-group>
+      <igx-input-group><label igxLabel for="account-first-name">First name</label><input igxInput id="account-first-name" formControlName="firstName" required /></igx-input-group>
+      <igx-input-group><label igxLabel for="account-last-name">Last name</label><input igxInput id="account-last-name" formControlName="lastName" required /></igx-input-group>
+      <igx-input-group><label igxLabel for="account-email">Email</label><input igxInput id="account-email" type="email" formControlName="email" required /></igx-input-group>
+      <igx-input-group><label igxLabel for="account-phone">Phone</label><input igxInput id="account-phone" type="tel" formControlName="phoneNumber" /></igx-input-group>
+      <div class="embedded-field">
+        <label igxLabel for="account-role">Role</label>
+        <select id="account-role" formControlName="role" required>
+          @for (role of roles; track role) { <option [value]="role">{{ role }}</option> }
+        </select>
+      </div>
+      <div class="embedded-field">
+        <label igxLabel for="account-dob">Date of birth</label>
+        <igx-input-group><input igxInput id="account-dob" type="date" formControlName="dob" required /></igx-input-group>
+      </div>
+    </div>
+  </section>
+  <section aria-labelledby="security-heading">
+    <h3 id="security-heading">Access and security</h3>
+    <p>Leave the password fields blank to keep the current password.</p>
+    <div class="fields">
+      <igx-input-group><label igxLabel for="account-password">Password</label><input igxInput id="account-password" type="password" formControlName="password" autocomplete="new-password" /></igx-input-group>
+      <igx-input-group><label igxLabel for="account-confirm-password">Confirm password</label><input igxInput id="account-confirm-password" type="password" formControlName="confirmPassword" autocomplete="new-password" /></igx-input-group>
+    </div>
+  </section>
+  <div class="actions">
+    <button igxButton="contained" class="save-button" type="submit" [disabled]="saving() || !form.dirty">Save changes</button>
+    <button igxButton="outlined" class="discard-button" type="button" [disabled]="saving() || !form.dirty" (click)="discardChanges()">Discard changes</button>
+  </div>
+</form>

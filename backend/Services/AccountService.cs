@@ -1817,8 +1817,6 @@ namespace WebApi.Services
         }
         public void ImportTimeSlotsTasks(string xlsmfullPath)
         {
-            DeleteAllTimeSlots();
-
             // Creates workbook
             Workbook workbook = new Workbook(xlsmfullPath);
 
@@ -1831,80 +1829,68 @@ namespace WebApi.Services
             // Get number of rows and columns
             int rows = worksheet.Cells.MaxDataRow;
             int cols = worksheet.Cells.MaxDataColumn;
+            if (rows < 0 || cols < 1)
+                throw new AppException("The spreadsheet must contain date/time and task columns.");
+            if (cols > 1)
+                throw new AppException("The spreadsheet must contain only date/time and task columns.");
 
-            /* Sort all timeslots by date 
-             */
-            object[][] timeslots = new object[rows + 1][];
-            for (int row = 0; row <= rows; row++)
+            semaphoreObject.Wait();
+            try
             {
-                timeslots[row] = new object[cols + 1];
-                for (int col = 0; col <= cols; col++)
+                var tasks = GetTasksArray().Concat(GetGroupTasksArray()).ToHashSet();
+                var timeSlots = new List<(DateTime Date, TimeSlotTasks Slot)>();
+                for (int row = 0; row <= rows; row++)
                 {
-                    timeslots[row][col] = worksheet.Cells[row, col].Value;
-                }
-            }
-            var sortedByDateVal = timeslots.OrderBy(y =>
-            {
-                var a = y[0];
-                var b = y[1];
-                return y[0];
-            }).ToArray();
-
-            using (IDbContextTransaction transaction = _context.Database.BeginTransaction())
-            {
-                try
-                {
-                    /* Output timeslots to the DB
-                    */
-                    for (int row = 0; row <= rows; row++)
+                    var value = worksheet.Cells[row, 0].Value;
+                    DateTime dateTime;
+                    if (value is DateTime date)
                     {
-                        TimeSlotTasks timeSlot = new TimeSlotTasks();
-                        /* Write time slots - see "Timeslot Specification" - it is almost 1:1 to the input file */
-                        for (int col = 0; col <= cols; col++)
-                        {
-                            if (col == 0)
-                            {
-                                DateTime dateTime = (DateTime)sortedByDateVal[row][col];
-                                timeSlot.Date = dateTime.ToString(ConstantsDefined.DateTimeFormat);
-                            }
-                            else
-                            {
-                                /* col == 1 */
-                                var functionsStr = (string)sortedByDateVal[row][col];
-                                functionsStr = (functionsStr == null) ? string.Empty : functionsStr.Trim();
-                                string[] functions = functionsStr == string.Empty ? new string[0] : functionsStr.Split(null);
-                                functions = functions.Where(x => !string.IsNullOrEmpty(x)).ToArray();
-                                if (functions.Length <= 0)
-                                    throw new AppException(String.Format("There must be at least one UserFunction defined at row {0}", row + 1));
-
-                                foreach (var functionStr in functions)
-                                {
-                                    string fStr = functionStr.Trim();
-                                    // Function (task) must be either task or group task
-                                    if (!GetTasksArray().Contains(fStr) && !GetGroupTasksArray().Contains(fStr))
-                                        throw new AppException(String.Format("UserFunction '{1}' invalid at row {0}", row + 1, fStr));
-                                }
-                                timeSlot.Tasks = String.Join(" ", functions);
-                            }
-                        }
-                        _context.TimeSlotsTasks.Add(timeSlot);
-
+                        dateTime = date;
                     }
+                    else if (value is string text && DateTime.TryParseExact(text.Trim(), ConstantsDefined.DateTimeFormat,
+                        CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+                    {
+                        dateTime = parsed;
+                    }
+                    else
+                    {
+                        throw new AppException($"Invalid date at row {row + 1}. Use an Excel date/time or {ConstantsDefined.DateTimeFormat}.");
+                    }
+
+                    var functionsStr = cols >= 1 ? worksheet.Cells[row, 1].Value as string : null;
+                    string[] functions = (functionsStr ?? string.Empty).Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+                    if (functions.Length == 0)
+                        throw new AppException($"There must be at least one UserFunction defined at row {row + 1}");
+
+                    foreach (var function in functions)
+                    {
+                        if (!tasks.Contains(function))
+                            throw new AppException($"UserFunction '{function}' invalid at row {row + 1}");
+                    }
+
+                    timeSlots.Add((dateTime, new TimeSlotTasks
+                    {
+                        Date = dateTime.ToString(ConstantsDefined.DateTimeFormat, CultureInfo.InvariantCulture),
+                        Tasks = String.Join(" ", functions)
+                    }));
+                }
+
+                using (IDbContextTransaction transaction = _context.Database.BeginTransaction())
+                {
+                    _context.TimeSlotsTasks.RemoveRange(_context.TimeSlotsTasks.ToArray());
+                    _context.TimeSlotsTasks.AddRange(timeSlots.OrderBy(slot => slot.Date).Select(slot => slot.Slot));
                     _context.SaveChanges();
                     transaction.Commit();
                 }
-                catch (Exception ex)
-                {
-                    transaction.Rollback();
-                    Console.WriteLine(Thread.CurrentThread.Name + "Error occurred.");
-                    log.LogError(ex, Thread.CurrentThread.Name + "Error occurred in WriteTimeSlots2TasksInputFile:");
-                    ExceptionDispatchInfo.Throw(ex);
-                }
-                //finally
-                //{
-                //    semaphoreObject.Release();
-                //    log.LogInformation("WriteTimeSlots2TasksInputFile after locking");
-                //}
+            }
+            catch (Exception ex)
+            {
+                log.LogError(ex, "Error occurred in ImportTimeSlotsTasks:");
+                throw;
+            }
+            finally
+            {
+                semaphoreObject.Release();
             }
         }
 

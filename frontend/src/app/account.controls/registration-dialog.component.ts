@@ -43,6 +43,7 @@ export interface RegisterPayload
     AcceptTermsComponent,
   ],
   templateUrl: './registration-dialog.component.html',
+  styleUrl: './registration-dialog.component.css',
   host: { class: 'app-dialog-theme' },
 })
 export class RegisterDialogComponent {

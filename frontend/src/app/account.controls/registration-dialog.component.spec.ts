@@ -47,6 +47,22 @@ describe('RegisterDialogComponent string dates', () => {
     );
   });
 
+  it('updates the footer for loading and registration success', async () => {
+    component.loading = true;
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const registerButton: HTMLButtonElement = fixture.nativeElement.querySelector('.reg-footer .btn-primary');
+    expect(registerButton.textContent).toContain('Register');
+    expect(registerButton.disabled).toBe(true);
+
+    component.successMessage.set('Registration successful');
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('.reg-footer .btn-primary').textContent).toContain('Close');
+  });
+
   it.each([
     ['2000-09-22', '22-09-2000'],
     ['22-09-2000', '22-09-2000'],

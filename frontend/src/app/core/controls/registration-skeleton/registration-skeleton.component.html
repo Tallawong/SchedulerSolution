@@ -20,24 +20,18 @@
         </div>
       }
 
-      <ng-content select="[reg-body]"></ng-content>
+      <div class="lp-body">
+        <ng-content select="[reg-body]"></ng-content>
 
-      @if (errMsgAlert()) {
-        <div class="lp-error" role="alert">{{ errMsgAlert() }}</div>
-      }
-      @if (succMsgAlert()) {
-        <div class="lp-success" role="status">{{ succMsgAlert() }}</div>
-      }
+        @if (errMsgAlert()) {
+          <div class="lp-error" role="alert">{{ errMsgAlert() }}</div>
+        }
+        @if (succMsgAlert()) {
+          <div class="lp-success" role="status">{{ succMsgAlert() }}</div>
+        }
+      </div>
 
       <div class="lp-actions">
-        @if (succMsgAlert()) {
-          <button type="button" class="btn-primary" (click)="onCancel()">Close</button>
-        } @else {
-          <button type="button" class="btn-primary" [disabled]="loading()" (click)="onRegister()">
-            Register
-          </button>
-          <button type="button" class="btn-secondary" (click)="onCancel()">Cancel</button>
-        }
         <ng-content select=".reg-footer"></ng-content>
       </div>
     </div>

@@ -1,0 +1,237 @@
+<div class="column-layout table-viewer-layout">
+  <div class="row-layout row-layout_1">
+
+
+    <div class="row-layout row-layout_4">
+      <button igxButton="contained" type="button" (click)="snackbar.open('CSV export is not yet available.')" class="export-csv">
+        <igx-icon class="icon">
+          file_download
+        </igx-icon>
+        <span>Export CSV</span>
+      </button>
+      <button igxButton="outlined" type="button" (click)="snackbar.open('Record inspection is not yet available.')" class="inspect-record">
+        <igx-icon class="icon_1">
+          visibility
+        </igx-icon>
+        <span>Inspect Record</span>
+      </button>
+      <button igxButton="flat" type="button" (click)="snackbar.open('Refresh is not yet available.')" class="refresh">
+        <igx-icon class="icon_2">
+          refresh
+        </igx-icon>
+        <span>Refresh</span>
+      </button>
+    </div>
+    <igx-snackbar #snackbar></igx-snackbar>
+
+    <div class="row-layout row-layout_5">
+      <igx-card class="card">
+        <igx-card-header>
+          <h3 igxCardHeaderTitle>
+            1,428
+          </h3>
+          <h5 igxCardHeaderSubtitle>
+            Total Row Count
+          </h5>
+        </igx-card-header>
+        <igx-card-content>
+          <div class="row-layout row-layout_6">
+            <p class="ig-typography__caption text">
+              Active indexed records
+            </p>
+            <igx-icon class="icon_3">
+              table_chart
+            </igx-icon>
+          </div>
+        </igx-card-content>
+        <igx-card-actions>
+          <ng-container igxStart></ng-container>
+          <ng-container igxEnd></ng-container>
+        </igx-card-actions>
+      </igx-card>
+      <igx-card class="card">
+        <igx-card-header>
+          <h3 igxCardHeaderTitle>
+            $842,500
+          </h3>
+          <h5 igxCardHeaderSubtitle>
+            Total Value Amount
+          </h5>
+        </igx-card-header>
+        <igx-card-content>
+          <div class="row-layout row-layout_6">
+            <p class="ig-typography__caption vs-previous-run">
+              +14.2% vs previous run
+            </p>
+            <igx-icon class="icon_4">
+              attach_money
+            </igx-icon>
+          </div>
+        </igx-card-content>
+        <igx-card-actions>
+          <ng-container igxStart></ng-container>
+          <ng-container igxEnd></ng-container>
+        </igx-card-actions>
+      </igx-card>
+      <igx-card class="card">
+        <igx-card-header>
+          <h3 igxCardHeaderTitle>
+            94.6%
+          </h3>
+          <h5 igxCardHeaderSubtitle>
+            Average Quality Score
+          </h5>
+        </igx-card-header>
+        <igx-card-content>
+          <div class="row-layout row-layout_6">
+            <p class="ig-typography__caption text">
+              Confidence threshold met
+            </p>
+            <igx-icon class="icon_5">
+              speed
+            </igx-icon>
+          </div>
+        </igx-card-content>
+        <igx-card-actions>
+          <ng-container igxStart></ng-container>
+          <ng-container igxEnd></ng-container>
+        </igx-card-actions>
+      </igx-card>
+      <igx-card class="card">
+        <igx-card-header>
+          <h3 igxCardHeaderTitle>
+            1,290
+          </h3>
+          <h5 igxCardHeaderSubtitle>
+            Verified Rows (90.3%)
+          </h5>
+        </igx-card-header>
+        <igx-card-content>
+          <div class="row-layout row-layout_6">
+            <p class="ig-typography__caption text">
+              138 pending review
+            </p>
+            <igx-icon class="icon_3">
+              verified
+            </igx-icon>
+          </div>
+        </igx-card-content>
+        <igx-card-actions>
+          <ng-container igxStart></ng-container>
+          <ng-container igxEnd></ng-container>
+        </igx-card-actions>
+      </igx-card>
+    </div>
+
+    <div class="bar-placeholder"></div>
+
+    <div class="column-layout column-layout_4">
+      <div class="row-layout filter-actions">
+        <igx-input-group type="search" class="search-query">
+          <igx-prefix>
+            <igx-icon class="icon_6">
+              search
+            </igx-icon>
+          </igx-prefix>
+          <input type="search" [formControl]="searchQuery" placeholder="Search keywords across records and cell values..." igxInput />
+          <label igxLabel>Search query</label>
+        </igx-input-group>
+        <button igxButton="outlined" type="button" (click)="configureColumnVisibility.open()" class="column-visibility">
+          <igx-icon class="icon_7">
+            view_column
+          </igx-icon>
+          <span>Column visibility</span>
+        </button>
+        <button igxButton="flat" type="button" (click)="searchQuery.reset(); category.reset(); status.reset(); grid.clearFilter()" class="refresh">
+          <igx-icon class="icon_2">
+            filter_alt_off
+          </igx-icon>
+          <span>Reset Filter</span>
+        </button>
+      </div>
+      <div class="row-layout row-layout_9">
+        <div class="row-layout row-layout_10">
+          <p class="ig-typography__caption text">
+            Active filters:
+          </p>
+          <igx-chip [removable]="true" class="status-active">
+            <igx-prefix>
+              <igx-icon class="icon_8">
+                label
+              </igx-icon>
+            </igx-prefix>
+            Status: Active
+          </igx-chip>
+          <igx-chip [removable]="true" class="status-active">
+            <igx-prefix>
+              <igx-icon class="icon_9">
+                verified_user
+              </igx-icon>
+            </igx-prefix>
+            Verified: True
+          </igx-chip>
+          <igx-chip [removable]="true" class="status-active">
+            <igx-prefix>
+              <igx-icon class="icon_10">
+                sort
+              </igx-icon>
+            </igx-prefix>
+            Sort: updatedDate (Desc)
+          </igx-chip>
+        </div>
+        <p class="ig-typography__caption text">
+          Selected rows: {{ grid.selectedRows.length }}
+        </p>
+      </div>
+    </div>
+
+    <div class="column-layout column-layout_5">
+      <div class="row-layout row-layout_7">
+        <div class="column-layout column-layout_6">
+          <h5 class="content">
+            Tabular Data Records
+          </h5>
+          <p class="ig-typography__body-2 text">
+            Displaying cell value details with sortable columns, custom row filters, and verification attributes.
+          </p>
+        </div>
+        <div class="row-layout row-layout_11">
+          <button igxButton="contained" type="button" [disabled]="!selectedCell()" (click)="cellDetailsDialog.open()" class="export-csv">
+            <igx-icon class="icon">
+              open_in_new
+            </igx-icon>
+            <span>Inspect Selected Cell</span>
+          </button>
+        </div>
+      </div>
+      <div class="row-layout group">
+          <igx-grid #grid [data]="filteredAccounts()" primaryKey="id" [isLoading]="false" [allowFiltering]="true" filterMode="excelStyleFilter" rowSelection="single" cellSelection="single" (selected)="onCellSelected($event)" (cellClick)="onCellSelected($event); cellDetailsDialog.open()" (doubleClick)="onRowDoubleClick($event)" class="grid">
+            <igx-column field="fullName" dataType="string" header="Name" [filterable]="true" [sortable]="true" [resizable]="true" [selectable]="false"></igx-column>
+            <igx-column field="email" dataType="string" header="E-mail" [filterable]="true" [sortable]="true" [resizable]="true" [selectable]="false"></igx-column>
+            <igx-column field="dob" dataType="string" header="DOB" [filterable]="true" [sortable]="true" [resizable]="true" [selectable]="false"></igx-column>
+            <igx-column field="role" dataType="string" header="Role" [filterable]="true" [sortable]="true" [resizable]="true" [selectable]="false"></igx-column>
+            <igx-column field="action" dataType="string" header="Action" [filterable]="true" [sortable]="true" [resizable]="true" [selectable]="false"></igx-column>
+            <ng-template igxGridLoading></ng-template>
+            <igx-paginator [perPage]="25" [selectOptions]="pageSizes" (pageChange)="clearSelectedCell()" (perPageChange)="clearSelectedCell()"></igx-paginator>
+          </igx-grid>
+      </div>
+      <app-cell-details-dialog #cellDetailsDialog [details]="selectedCell()"></app-cell-details-dialog>
+      <igx-dialog #rowDetailsDialog title="Selected row details" leftButtonLabel="Close" (leftButtonSelect)="rowDetailsDialog.close()">
+        @if (selectedRow(); as row) {
+          <p><strong>Name:</strong> {{ row.firstName }} {{ row.lastName }}</p>
+          <p><strong>E-mail:</strong> {{ row.email || '(empty)' }}</p>
+          <p><strong>DOB:</strong> {{ row.dob || '(empty)' }}</p>
+          <p><strong>Role:</strong> {{ row.role || '(empty)' }}</p>
+        }
+      </igx-dialog>
+      <igx-dialog #configureColumnVisibility title="Column visibility" leftButtonLabel="Close" (leftButtonSelect)="configureColumnVisibility.close()">
+        @for (column of grid.columns; track column) {
+        <label>
+          <input type="checkbox" [checked]="!column.hidden" (change)="column.hidden = !column.hidden" />
+          {{ column.header || column.field }}
+        </label>
+        }
+      </igx-dialog>
+    </div>
+  </div>
+</div>

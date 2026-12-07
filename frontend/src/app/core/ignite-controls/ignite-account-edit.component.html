@@ -1,0 +1,33 @@
+<h2 id="details-heading">Edit account</h2>
+<p>Update account details and access.</p>
+@if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+@if (message()) { <p class="success" role="status">{{ message() }}</p> }
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <section aria-labelledby="personal-details-heading">
+    <h3 id="personal-details-heading">Personal details</h3>
+    <fieldset class="paired-fields" [disabled]="saving()">
+      <app-ignite-title-phone [model]="titlePhone()" (modelChange)="updateTitlePhone($event)" [showErrors]="false" />
+      <app-ignite-first-last [model]="firstLast()" (modelChange)="updateFirstLast($event)" [showErrors]="false" />
+      <app-ignite-email-and-dob [model]="emailDob()" (modelChange)="updateEmailDob($event)" />
+    </fieldset>
+    <div class="role-row">
+      <igx-select class="role-select" formControlName="role" placeholder="Select role" required>
+        <label igxLabel>Role</label>
+        <ng-container ngProjectAs="igx-select-item">
+          @for (role of roles; track role) { <igx-select-item [value]="role" [text]="role">{{ role }}</igx-select-item> }
+        </ng-container>
+      </igx-select>
+    </div>
+  </section>
+  <section aria-labelledby="security-heading">
+    <h3 id="security-heading">Access and security</h3>
+    <p>Leave the password fields blank to keep the current password.</p>
+    <fieldset class="paired-fields" [disabled]="saving()">
+      <app-ignite-password [model]="passwordPair()" (modelChange)="updatePassword($event)" [showErrors]="false" />
+    </fieldset>
+  </section>
+  <div class="actions">
+    <button igxButton="contained" class="save-button" type="submit" [disabled]="saving() || !form.dirty">Save changes</button>
+    <button igxButton="outlined" class="discard-button" type="button" [disabled]="saving() || !form.dirty" (click)="discardChanges()">Discard changes</button>
+  </div>
+</form>

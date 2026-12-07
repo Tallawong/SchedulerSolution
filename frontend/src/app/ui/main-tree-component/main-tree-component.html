@@ -1,0 +1,69 @@
+<section class="accounts-view" aria-labelledby="accounts-heading">
+  <header>
+    <h1 id="accounts-heading">Accounts</h1>
+    <p>Select an account to edit its properties.</p>
+  </header>
+
+  <nav class="admin-actions" aria-label="Account administration">
+    <button igxButton="outlined" type="button" [disabled]="editor()?.saving()" (click)="openWorkflow('tasks')">
+      <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M2 2.5a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5h1a.5.5 0 0 0 .5-.5V3a.5.5 0 0 0-.5-.5zM3 3H2v1h1z"/><path d="M5 3.5a.5.5 0 0 1 .5-.5h9a.5.5 0 0 1 0 1h-9a.5.5 0 0 1-.5-.5M5.5 7a.5.5 0 0 0 0 1h9a.5.5 0 0 0 0-1zm0 4a.5.5 0 0 0 0 1h9a.5.5 0 0 0 0-1z"/><path fill-rule="evenodd" d="M1.5 7a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5H2a.5.5 0 0 1-.5-.5zM2 7h1v1H2zm0 3.5a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5h1a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5zm1 .5H2v1h1z"/></svg>
+      Define Tasks
+    </button>
+    <button igxButton="outlined" type="button" [disabled]="editor()?.saving()" (click)="openWorkflow('time-slots')">
+      <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71z"/><path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0"/></svg>
+      Define Time Slot
+    </button>
+    <button igxButton="outlined" type="button" [disabled]="editor()?.saving()" (click)="openWorkflow('create-account')">
+      <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/><path d="M14 14V4.5L9.5 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2M9.5 3A1.5 1.5 0 0 0 11 4.5h2v9.255S12 12 8 12s-5 1.755-5 1.755V2a1 1 0 0 1 1-1h5.5z"/></svg>
+      Create Account
+    </button>
+    <button igxButton="outlined" type="button" [disabled]="editor()?.saving()" (click)="openWorkflow('import-accounts')">
+      <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/><path d="M14 14V4.5L9.5 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2M9.5 3A1.5 1.5 0 0 0 11 4.5h2v9.255S12 12 8 12s-5 1.755-5 1.755V2a1 1 0 0 1 1-1h5.5z"/></svg>
+      Import Accounts
+    </button>
+    <button igxButton="outlined" type="button" [disabled]="editor()?.saving()" (click)="openWorkflow('import-time-slots')">
+      <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71z"/><path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0"/></svg>
+      Import Time Slots
+    </button>
+  </nav>
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  <div class="panels">
+    <section class="panel tree-panel" aria-labelledby="tree-heading">
+      <h2 id="tree-heading">Accounts by role</h2>
+      @if (loading()) {
+        <p role="status">Loading accounts...</p>
+      } @else if (groups().length === 0) {
+        <p>No accounts available.</p>
+      } @else {
+        <igx-tree aria-label="Accounts by role" (activeNodeChanged)="accountNodeActivated($event)">
+          @for (group of groups(); track group.role) {
+            <igx-tree-node [expanded]="true">
+              {{ group.role }}
+              @for (account of group.accounts; track account.id) {
+                <igx-tree-node [data]="account" [active]="selectedAccount()?.id === account.id">
+                  <button type="button" class="account-choice" [class.selected]="selectedAccount()?.id === account.id"
+                    [attr.aria-current]="selectedAccount()?.id === account.id ? 'true' : null"
+                    [disabled]="editor()?.saving()" (click)="selectAccount(account)">
+                    {{ accountLabel(account) }}
+                  </button>
+                </igx-tree-node>
+              }
+            </igx-tree-node>
+          }
+        </igx-tree>
+      }
+    </section>
+
+    <section class="panel editor-panel" aria-labelledby="details-heading">
+      @if (selectedAccount(); as account) {
+        <app-ignite-account-edit [account]="account" (saved)="accountSaved($event)" />
+      } @else {
+        <h2 id="details-heading">Account properties</h2>
+        <p>Select an account from the tree.</p>
+      }
+    </section>
+  </div>
+</section>

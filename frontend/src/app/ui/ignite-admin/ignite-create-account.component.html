@@ -1,0 +1,27 @@
+<section class="admin-page" aria-labelledby="create-account-heading">
+  <h1 id="create-account-heading">Create Account</h1>
+  <p>Enter the account details below.</p>
+  <form class="form-section task-panel create-account-form" (submit)="save(); $event.preventDefault()" [attr.aria-busy]="busy()" novalidate>
+    <fieldset class="create-fields" [disabled]="busy()">
+      <div class="fields">
+        <app-ignite-honorifics [model]="{ salutation: model().title }" (modelChange)="updateTitle($event)" />
+        <app-ignite-mobile-number [model]="{ phoneNumber: model().phoneNumber }" (modelChange)="updatePhone($event)" />
+      </div>
+      <app-ignite-first-last [model]="{ first: model().firstName, last: model().lastName }" (modelChange)="updateName($event)" />
+      <app-ignite-email-and-dob [model]="{ email: model().email, dob: model().dob }" (modelChange)="updateEmailDob($event)" />
+      <div class="fields create-role-row">
+        <igx-select [formField]="form.role"><label igxLabel>Role</label>@for (role of roles; track role) { <igx-select-item [value]="role" [text]="role">{{ role }}</igx-select-item> }</igx-select>
+      </div>
+      <app-ignite-password [model]="{ password: model().password, confirmPassword: model().confirmPassword }" (modelChange)="updatePassword($event)" />
+    </fieldset>
+    <fieldset class="create-confirmation" [disabled]="busy()">
+      <app-ignite-accept-terms [model]="{ acceptTerms: termsAccepted() }" (modelChange)="termsAccepted.set($event.acceptTerms)" />
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+      @if (busy()) { <p role="status">Creating account...</p> }
+      <div class="task-actions">
+        <button igxButton="contained" class="task-submit" type="submit" [disabled]="busy()">Create Account</button>
+        <button igxButton="contained" class="task-submit" type="button" [disabled]="busy()" (click)="cancel()">Back</button>
+      </div>
+    </fieldset>
+  </form>
+</section>

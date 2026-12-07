@@ -1,0 +1,372 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { provideAnimations } from '@angular/platform-browser/animations';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
+import { IgxGridComponent } from 'igniteui-angular';
+import { NEVER, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+import { IgniteAcceptTermsComponent, IgniteEmailAndDobComponent, IgniteFirstLastComponent, IgniteHonorificsComponent, IgniteMobileNumberComponent, IgnitePasswordComponent } from '../../core/ignite-controls';
+import { Role } from '../../entities';
+import { AccountService, AlertService } from '../../services';
+import { IgniteCreateAccountComponent } from './ignite-create-account.component';
+import { IgniteImportComponent } from './ignite-import.component';
+import { IgniteTasksComponent } from './ignite-tasks.component';
+import { IgniteTimeSlotsComponent } from './ignite-time-slots.component';
+
+describe('Ignite administration workflows', () => {
+  const task = { agentTaskStr: 'Reader', isGroup: false, highlighted: false, isDeleting: false };
+  const slot = { date: '17-09-2026 14:35', tasks: 'Reader Reader', highlighted: false, isDeleting: false };
+  let service: {
+    getAllAgentTaskConfigs: ReturnType<typeof vi.fn>;
+    updateAgentTaskConfig: ReturnType<typeof vi.fn>;
+    deleteAgentTaskConfig: ReturnType<typeof vi.fn>;
+    getTimeSlotsTasks: ReturnType<typeof vi.fn>;
+    setTimeSlotsTasks: ReturnType<typeof vi.fn>;
+    deleteTimeSlotsTasks: ReturnType<typeof vi.fn>;
+    create: ReturnType<typeof vi.fn>;
+    uploadAccountsFile: ReturnType<typeof vi.fn>;
+    uploadTimeSlotsFile: ReturnType<typeof vi.fn>;
+  };
+
+  beforeEach(() => {
+    Object.defineProperty(document, 'adoptedStyleSheets', { configurable: true, writable: true, value: [] });
+    vi.stubGlobal('ResizeObserver', class {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    });
+    service = {
+      getAllAgentTaskConfigs: vi.fn(() => of([task])),
+      updateAgentTaskConfig: vi.fn(() => of([task])),
+      deleteAgentTaskConfig: vi.fn(() => of(null)),
+      getTimeSlotsTasks: vi.fn(() => of([slot])),
+      setTimeSlotsTasks: vi.fn(() => of([slot])),
+      deleteTimeSlotsTasks: vi.fn(() => of(null)),
+      create: vi.fn(() => of({})),
+      uploadAccountsFile: vi.fn(() => of({})),
+      uploadTimeSlotsFile: vi.fn(() => of({})),
+    };
+    TestBed.configureTestingModule({
+      providers: [provideAnimations(), provideRouter([]), { provide: AccountService, useValue: service },
+        { provide: AlertService, useValue: { clear: vi.fn(), info: vi.fn() } }],
+    });
+
+  afterEach(() => vi.unstubAllGlobals());
+  });
+
+  it('loads, saves and deletes agent tasks', () => {
+    const fixture = TestBed.createComponent(IgniteTasksComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(component.tasks()).toEqual([task]);
+    component.select(task);
+    component.save();
+    expect(service.updateAgentTaskConfig).toHaveBeenCalledWith('Reader', expect.objectContaining({ isGroup: false }));
+    component.pendingDelete.set(task);
+    component.delete();
+    expect(service.deleteAgentTaskConfig).toHaveBeenCalledWith('Reader');
+    expect(component.tasks()).toEqual([]);
+  });
+
+  it('places Back next to Add/Update and keeps it available while loading', () => {
+    service.getAllAgentTaskConfigs.mockReturnValueOnce(NEVER);
+    const loadingFixture = TestBed.createComponent(IgniteTasksComponent);
+    loadingFixture.detectChanges();
+    expect(loadingFixture.nativeElement.querySelector('a[routerLink="/accounts/tree"]')).toBeTruthy();
+    loadingFixture.destroy();
+
+    const fixture = TestBed.createComponent(IgniteTasksComponent);
+    fixture.detectChanges();
+    const actions = fixture.nativeElement.querySelector('.task-actions') as HTMLElement;
+    expect(actions.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Add/Update');
+    expect(actions.querySelector('a[routerLink="/accounts/tree"]')?.textContent?.trim()).toBe('Back');
+  });
+
+  it('updates the task form when grid rows are selected', async () => {
+    const group = { ...task, agentTaskStr: 'Choir', isGroup: true };
+    service.getAllAgentTaskConfigs.mockReturnValue(of([task, group]));
+    const fixture = TestBed.createComponent(IgniteTasksComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const grid = fixture.debugElement.query(By.directive(IgxGridComponent)).componentInstance as IgxGridComponent;
+    expect(grid.rowSelection).toBe('single');
+    const cells = Array.from(fixture.nativeElement.querySelectorAll('igx-grid .igx-grid__td')) as HTMLElement[];
+    cells.find((cell) => cell.textContent?.trim() === 'Choir')!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.form.getRawValue()).toEqual({ name: 'Choir', isGroup: true });
+    expect((fixture.nativeElement.querySelector('#task-name') as HTMLInputElement).value).toBe('Choir');
+    cells.find((cell) => cell.textContent?.trim() === 'Reader')!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.form.getRawValue()).toEqual({ name: 'Reader', isGroup: false });
+  });
+
+  it('keeps task deletion independent of row selection', async () => {
+    const fixture = TestBed.createComponent(IgniteTasksComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const buttons = Array.from(fixture.nativeElement.querySelectorAll('igx-grid button')) as HTMLButtonElement[];
+    const remove = buttons.find((button) => button.textContent?.trim() === 'Delete')!;
+    expect(buttons.some((button) => button.textContent?.trim() === 'Edit')).toBe(false);
+    expect(remove).toBeTruthy();
+    fixture.componentInstance.form.controls.name.setValue('Unchanged');
+    remove.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.pendingDelete()).toEqual(task);
+    expect(fixture.componentInstance.form.controls.name.value).toBe('Unchanged');
+  });
+
+  it('handles pointer interaction with task deletion and confirms deletion', async () => {
+    const fixture = TestBed.createComponent(IgniteTasksComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const findAction = (text: string) => Array.from(fixture.nativeElement.querySelectorAll('igx-grid button'))
+      .find((button) => (button as HTMLButtonElement).textContent?.trim() === text) as HTMLButtonElement;
+    const remove = findAction('Delete');
+    const cell = remove.closest('igx-grid-cell')!;
+    const cellPointer = vi.fn();
+    cell.addEventListener('pointerdown', cellPointer);
+    cell.addEventListener('pointerup', cellPointer);
+    remove.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    fixture.detectChanges();
+    expect(remove.isConnected).toBe(true);
+    remove.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+    expect(cellPointer).not.toHaveBeenCalled();
+    remove.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.pendingDelete()).toEqual(task);
+    expect(fixture.componentInstance.dialog()?.isOpen).toBe(true);
+    fixture.componentInstance.delete();
+    expect(service.deleteAgentTaskConfig).toHaveBeenCalledWith('Reader');
+  });
+
+  it('places Time Slots Back next to Add/Update and keeps it available while loading', () => {
+    service.getAllAgentTaskConfigs.mockReturnValueOnce(NEVER);
+    const loadingFixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    loadingFixture.detectChanges();
+    expect(loadingFixture.nativeElement.querySelector('a[routerLink="/accounts/tree"]')).toBeTruthy();
+    loadingFixture.destroy();
+
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    const actions = fixture.nativeElement.querySelector('.slot-actions') as HTMLElement;
+    expect(actions.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Add/Update');
+    expect(actions.querySelector('a[routerLink="/accounts/tree"]')?.textContent?.trim()).toBe('Back');
+  });
+
+  it('restores counts and serializes a time slot', () => {
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.select(slot);
+    expect(component.counts.controls['Reader'].value).toBe(2);
+    component.save();
+    expect(service.setTimeSlotsTasks).toHaveBeenCalledWith(expect.objectContaining({ date: slot.date, tasks: slot.tasks }));
+    component.pendingDelete.set(slot);
+    component.delete();
+    expect(service.deleteTimeSlotsTasks).toHaveBeenCalledWith(slot);
+    expect(service.getTimeSlotsTasks).toHaveBeenCalledTimes(2);
+  });
+
+  it('updates Time Slot controls when grid rows are selected', async () => {
+    const other = { ...slot, date: '18-09-2026 09:15', tasks: 'Cleaner Reader' };
+    service.getAllAgentTaskConfigs.mockReturnValue(of([task, { ...task, agentTaskStr: 'Cleaner' }]));
+    service.getTimeSlotsTasks.mockReturnValue(of([slot, other]));
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const grid = fixture.debugElement.query(By.directive(IgxGridComponent)).componentInstance as IgxGridComponent;
+    expect(grid.rowSelection).toBe('single');
+    const cells = Array.from(fixture.nativeElement.querySelectorAll('igx-grid .igx-grid__td')) as HTMLElement[];
+    cells.find((cell) => cell.textContent?.trim() === other.date)!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.date.value?.getHours()).toBe(9);
+    expect(fixture.componentInstance.date.value?.getMinutes()).toBe(15);
+    expect(fixture.componentInstance.date.value?.getDate()).toBe(18);
+    expect(fixture.componentInstance.counts.getRawValue()).toEqual({ Reader: 1, Cleaner: 1 });
+    expect((fixture.nativeElement.querySelector('#task-count-0') as HTMLInputElement).value).toBe('1');
+    cells.find((cell) => cell.textContent?.trim() === slot.date)!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.date.value?.getDate()).toBe(17);
+    expect(fixture.componentInstance.date.value?.getHours()).toBe(14);
+    expect(fixture.componentInstance.counts.getRawValue()).toEqual({ Reader: 2, Cleaner: 0 });
+  });
+
+  it('keeps Time Slot actions independent of row selection', async () => {
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.counts.controls['Reader'].setValue(7);
+    const buttons = Array.from(fixture.nativeElement.querySelectorAll('igx-grid button')) as HTMLButtonElement[];
+    const remove = buttons.find((button) => button.textContent?.trim() === 'Delete')!;
+    const cell = remove.closest('igx-grid-cell')!;
+    const pointer = vi.fn();
+    cell.addEventListener('pointerdown', pointer);
+    cell.addEventListener('pointerup', pointer);
+    remove.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    remove.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, button: 0 }));
+    remove.click();
+    fixture.detectChanges();
+    expect(pointer).not.toHaveBeenCalled();
+    expect(component.pendingDelete()).toEqual(slot);
+    expect(component.counts.controls['Reader'].value).toBe(7);
+    component.dialog()?.close();
+    buttons.find((button) => button.textContent?.trim() === 'Edit')!.click();
+    expect(component.counts.controls['Reader'].value).toBe(2);
+  });
+
+  it('does not change Time Slot selection while busy', async () => {
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.counts.controls['Reader'].setValue(7);
+    component.busy.set(true);
+    fixture.detectChanges();
+    const cell = Array.from(fixture.nativeElement.querySelectorAll('igx-grid .igx-grid__td'))
+      .find((element) => (element as HTMLElement).textContent?.trim() === slot.date) as HTMLElement;
+    cell.click();
+    fixture.detectChanges();
+    expect(component.counts.controls['Reader'].value).toBe(7);
+  });
+
+  it('submits Time Slot changes when Add/Update is clicked', () => {
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.select(slot);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('.slot-actions button[type="submit"]') as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    button.click();
+    expect(service.setTimeSlotsTasks).toHaveBeenCalledWith(expect.objectContaining({ date: slot.date, tasks: slot.tasks }));
+  });
+
+  it('resets each cleared task count to zero without masking invalid counts', () => {
+    service.getAllAgentTaskConfigs.mockReturnValue(of([
+      { ...task, agentTaskStr: 'Cleaner' },
+      { ...task, agentTaskStr: 'MAS' },
+    ]));
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    const inputs = Array.from(fixture.nativeElement.querySelectorAll('.slot-fields input')) as HTMLInputElement[];
+    expect(inputs).toHaveLength(2);
+    for (const [index, name] of ['Cleaner', 'MAS'].entries()) {
+      const input = inputs[index];
+      input.value = '10';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(fixture.componentInstance.counts.controls[name].value).toBe(10);
+      input.value = '1';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(fixture.componentInstance.counts.controls[name].value).toBe(1);
+      input.value = '';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(input.value).toBe('0');
+      expect(fixture.componentInstance.counts.controls[name].value).toBe(0);
+      expect(fixture.componentInstance.counts.controls[name].valid).toBe(true);
+    }
+    inputs[0].value = '11';
+    inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+    expect(fixture.componentInstance.counts.controls['Cleaner'].invalid).toBe(true);
+    inputs[0].value = '1.5';
+    inputs[0].dispatchEvent(new Event('input', { bubbles: true }));
+    expect(fixture.componentInstance.counts.controls['Cleaner'].invalid).toBe(true);
+  });
+
+  it('places Create Account and Back together in the account panel', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(IgniteCreateAccountComponent);
+    fixture.detectChanges();
+    const panel = fixture.nativeElement.querySelector('.admin-page form.task-panel') as HTMLFormElement;
+    const fields = panel.querySelector('.create-fields') as HTMLFieldSetElement;
+    const confirmation = panel.querySelector('.create-confirmation') as HTMLFieldSetElement;
+    const actions = confirmation.querySelector('.task-actions') as HTMLElement;
+    const buttons = actions.querySelectorAll('button');
+    expect(fields.querySelector('app-ignite-password')).toBeTruthy();
+    expect(fields.querySelector('app-ignite-accept-terms')).toBeNull();
+    expect(confirmation.querySelector('app-ignite-accept-terms')).toBeTruthy();
+    expect(Array.from(buttons, (button) => button.textContent?.trim())).toEqual(['Create Account', 'Back']);
+    buttons[1].click();
+    expect(navigate).toHaveBeenCalledWith(['/accounts/tree']);
+    fixture.componentInstance.busy.set(true);
+    fixture.detectChanges();
+    expect(buttons[0].disabled && buttons[1].disabled).toBe(true);
+  });
+
+  it('validates account creation and sends the expected date format', async () => {
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(IgniteCreateAccountComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const component = fixture.componentInstance;
+    component.save();
+    expect(service.create).not.toHaveBeenCalled();
+    fixture.debugElement.query(By.directive(IgniteHonorificsComponent)).componentInstance.model.set({ salutation: 'Ms' });
+    fixture.debugElement.query(By.directive(IgniteMobileNumberComponent)).componentInstance.model.set({ phoneNumber: '123456789' });
+    fixture.debugElement.query(By.directive(IgniteFirstLastComponent)).componentInstance.model.set({ first: 'Ada', last: 'Smith' });
+    fixture.debugElement.query(By.directive(IgniteEmailAndDobComponent)).componentInstance.model.set({ email: 'ada@example.com', dob: '1990-02-12' });
+    fixture.debugElement.query(By.directive(IgnitePasswordComponent)).componentInstance.model.set({ password: 'secret1', confirmPassword: 'secret1' });
+    fixture.detectChanges();
+    component.save();
+    expect(service.create).not.toHaveBeenCalled();
+    expect(component.error()).toContain('Accept the terms');
+    fixture.debugElement.query(By.directive(IgniteAcceptTermsComponent)).componentInstance.model.set({ acceptTerms: true });
+    fixture.detectChanges();
+    component.save();
+    expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ title: 'Ms', firstName: 'Ada', lastName: 'Smith', dob: '12-02-1990', email: 'ada@example.com', role: Role.User, phoneNumber: '123456789' }));
+  });
+
+  it.each([['accounts', 'Choose file:'], ['time-slots', 'Choose file:']] as const)('shows the file label for %s', (type, expectedLabel) => {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { data: { importType: type } } } });
+    const fixture = TestBed.createComponent(IgniteImportComponent);
+    fixture.detectChanges();
+    const label = fixture.nativeElement.querySelector('label[for="import-file"]') as HTMLLabelElement;
+    const input = fixture.nativeElement.querySelector('#import-file') as HTMLInputElement;
+    expect(label.control).toBe(input);
+    expect(label.textContent?.trim()).toBe(expectedLabel);
+  });
+
+  it.each([['accounts', 'uploadAccountsFile'], ['time-slots', 'uploadTimeSlotsFile']] as const)('uploads the %s spreadsheet to its endpoint', (type, method) => {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { data: { importType: type } } } });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const component = TestBed.createComponent(IgniteImportComponent).componentInstance;
+    component.file.set(new File(['data'], 'import.xlsx'));
+    component.upload();
+    expect(service[method]).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(['/accounts/tree']);
+  });
+
+  it.each([
+    ['Invalid spreadsheet', 'Invalid spreadsheet'],
+    [{ detail: 'Missing task', title: 'Bad request' }, 'Missing task'],
+    [{ title: 'Bad request' }, 'Bad request'],
+    [{}, 'Import failed (HTTP 400).'],
+  ])('reports HTTP import errors from %o', (body, expected) => {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { data: { importType: 'time-slots' } } } });
+    service.uploadTimeSlotsFile.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: body })));
+    const component = TestBed.createComponent(IgniteImportComponent).componentInstance;
+    component.file.set(new File(['data'], 'import.xlsx'));
+    component.upload();
+    expect(component.error()).toBe(expected);
+    expect(component.busy()).toBe(false);
+  });
+
+  it('reports import failures and rejects invalid files', () => {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { data: { importType: 'accounts' } } } });
+    const component = TestBed.createComponent(IgniteImportComponent).componentInstance;
+    component.file.set(new File(['data'], 'bad.exe'));
+    component.upload();
+    expect(service.uploadAccountsFile).not.toHaveBeenCalled();
+    service.uploadAccountsFile.mockReturnValue(throwError(() => new Error('failed')));
+    component.file.set(new File(['data'], 'import.xlsx'));
+    component.upload();
+    expect(component.error()).toContain('Unable to import');
+    expect(component.busy()).toBe(false);
+  });
+});

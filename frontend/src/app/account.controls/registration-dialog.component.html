@@ -19,4 +19,14 @@
     <app-email-and-dob [(model)]="emailDobValue"></app-email-and-dob>
     <app-password [(model)]="passwordConfirmValue"></app-password>
     <app-accept-terms [(model)]="acceptTermsValue"></app-accept-terms></div
-></app-registration-skeleton>
+> <div class="reg-footer">
+  @if (successMessage()) {
+  <button type="button" class="btn-primary" (click)="onCancel()">Close</button>
+  } @else {
+  <button type="button" class="btn-primary" [disabled]="loading" (click)="onRegister()">
+    Register
+  </button>
+  <button type="button" class="btn-secondary" (click)="onCancel()">Cancel</button>
+  }
+</div>
+  </app-registration-skeleton>

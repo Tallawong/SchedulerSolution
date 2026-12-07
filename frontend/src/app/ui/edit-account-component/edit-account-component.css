@@ -1,0 +1,64 @@
+:host { display: block; }
+h2, h3 { margin: 0 0 12px; }
+section { margin-top: 24px; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+:host igx-input-group:has(label[igxLabel]) input[igxInput] {
+  height: var(--size);
+  min-height: 0;
+  line-height: normal;
+  padding-block-start: var(--_input-top-spacing);
+  padding-block-end: max(0px, calc(var(--_input-bottom-spacing) - 4px));
+}
+.embedded-field { position: relative; min-width: 0; }
+.embedded-field label[igxLabel] { position: absolute; z-index: 1; inset: 4px auto auto 8px; font-size: 0.75rem; line-height: 1rem; pointer-events: auto; }
+:host .embedded-field select, :host .embedded-field input[igxInput] { box-sizing: border-box; height: 56px; min-height: 56px; width: 100%; padding: 22px 8px 4px; line-height: normal; }
+:host .embedded-field input[igxInput] { height: var(--size); min-height: 0; padding: 18px 8px 2px; }
+.embedded-field select { border: 1px solid #737373; border-radius: 4px; background: var(--ig-surface-500); color: inherit; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.actions button {
+  --disabled-background: #e2e5e9;
+  --disabled-foreground: #606872;
+  --disabled-border-color: #b9c0c8;
+}
+.actions .save-button {
+  --background: #3974a8;
+  --foreground: #fff;
+  --border-color: #3974a8;
+  --hover-background: #2f6597;
+  --hover-foreground: #fff;
+  --hover-border-color: #2f6597;
+  --active-background: #285982;
+  --active-foreground: #fff;
+  --active-border-color: #285982;
+  --focus-visible-background: #3974a8;
+  --focus-visible-foreground: #fff;
+  --focus-visible-border-color: #174e7a;
+  --focus-hover-background: #2f6597;
+  --focus-hover-foreground: #fff;
+  --focus-background: #285982;
+  --focus-foreground: #fff;
+  --focus-border-color: #174e7a;
+}
+.actions .discard-button {
+  --background: #edf5fc;
+  --foreground: #24577f;
+  --border-color: #3974a8;
+  --hover-background: #dcecf9;
+  --hover-foreground: #174a73;
+  --hover-border-color: #2f6597;
+  --active-background: #c9e2f5;
+  --active-foreground: #174a73;
+  --active-border-color: #285982;
+  --focus-visible-background: #edf5fc;
+  --focus-visible-foreground: #24577f;
+  --focus-visible-border-color: #174e7a;
+  --focus-hover-background: #dcecf9;
+  --focus-hover-foreground: #174a73;
+  --focus-background: #c9e2f5;
+  --focus-foreground: #174a73;
+  --focus-border-color: #174e7a;
+}
+.actions button:focus-visible { outline: 2px solid #174e7a; outline-offset: 2px; }
+.error { color: #a11b1b; }
+.success { color: #17632a; }
+@media (max-width: 700px) { .fields { grid-template-columns: 1fr; } }

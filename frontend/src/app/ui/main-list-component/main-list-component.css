@@ -1,0 +1,430 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #4b5563;
+  box-sizing: border-box;
+  margin: 16px;
+}
+
+.column-layout {
+  display: flex;
+  flex-direction: column;
+}
+
+.table-viewer-layout {
+  background-color: var(--ig-surface-50);
+  justify-content: flex-start;
+  align-items: stretch;
+  align-content: flex-start;
+  gap: 16px;
+  position: relative;
+  min-width: 50px;
+  min-height: 50px;
+  flex-shrink: 0;
+  
+}
+
+.row-layout {
+  display: flex;
+}
+
+.row-layout_1 {
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  align-content: flex-start;
+  gap: 4px;
+  position: relative;
+  padding: 48px 32px;
+  min-width: 0;
+  min-height: 50px;
+  flex-grow: 1;
+  flex-shrink: 0;
+}
+
+.row-layout_4 {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  align-content: flex-start;
+  gap: 12px;
+  position: relative;
+  min-width: 50px;
+  min-height: 50px;
+  flex-shrink: 0;
+}
+
+.row-layout_5 {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: stretch;
+  align-content: flex-start;
+  gap: 16px;
+  position: relative;
+  min-width: 50px;
+  min-height: 50px;
+  flex-shrink: 0;
+}
+
+.card {
+  --background: var(--ig-surface-500);
+  --outline-color: var(--ig-gray-200);
+  --border-radius: 8px;
+  height: max-content;
+  min-width: 320px;
+  max-width: 576px;
+  flex-grow: 1;
+  flex-basis: 240px;
+}
+
+.row-layout_6 {
+  justify-content: space-between;
+  align-items: center;
+  align-content: flex-start;
+  gap: 0 8px;
+  position: relative;
+  min-width: 50px;
+  min-height: 50px;
+}
+
+.column-layout_4 {
+  background-color: var(--ig-surface-500);
+  border-color: #d0d0d0;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 12px;
+  justify-content: flex-start;
+  align-items: stretch;
+  align-content: flex-start;
+  gap: 16px;
+  position: relative;
+  padding: 16px 24px 4px;
+  min-width: 50px;
+  min-height: 50px;
+  flex-shrink: 0;
+}
+
+.bar-placeholder {
+  box-sizing: border-box;
+  min-height: 50px;
+  margin-block: 8px;
+  border: 1px solid #d0d0d0;
+  border-radius: 12px;
+  background-color: var(--ig-surface-500);
+  flex-shrink: 0;
+}
+
+.filter-actions {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.filter-actions > .search-query,
+.filter-actions > .column-visibility,
+.filter-actions > .refresh {
+  box-sizing: border-box;
+  height: var(--app-control-height);
+  min-height: var(--app-control-height);
+}
+
+:host ::ng-deep .search-query .igx-input-group__bundle {
+  box-sizing: border-box;
+  height: var(--app-control-height);
+  min-height: 0;
+}
+
+:host .search-query input[igxInput] {
+  height: 100%;
+  min-height: 0;
+  padding-block: 0;
+}
+
+.row-layout_7 {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  align-content: flex-start;
+  gap: 12px 16px;
+  position: relative;
+  min-width: 50px;
+  min-height: 50px;
+  flex-shrink: 0;
+}
+
+.row-layout_9 {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  align-content: flex-start;
+  gap: 8px 12px;
+  position: relative;
+  min-width: 50px;
+  min-height: 0;
+  flex-shrink: 0;
+}
+
+.row-layout_9 p {
+  margin-bottom: 0;
+}
+
+.row-layout_10 {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  align-content: flex-start;
+  gap: 8px;
+  position: relative;
+  min-width: 50px;
+  min-height: 0;
+  flex-grow: 1;
+}
+
+.column-layout_5 {
+  background-color: var(--ig-surface-500);
+  border-color: #d0d0d0;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 12px;
+  justify-content: flex-start;
+  align-items: stretch;
+  align-content: flex-start;
+  gap: 16px;
+  position: relative;
+  padding: 4px 24px 24px;
+  min-width: 0;
+  min-height: 50px;
+  flex-grow: 1;
+  flex-shrink: 1;
+}
+
+.column-layout_6 {
+  justify-content: flex-start;
+  align-items: stretch;
+  align-content: flex-start;
+  gap: 4px;
+  position: relative;
+  min-width: 50px;
+  min-height: 50px;
+  flex-grow: 1;
+}
+
+.row-layout_11 {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  align-content: flex-start;
+  gap: 8px 12px;
+  position: relative;
+  min-width: 50px;
+  min-height: 50px;
+  flex-shrink: 0;
+}
+
+.group {
+  justify-content: flex-start;
+  align-items: stretch;
+  align-content: flex-start;
+  position: relative;
+  min-width: 0;
+}
+
+.grid {
+  --ig-secondary-50: var(--ig-primary-50);
+  --ig-secondary-100: var(--ig-primary-100);
+  --ig-secondary-200: var(--ig-primary-200);
+  --ig-secondary-300: var(--ig-primary-300);
+  --ig-secondary-400: var(--ig-primary-400);
+  --ig-secondary-500: var(--ig-primary-500);
+  --ig-secondary-600: var(--ig-primary-600);
+  --ig-secondary-700: var(--ig-primary-700);
+  --ig-secondary-800: var(--ig-primary-800);
+  --ig-secondary-900: var(--ig-primary-900);
+  --ig-secondary-50-contrast: var(--ig-primary-50-contrast);
+  --ig-secondary-100-contrast: var(--ig-primary-100-contrast);
+  --ig-secondary-200-contrast: var(--ig-primary-200-contrast);
+  --ig-secondary-300-contrast: var(--ig-primary-300-contrast);
+  --ig-secondary-400-contrast: var(--ig-primary-400-contrast);
+  --ig-secondary-500-contrast: var(--ig-primary-500-contrast);
+  --ig-secondary-600-contrast: var(--ig-primary-600-contrast);
+  --ig-secondary-700-contrast: var(--ig-primary-700-contrast);
+  --ig-secondary-800-contrast: var(--ig-primary-800-contrast);
+  --ig-secondary-900-contrast: var(--ig-primary-900-contrast);
+  --ig-secondary-seed: var(--ig-primary-seed);
+  --igx-grid-row-selected-background: #dbeafe;
+  --igx-grid-row-selected-hover-background: #bfdbfe;
+  --igx-grid-body-column-selected-border-color: #dbeafe;
+  --igx-grid-body-column-hover-selected-border-color: #bfdbfe;
+  --igx-grid-cell-selected-background: #dbeafe;
+  --igx-grid-cell-selected-within-background: #bfdbfe;
+  --igx-grid-cell-active-border-color: #2563eb;
+  background: transparent;
+  box-shadow: none;
+  width: 100%;
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+:host ::ng-deep .grid > .igx-grid-thead,
+:host ::ng-deep .grid > .igx-grid__tbody {
+  position: relative;
+}
+
+:host ::ng-deep .grid > .igx-grid-thead::after,
+:host ::ng-deep .grid > .igx-grid__tbody::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 1px solid #bdbdbd;
+}
+
+:host ::ng-deep .grid > .igx-grid-thead::after {
+  border-bottom: 0;
+}
+
+:host ::ng-deep .grid > .igx-grid__tbody::after {
+  border-top: 0;
+}
+
+:host ::ng-deep .grid > .igx-grid__footer > igx-paginator {
+  box-sizing: border-box;
+  border: 1px solid #bdbdbd;
+}
+
+.content {
+  color: var(--ig-gray-900);
+  height: max-content;
+  min-width: min-content;
+}
+
+.text {
+  color: var(--ig-gray-700);
+  height: max-content;
+  min-width: min-content;
+}
+
+.icon {
+  color: var(--ig-primary-500-contrast);
+}
+
+.icon_1 {
+  color: var(--ig-primary-900);
+}
+
+.icon_2 {
+  color: var(--ig-gray-700);
+}
+
+.icon_3 {
+  --size: 24px;
+  font-size: 24px;
+  width: 24px;
+  height: 24px;
+  color: var(--ig-primary-900);
+}
+
+.vs-previous-run {
+  color: var(--ig-success-900);
+  height: max-content;
+  min-width: min-content;
+}
+
+.icon_4 {
+  --size: 24px;
+  font-size: 24px;
+  width: 24px;
+  height: 24px;
+  color: var(--ig-success-900);
+}
+
+.icon_5 {
+  --size: 24px;
+  font-size: 24px;
+  width: 24px;
+  height: 24px;
+  color: var(--ig-info-500);
+}
+
+.icon_6 {
+  --size: 18px;
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--ig-gray-700);
+}
+
+.icon_7 {
+  color: var(--ig-gray-800);
+}
+
+.status-active {
+  --ig-size: var(--ig-size-small);
+  width: max-content;
+  height: max-content;
+}
+
+.icon_8 {
+  --size: 18px;
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--ig-info-600);
+}
+
+.icon_9 {
+  --size: 18px;
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--ig-success-900);
+}
+
+.icon_10 {
+  --size: 18px;
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--ig-primary-600);
+}
+
+.export-csv {
+  --foreground: var(--ig-primary-500-contrast);
+  --background: var(--ig-primary-500);
+  --ig-size: var(--ig-size-medium);
+  height: max-content;
+  flex-shrink: 0;
+}
+
+.inspect-record {
+  --foreground: var(--ig-primary-900);
+  --border-color: var(--ig-gray-300);
+  --ig-size: var(--ig-size-medium);
+  height: max-content;
+  flex-shrink: 0;
+}
+
+.refresh {
+  --foreground: var(--ig-gray-700);
+  --ig-size: var(--ig-size-medium);
+  height: max-content;
+  flex-shrink: 0;
+}
+
+.search-query {
+  --ig-size: var(--ig-size-medium);
+  min-width: 280px;
+  flex-grow: 2;
+  flex-basis: 280px;
+}
+
+.column-visibility {
+  --foreground: var(--ig-gray-800);
+  --border-color: var(--ig-gray-300);
+  --ig-size: var(--ig-size-medium);
+  height: max-content;
+  flex-shrink: 0;
+}
+

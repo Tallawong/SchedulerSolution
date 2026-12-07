@@ -11,4 +11,14 @@
   "webRoot": "C:\\SchedulerSolution\\frontend"
 }</LaunchJsonTarget>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
+    <DebuggerFlavor>LaunchJsonDebugger</DebuggerFlavor>
+    <LaunchJsonTarget>{
+  "name": "Start Angular development server",
+  "type": "chrome",
+  "request": "launch",
+  "url": "https://localhost:4200/",
+  "webRoot": "C:\\SchedulerSolution\\frontend"
+}</LaunchJsonTarget>
+  </PropertyGroup>
 </Project>

@@ -1,0 +1,32 @@
+:host {
+  display: block;
+  margin: 16px;
+  font-family: var(--ig-font-family, 'Titillium Web', sans-serif);
+}
+
+.accounts-view {
+  padding: 24px;
+  border: 1px solid #d0d0d0;
+  border-radius: 12px;
+  background: var(--ig-surface-50);
+}
+
+h1, h2 { margin: 0 0 12px; }
+header p { margin: 0 0 24px; }
+.admin-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.admin-actions button {
+  --foreground: #334155; --border-color: #94a3b8;
+  --hover-foreground: #1e40af; --hover-background: #e2e8f0; --hover-border-color: #94a3b8;
+  --focus-visible-foreground: #1e40af; --focus-visible-border-color: #1e40af;
+  --active-foreground: #1e40af; --active-background: #dbeafe;
+  --disabled-foreground: #606872; --disabled-background: #e2e5e9; --disabled-border-color: #b9c0c8;
+}
+.admin-actions svg { width: 18px; height: 18px; flex: 0 0 18px; margin-inline-end: 8px; }
+.panels { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr); gap: 12px; }
+.panel { min-width: 0; padding: 16px; border: 1px solid #d0d0d0; border-radius: 12px; background: var(--ig-surface-500); }
+.tree-panel { box-sizing: border-box; max-height: min(32rem, 70vh); overflow: auto; }
+.account-choice { border: 0; padding: 6px 8px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.account-choice.selected { color: #0756a3; font-weight: 700; }
+.account-choice:focus-visible { outline: 2px solid #0756a3; outline-offset: 2px; }
+.error { color: #a11b1b; }
+@media (max-width: 700px) { .panels { grid-template-columns: 1fr; } }
