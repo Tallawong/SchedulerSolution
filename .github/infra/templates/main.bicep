@@ -41,7 +41,7 @@ properties: {
 resource asb 'Microsoft.ServiceBus/namespaces@2021-11-01' = {
   name: asb_name
   location: location
-  tags: tags []
+  tags: tags
   sku: {
     name: 'Standard'
     tier: 'Standard'
