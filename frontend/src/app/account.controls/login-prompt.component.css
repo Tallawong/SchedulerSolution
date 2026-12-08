@@ -13,14 +13,9 @@
   align-items: center;
   margin-top: 0.7rem;
 }
-.link-btn {
-  background: none;
-  border: none;
-  color: #2575fc;
-  cursor: pointer;
-  padding: 0;
-  text-decoration: underline;
-  font-weight: 600;
+.lp-secondary-actions button {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .lp-error {

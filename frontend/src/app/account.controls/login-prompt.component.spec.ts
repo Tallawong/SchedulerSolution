@@ -36,6 +36,17 @@ describe('LoginPromptComponent', () => {
     fixture.detectChanges();
   });
 
+  it('navigates from the welcome page secondary buttons', () => {
+    const buttons = Array.from(fixture.nativeElement.querySelectorAll('.lp-secondary-actions .btn-primary')) as HTMLButtonElement[];
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Forgot password?', 'Register']);
+    buttons[0].click();
+    expect(navigate).toHaveBeenLastCalledWith(['/account/forgot-password']);
+    buttons[1].click();
+    expect(navigate).toHaveBeenLastCalledWith(['/account/register'], {
+      queryParams: { title: 'Create an account', message: "Join now — it's quick and easy" },
+    });
+  });
+
   it('renders login again after a successful login and route recreation', () => {
     const response: MfaResponse = { dob: '01-01-2000', mfaRequired: false, jwtToken: 'jwt' };
     login.mockReturnValue(of(response));
