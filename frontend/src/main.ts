@@ -29,7 +29,7 @@ bootstrapApplication(App, {
       FormsModule,
       ReactiveFormsModule,
     ),
-    provideRouter(routes, withDebugTracing()),
+    provideRouter(routes, ...(environment.production ? [] : [withDebugTracing()])),
     provideAnimations(),
     provideBrowserGlobalErrorListeners(),
     provideHttpClient(withInterceptors([accountApiInterceptor, jwtInterceptor, errorInterceptor])),

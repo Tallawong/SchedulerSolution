@@ -4,3 +4,4 @@ NON_CHECKIN
 /.github/workflows/experimenting
 /frontend/obj
 /Solution.slnLaunch.user
+/frontend/.angular
