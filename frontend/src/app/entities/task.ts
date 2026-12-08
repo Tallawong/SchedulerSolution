@@ -1,5 +1,5 @@
 export class Task {
-  id!: string;
+  functionId?: number;
   preferredTime!: string;
   userFunction!: string;
   group!: string;

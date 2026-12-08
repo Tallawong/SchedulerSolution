@@ -17,6 +17,8 @@ import { IgniteTimeSlotsComponent } from './ignite-time-slots.component';
 describe('Ignite administration workflows', () => {
   const task = { agentTaskStr: 'Reader', isGroup: false, highlighted: false, isDeleting: false };
   const slot = { date: '17-09-2026 14:35', tasks: 'Reader Reader', highlighted: false, isDeleting: false };
+  const hasBack = (element: HTMLElement) => Array.from(element.querySelectorAll('a, button'))
+    .some((control) => control.textContent?.trim() === 'Back');
   let service: {
     getAllAgentTaskConfigs: ReturnType<typeof vi.fn>;
     updateAgentTaskConfig: ReturnType<typeof vi.fn>;
@@ -69,18 +71,18 @@ describe('Ignite administration workflows', () => {
     expect(component.tasks()).toEqual([]);
   });
 
-  it('places Back next to Add/Update and keeps it available while loading', () => {
+  it('shows Add/Update without Back, including while loading', () => {
     service.getAllAgentTaskConfigs.mockReturnValueOnce(NEVER);
     const loadingFixture = TestBed.createComponent(IgniteTasksComponent);
     loadingFixture.detectChanges();
-    expect(loadingFixture.nativeElement.querySelector('a[routerLink="/accounts/tree"]')).toBeTruthy();
+    expect(hasBack(loadingFixture.nativeElement)).toBe(false);
     loadingFixture.destroy();
 
     const fixture = TestBed.createComponent(IgniteTasksComponent);
     fixture.detectChanges();
     const actions = fixture.nativeElement.querySelector('.task-actions') as HTMLElement;
     expect(actions.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Add/Update');
-    expect(actions.querySelector('a[routerLink="/accounts/tree"]')?.textContent?.trim()).toBe('Back');
+    expect(hasBack(fixture.nativeElement)).toBe(false);
   });
 
   it('updates the task form when grid rows are selected', async () => {
@@ -143,18 +145,18 @@ describe('Ignite administration workflows', () => {
     expect(service.deleteAgentTaskConfig).toHaveBeenCalledWith('Reader');
   });
 
-  it('places Time Slots Back next to Add/Update and keeps it available while loading', () => {
+  it('shows Time Slots Add/Update without Back, including while loading', () => {
     service.getAllAgentTaskConfigs.mockReturnValueOnce(NEVER);
     const loadingFixture = TestBed.createComponent(IgniteTimeSlotsComponent);
     loadingFixture.detectChanges();
-    expect(loadingFixture.nativeElement.querySelector('a[routerLink="/accounts/tree"]')).toBeTruthy();
+    expect(hasBack(loadingFixture.nativeElement)).toBe(false);
     loadingFixture.destroy();
 
     const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
     fixture.detectChanges();
     const actions = fixture.nativeElement.querySelector('.slot-actions') as HTMLElement;
     expect(actions.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Add/Update');
-    expect(actions.querySelector('a[routerLink="/accounts/tree"]')?.textContent?.trim()).toBe('Back');
+    expect(hasBack(fixture.nativeElement)).toBe(false);
   });
 
   it('restores counts and serializes a time slot', () => {
@@ -279,8 +281,7 @@ describe('Ignite administration workflows', () => {
     expect(fixture.componentInstance.counts.controls['Cleaner'].invalid).toBe(true);
   });
 
-  it('places Create Account and Back together in the account panel', () => {
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  it('shows Create Account without Back in the account panel', () => {
     const fixture = TestBed.createComponent(IgniteCreateAccountComponent);
     fixture.detectChanges();
     const panel = fixture.nativeElement.querySelector('.admin-page form.task-panel') as HTMLFormElement;
@@ -291,12 +292,11 @@ describe('Ignite administration workflows', () => {
     expect(fields.querySelector('app-ignite-password')).toBeTruthy();
     expect(fields.querySelector('app-ignite-accept-terms')).toBeNull();
     expect(confirmation.querySelector('app-ignite-accept-terms')).toBeTruthy();
-    expect(Array.from(buttons, (button) => button.textContent?.trim())).toEqual(['Create Account', 'Back']);
-    buttons[1].click();
-    expect(navigate).toHaveBeenCalledWith(['/accounts/tree']);
+    expect(Array.from(buttons, (button) => button.textContent?.trim())).toEqual(['Create Account']);
+    expect(hasBack(fixture.nativeElement)).toBe(false);
     fixture.componentInstance.busy.set(true);
     fixture.detectChanges();
-    expect(buttons[0].disabled && buttons[1].disabled).toBe(true);
+    expect(buttons[0].disabled).toBe(true);
   });
 
   it('validates account creation and sends the expected date format', async () => {
@@ -330,6 +330,10 @@ describe('Ignite administration workflows', () => {
     const input = fixture.nativeElement.querySelector('#import-file') as HTMLInputElement;
     expect(label.control).toBe(input);
     expect(label.textContent?.trim()).toBe(expectedLabel);
+    expect(hasBack(fixture.nativeElement)).toBe(false);
+    fixture.componentInstance.busy.set(true);
+    fixture.detectChanges();
+    expect(hasBack(fixture.nativeElement)).toBe(false);
   });
 
   it.each([['accounts', 'uploadAccountsFile'], ['time-slots', 'uploadTimeSlotsFile']] as const)('uploads the %s spreadsheet to its endpoint', (type, method) => {

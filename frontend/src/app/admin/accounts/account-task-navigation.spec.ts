@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideAnimations } from '@angular/platform-browser/animations';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -6,9 +7,14 @@ import { of, Subject } from 'rxjs';
 import { Account, Role } from '../../entities';
 import { AccountService, AlertService } from '../../services';
 import { ManualRegistrationComponent } from './manual-registration/manual-registration.component';
-import { FunctionComponent } from './function.component';
+import { FunctionComponent } from '../../ui/ignite-admin/function.component';
 
 describe('Account task navigation', () => {
+  beforeEach(() => {
+    Object.defineProperty(document, 'adoptedStyleSheets', { configurable: true, writable: true, value: [] });
+    vi.stubGlobal('ResizeObserver', class { observe(): void {} unobserve(): void {} disconnect(): void {} });
+  });
+  afterEach(() => vi.unstubAllGlobals());
   it('renders the task editor when account and task requests complete asynchronously', async () => {
     const account = {
       ...new Account(),
@@ -21,6 +27,7 @@ describe('Account task navigation', () => {
     const taskResponse = new Subject<{ agentTaskStr: string; isGroup: boolean }[]>();
     await TestBed.configureTestingModule({
       providers: [
+        provideAnimations(),
         provideZonelessChangeDetection(),
         provideRouter([
           {
@@ -51,10 +58,8 @@ describe('Account task navigation', () => {
     await harness.fixture.whenStable();
 
     expect(harness.routeNativeElement?.textContent).toContain('Choose Task for Mary');
-    expect(component.dataSource.paginator).toBe(component.paginator);
-    expect(component.dataSource.sort).toBe(component.sort);
-    expect(component.paginator).toBeTruthy();
-    expect(component.sort).toBeTruthy();
+    expect(component.account()?.id).toBe('account-1');
+    expect(harness.routeNativeElement?.querySelector('igx-grid')).toBeTruthy();
   });
 
   it.each(['account', 'tasks'])('displays an error if loading %s fails', async (failure) => {
@@ -64,6 +69,7 @@ describe('Account task navigation', () => {
     const alertError = vi.fn();
     await TestBed.configureTestingModule({
       providers: [
+        provideAnimations(),
         provideZonelessChangeDetection(),
         provideRouter([
           {
@@ -98,14 +104,12 @@ describe('Account task navigation', () => {
     expect(harness.routeNativeElement?.querySelector('[role="alert"]')?.textContent).toContain(
       'Unable to load account tasks.',
     );
-    expect(harness.routeNativeElement?.querySelector('a')?.getAttribute('href')).toBe(
-      '/accounts/add-edit/edit/account-1',
-    );
+    expect(Array.from(harness.routeNativeElement?.querySelectorAll('button, a') ?? [], (item) => item.textContent?.trim())).not.toContain('Back');
   });
 
   it('opens the selected account task editor', async () => {
     const task = {
-      id: '1',
+      functionId: 1,
       userFunction: 'Greeter',
       preferredTime: '8:30',
       group: '',
@@ -125,10 +129,11 @@ describe('Account task navigation', () => {
     const addFunction = vi
       .fn()
       .mockReturnValue(
-        of({ ...account, userFunctions: [{ ...task, id: '2', preferredTime: '14:45' }] }),
+        of({ ...account, userFunctions: [{ ...task, preferredTime: '14:45' }] }),
       );
     await TestBed.configureTestingModule({
       providers: [
+        provideAnimations(),
         provideRouter([
           {
             path: 'accounts',
@@ -162,7 +167,7 @@ describe('Account task navigation', () => {
     expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(FunctionComponent);
     expect(harness.routeNativeElement?.textContent).toContain('Choose Task for Mary');
     const time: HTMLInputElement = harness.routeNativeElement!.querySelector('input[type="time"]')!;
-    (harness.routeNativeElement!.querySelector('mat-row') as HTMLElement).click();
+    (harness.routeDebugElement!.componentInstance as FunctionComponent).select(task);
     harness.detectChanges();
     expect(time.value).toBe('08:30');
 
@@ -181,11 +186,6 @@ describe('Account task navigation', () => {
       expect.objectContaining({ preferredTime: '14:45' }),
     );
 
-    (harness.routeNativeElement!.querySelector('a') as HTMLAnchorElement).click();
-    await harness.fixture.whenStable();
-    harness.detectChanges();
-    expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(
-      ManualRegistrationComponent,
-    );
+    expect(Array.from(harness.routeNativeElement!.querySelectorAll('button, a'), (item) => item.textContent?.trim())).not.toContain('Back');
   });
 });

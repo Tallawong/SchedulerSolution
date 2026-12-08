@@ -43,7 +43,6 @@ export class IgniteCreateAccountComponent {
   updateName(value: FirstLast): void { this.model.update((model) => ({ ...model, firstName: value.first, lastName: value.last })); }
   updateEmailDob(value: EmailAndDob): void { this.model.update((model) => ({ ...model, ...value })); }
   updatePassword(value: PasswordConfirm): void { this.model.update((model) => ({ ...model, ...value })); }
-  cancel(): void { if (!this.busy()) void this.router.navigate(['/accounts/tree']); }
 
   save(): void {
     if (this.busy()) return;

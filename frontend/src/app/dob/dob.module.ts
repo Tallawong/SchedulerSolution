@@ -1,7 +1,6 @@
 import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatNativeDateModule } from '@angular/material/core';
-import { DOBComponent } from '../dob/dob.component';
 import { MatTableModule } from '@angular/material/table';
 
 import { MatSortModule } from '@angular/material/sort';
@@ -66,9 +65,7 @@ export const CUSTOM_LUXON_FORMATS = {
     MatInputModule,
     MatFormFieldModule,
     MatSelectModule,
-    DOBComponent,
   ],
-  exports: [DOBComponent],
   providers: [
     provideLuxonDateAdapter(CUSTOM_LUXON_FORMATS),
     // {

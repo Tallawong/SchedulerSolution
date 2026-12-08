@@ -3,6 +3,11 @@
 h1, h2 { margin: 0 0 12px; }
 .form-section { margin: 24px 0; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 16px; align-items: center; margin-bottom: 16px; }
+.function-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), min(100%, 14rem))); }
+:host ::ng-deep .function-fields igx-input-group input[igxInput] {
+  line-height: normal;
+  padding-block: 18px 2px;
+}
 .import-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .import-controls input[type='file']::file-selector-button { margin-inline-end: 8px; }
 .slot-panel { box-sizing: border-box; min-width: 0; padding: 12px; border: 1px solid #d6dbe8; border-radius: 8px; }
@@ -36,6 +41,14 @@ h1, h2 { margin: 0 0 12px; }
   --igx-grid-cell-selected-within-background: var(--igx-tree-background-active, var(--ig-tree-background-active, var(--ig-gray-200)));
   --igx-grid-cell-selected-within-text-color: #0756a3;
   --igx-grid-cell-active-border-color: #0756a3;
+}
+.slot-panel[aria-labelledby='functions-list-heading'] igx-grid {
+  --igx-grid-header-border-color: #b9c0c8;
+  --igx-grid-body-column-border-color-odd: #d6dbe0;
+  --igx-grid-body-column-border-color-even: #d6dbe0;
+  --igx-grid-body-column-hover-border-color: #d6dbe0;
+  --igx-grid-body-column-selected-border-color: #d6dbe0;
+  --igx-grid-body-column-hover-selected-border-color: #d6dbe0;
 }
 :host ::ng-deep .task-panel igx-grid .igx-grid__tr--selected .igx-grid__td:first-of-type,
 :host ::ng-deep .slot-panel igx-grid .igx-grid__tr--selected .igx-grid__td:first-of-type { font-weight: 700; }

@@ -1,7 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { NgModule } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
-import { NavScheduleComponent } from './nav-schedule.component';
 import { ScheduleFunctionComponent } from './schedule-function.component';
 import { ScheduleLayoutComponent } from './schedule-layout.component';
 import { ScheduleListComponent } from './schedule-list.component';
@@ -36,7 +35,6 @@ import { MatTableModule } from '@angular/material/table';
     ScheduleListComponent,
     ScheduleFunctionComponent,
     ScheduleLayoutComponent,
-    NavScheduleComponent,
   ],
   exports: [ScheduleComponent],
   providers: [],

@@ -1,0 +1,38 @@
+<section class="admin-page" aria-labelledby="functions-heading">
+  <h1 id="functions-heading">Functions</h1>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (loading()) { <p role="status">Loading account tasks...</p> }
+  @if (account(); as selectedAccount) {
+    @if (isAdmin) { <p>Functions are not available for administrator accounts.</p> }
+    @else {
+      <h2>Choose Task for {{ selectedAccount.firstName }} {{ selectedAccount.lastName }}</h2>
+      @if (isLoggedAsAdmin) {
+        <form class="form-section slot-panel" [formGroup]="form" (ngSubmit)="onAddTask()">
+          <div class="fields function-fields">
+            <igx-select formControlName="function"><label igxLabel>Task</label>
+              @for (task of possibleTasks(); track task.agentTaskStr) { <igx-select-item [value]="task.agentTaskStr">{{ task.agentTaskStr }}</igx-select-item> }
+            </igx-select>
+            <igx-input-group><label igxLabel for="preferred-time">Preferred time</label><input igxInput id="preferred-time" type="time" formControlName="preferredTime" /></igx-input-group>
+            @if (isGroupTaskSelected) { <igx-input-group><label igxLabel for="function-group">Group</label><input igxInput id="function-group" formControlName="groupTask" /></igx-input-group> }
+          </div>
+          @if (form.touched && (form.invalid || (isGroupTaskSelected && !form.controls.groupTask.value.trim()))) { <p class="error" role="alert">Enter a task, preferred time and group where required.</p> }
+          <button igxButton="contained" class="task-submit" type="submit" [disabled]="busy()">Add/Update</button>
+        </form>
+      }
+      <section class="slot-panel" aria-labelledby="functions-list-heading">
+        <h2 id="functions-list-heading">Assigned Functions</h2>
+        <igx-grid [data]="userTasks()" primaryKey="functionId" rowSelection="single" (rowSelectionChanging)="rowSelectionChanging($event)" [allowFiltering]="true" [height]="'360px'" [width]="'100%'">
+          <igx-column field="userFunction" header="Task" [sortable]="true"></igx-column>
+          <igx-column field="preferredTime" header="Preferred Time" [sortable]="true"></igx-column>
+          <igx-column field="group" header="Group" [sortable]="true"></igx-column>
+          @if (isLoggedAsAdmin) { <igx-column header="Actions"><ng-template igxCell let-cell="cell"><button igxButton="flat" type="button" [disabled]="busy()" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" (click)="$event.stopPropagation(); confirmDelete(cell.row.data)">Delete</button></ng-template></igx-column> }
+          <igx-paginator [perPage]="10" [selectOptions]="[10, 30, 50, 100]"></igx-paginator>
+        </igx-grid>
+      </section>
+    }
+  }
+  <igx-dialog #dialog [title]="pendingDelete() ? 'Task Deletion' : 'User Task Update'" leftButtonLabel="Cancel" [rightButtonLabel]="pendingDelete() ? 'Delete' : 'Continue'" (leftButtonSelect)="closeDialog()" (rightButtonSelect)="pendingDelete() ? delete() : confirmUpdate()">
+    @if (pendingDelete()) { <p>Are you sure you want to delete this task profile? All associated information will be permanently deleted.</p> }
+    @if (pendingUpdate(); as task) { <p>The following existing members of group {{ task.group }} will also be updated:</p>@for (member of affectedAccounts(); track member.id) { <p>{{ member.firstName }} {{ member.lastName }} {{ member.email }}</p> } }
+  </igx-dialog>
+</section>

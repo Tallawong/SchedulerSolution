@@ -71,7 +71,7 @@ export class ScheduleFunctionComponent implements OnInit {
 
                 this.userFunctionIndexer =
                   account.userFunctions.length > 0
-                    ? parseInt(account.userFunctions[account.userFunctions.length - 1].id)
+                    ? account.userFunctions[account.userFunctions.length - 1].functionId ?? 0
                     : 0;
               },
               error: (error) => {

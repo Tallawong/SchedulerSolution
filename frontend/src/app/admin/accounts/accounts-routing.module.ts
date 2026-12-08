@@ -2,18 +2,25 @@ import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 
 import { AgentTaskDefinitionComponent } from './agent-task-definition/agent-task-definition.component';
-import { FunctionComponent } from './function.component';
 import { MainSchedulerComponent } from './main-scheduler/main-scheduler.component';
-import { ScheduleAllocatorComponent } from './schedule.allocator.component';
 import { TimeSlotTasksEditorComponent } from './time-slot-tasks-editor/time-slot-tasks-editor.component';
 import { UploadAccountsComponent } from './upload-accounts/upload-accounts.component';
 const loadTree = () =>
   import('../../ui/main-tree-component/main-tree-component').then((x) => x.MainTreeComponent);
+const loadFunctions = () =>
+  import('../../ui/ignite-admin/function.component').then((x) => x.FunctionComponent);
+const loadSchedules = () =>
+  import('../../ui/ignite-admin/schedule.allocator.component').then((x) => x.ScheduleAllocatorComponent);
+const loadTabs = () =>
+  import('./accounts-tabs.component').then((x) => x.AccountsTabsComponent);
 
 const routes: Routes = [
-  { path: '', pathMatch: 'full', loadComponent: loadTree },
+  { path: '', loadComponent: loadTabs, children: [{ path: '', pathMatch: 'full', loadComponent: loadTree }] },
+  { path: 'tree/:id/functions', loadComponent: loadFunctions },
+  { path: 'tree/:id/schedules', loadComponent: loadSchedules },
   {
     path: 'tree',
+    loadComponent: loadTabs,
     children: [
       { path: '', pathMatch: 'full', loadComponent: loadTree },
       {
@@ -62,8 +69,8 @@ const routes: Routes = [
         (x) => x.UploadTimeslotsTasksModule,
       ),
   },
-  { path: 'function/:id', component: FunctionComponent },
-  { path: 'schedule/:id', component: ScheduleAllocatorComponent },
+  { path: 'function/:id', loadComponent: loadFunctions },
+  { path: 'schedule/:id', loadComponent: loadSchedules },
   { path: 'schedule-modify', component: MainSchedulerComponent },
   { path: 'timeslotstasks-edit', component: TimeSlotTasksEditorComponent },
   { path: 'agenttaskdefinition-edit', component: AgentTaskDefinitionComponent },

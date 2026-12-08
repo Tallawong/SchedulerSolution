@@ -4,26 +4,26 @@
   @if (account) {
     <nav class="navbar navbar-expand navbar-dark app-main-nav">
       <div class="navbar-nav nav-underline">
-        <a
+        <!--<a
           routerLink="/"
           routerLinkActive="active"
           [routerLinkActiveOptions]="{ exact: true }"
           class="nav-item nav-link"
           role="presentation"
           >Home</a
-        >
+        >-->
         <a routerLink="/profile" routerLinkActive="active" class="nav-item nav-link">Profile</a>
         @if (account.role === Role.Admin) {
           <a routerLink="/accounts" routerLinkActive="active" class="nav-item nav-link"
-            >Scheduler</a
+            >Dashboard</a
           >
         }
         @if (account.role === Role.User) {
           <a routerLink="/schedule" routerLinkActive="active" class="nav-item nav-link">User</a>
         }
-        <!--@if (account.role === Role.Admin) {
+        @if (account.role === Role.Admin) {
       <a routerLink="/floating" routerLinkActive="active" class="nav-item nav-link">Unattended</a>
-      }-->
+      }
         <button type="button" (click)="logout()" class="nav-item nav-link">Logout</button>
       </div>
     </nav>

@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { IgxButtonDirective, IgxCellTemplateDirective, IgxColumnComponent, IgxDialogComponent, IgxGridComponent, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxPaginatorComponent, IRowSelectionEventArgs } from 'igniteui-angular';
 import { first, finalize, forkJoin } from 'rxjs';
 import { Constants } from '../../core/helpers/constants';
@@ -13,7 +12,7 @@ import { AccountService } from '../../services';
 
 @Component({
   selector: 'app-ignite-time-slots',
-  imports: [ReactiveFormsModule, RouterLink, IgniteScheduleDateTimeComponent, IgxButtonDirective, IgxCellTemplateDirective, IgxColumnComponent, IgxDialogComponent, IgxGridComponent, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxPaginatorComponent],
+  imports: [ReactiveFormsModule, IgniteScheduleDateTimeComponent, IgxButtonDirective, IgxCellTemplateDirective, IgxColumnComponent, IgxDialogComponent, IgxGridComponent, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxPaginatorComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ignite-time-slots.component.html',
   styleUrl: './ignite-admin.css',

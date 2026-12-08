@@ -11,5 +11,4 @@
     @if (busy()) { <p role="status">Importing file...</p><igx-linear-bar [indeterminate]="true"></igx-linear-bar> }
     @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   </div>
-  @if (!busy()) { <a igxButton="outlined" routerLink="/accounts/tree">Back</a> }
 </section>

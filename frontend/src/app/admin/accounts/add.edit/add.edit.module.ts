@@ -11,7 +11,6 @@ import { provideLuxonDateAdapter } from '@angular/material-luxon-adapter';
 import { MatCardModule } from '@angular/material/card';
 import { MatInputModule } from '@angular/material/input';
 import { RouterModule } from '@angular/router';
-import { AddEditComponent } from './add-edit.component';
 import { AddEditRoutingModule } from './add.edit-routing.module';
 import { USERS_SERVICE_CONFIG_TOKEN, USERS_SERVICE_TOKEN } from 'src/app/services/test/test.tokens';
 import { TestService } from 'src/app/services/test/test.service';
@@ -40,7 +39,6 @@ const CUSTOM_LUXON_FORMATS = {
     MatFormFieldModule,
     RouterModule,
     AddEditRoutingModule,
-    AddEditComponent,
   ],
   exports: [
     /* CommonModule,

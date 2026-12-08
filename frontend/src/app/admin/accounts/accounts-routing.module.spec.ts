@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ROUTES } from '@angular/router';
 import { MainTreeComponent } from '../../ui/main-tree-component/main-tree-component';
+import { AccountsTabsComponent } from './accounts-tabs.component';
 import { AccountsRoutingModule } from './accounts-routing.module';
 import { MainSchedulerComponent as ScheduleEditorComponent } from './main-scheduler/main-scheduler.component';
 
@@ -14,8 +15,9 @@ describe('AccountsRoutingModule', () => {
 
     const landing = routes.find((route) => route.path === '');
     const tree = routes.find((route) => route.path === 'tree');
-    expect(landing?.pathMatch).toBe('full');
-    expect(await landing?.loadComponent?.()).toBe(MainTreeComponent);
+    expect(await landing?.loadComponent?.()).toBe(AccountsTabsComponent);
+    expect(await landing?.children?.find((route) => route.path === '')?.loadComponent?.()).toBe(MainTreeComponent);
+    expect(await tree?.loadComponent?.()).toBe(AccountsTabsComponent);
     expect(await tree?.children?.find((route) => route.path === '')?.loadComponent?.()).toBe(MainTreeComponent);
   });
 

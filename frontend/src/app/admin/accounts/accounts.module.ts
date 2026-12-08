@@ -19,11 +19,8 @@ import { ScheduleModule } from 'src/app/schedule/schedule.module';
 import { AccountsRoutingModule } from './accounts-routing.module';
 import { CustomDateFormatDirective } from './custom-date-format.directive';
 import { FunctionScheduleComponent } from './function-schedule/function-schedule.component';
-import { FunctionComponent } from './function.component';
 import { GenerateSchedulesComponent } from './generate-schedules/generate-schedules.component';
-import { ListComponent } from './list.component';
 import { MainSchedulerComponent } from './main-scheduler/main-scheduler.component';
-import { ScheduleAllocatorComponent } from './schedule.allocator.component';
 import { UploadAccountsComponent } from './upload-accounts/upload-accounts.component';
 import { OrderByDateOrFunctionPipe } from 'src/app/application-pipes-module/order-by-date-or-function.pipe';
 import { TimeSlotTasksEditorComponent } from './time-slot-tasks-editor/time-slot-tasks-editor.component';
@@ -61,9 +58,6 @@ import { NgxMaterialTimepickerModule } from 'ngx-material-timepicker';
     TextFieldModule,
     NgbModule,
     NgxMaterialTimepickerModule,
-    ListComponent,
-    FunctionComponent,
-    ScheduleAllocatorComponent,
     UploadAccountsComponent,
     CustomDateFormatDirective,
     FunctionScheduleComponent,

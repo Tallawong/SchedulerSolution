@@ -4,7 +4,6 @@
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   @if (loading()) {
     <p role="status">Loading time slots...</p>
-    <a igxButton="outlined" routerLink="/accounts/tree">Back</a>
   } @else {
     <form class="form-section slot-panel" [formGroup]="counts" (ngSubmit)="save()">
       <h2>Date &amp; Tasks</h2>
@@ -17,7 +16,6 @@
       @if (counts.invalid && counts.touched) { <p class="error" role="alert">Task counts must be whole numbers between 0 and 10.</p> }
       <div class="slot-actions">
         <button igxButton="contained" type="submit" [disabled]="date.invalid || counts.invalid || busy()">Add/Update</button>
-        <a igxButton="outlined" routerLink="/accounts/tree">Back</a>
       </div>
     </form>
     <section class="slot-panel" aria-labelledby="slot-dates-heading">

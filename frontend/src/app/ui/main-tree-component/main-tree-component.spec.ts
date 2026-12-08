@@ -2,12 +2,15 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
+import * as signalR from '@microsoft/signalr';
 import { IgxLabelDirective, IgxSelectComponent, IgxTreeNodeComponent } from 'igniteui-angular';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { Account, Role } from '../../entities';
-import { AccountService } from '../../services';
+import { AccountService, AlertService } from '../../services';
 import { IgniteAccountEditComponent } from '../../core/ignite-controls/ignite-account-edit.component';
+import { FunctionComponent } from '../ignite-admin/function.component';
+import { ScheduleAllocatorComponent } from '../ignite-admin/schedule.allocator.component';
 import { MainTreeComponent } from './main-tree-component';
 import { TreeSelectionService } from './tree-selection.service';
 
@@ -16,14 +19,174 @@ describe('MainTreeComponent', () => {
     { id: '1', firstName: 'Ada', lastName: 'Smith', email: 'ada@example.com', title: 'Ms', role: Role.User, dob: '12-02-1990', phoneNumber: '123' },
     { id: '2', firstName: 'Sam', lastName: 'Jones', email: 'sam@example.com', title: 'Mr', role: Role.Admin, dob: '01-01-1980', phoneNumber: '' },
   ] as Account[];
-  let service: { getAll: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; account: BehaviorSubject<Account | null> };
+  let service: { getAll: ReturnType<typeof vi.fn>; getById: ReturnType<typeof vi.fn>; getAllAgentTaskConfigs: ReturnType<typeof vi.fn>; isAdmin: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; account: BehaviorSubject<Account | null> };
 
   beforeEach(async () => {
-    service = { getAll: vi.fn(() => of(accounts)), update: vi.fn(() => of(accounts[0])), account: new BehaviorSubject<Account | null>(accounts[1]) };
+    Object.defineProperty(document, 'adoptedStyleSheets', { configurable: true, writable: true, value: [] });
+    vi.stubGlobal('ResizeObserver', class { observe(): void {} unobserve(): void {} disconnect(): void {} });
+    vi.spyOn(signalR.HubConnectionBuilder.prototype, 'build').mockReturnValue({ on: vi.fn(), start: vi.fn(() => Promise.resolve()), stop: vi.fn(() => Promise.resolve()) } as unknown as signalR.HubConnection);
+    service = { getAll: vi.fn(() => of(accounts)), getById: vi.fn((id: string) => of({ ...new Account(), ...accounts.find((account) => account.id === id) })), getAllAgentTaskConfigs: vi.fn(() => of([])), isAdmin: vi.fn(() => true), update: vi.fn(() => of(accounts[0])), account: new BehaviorSubject<Account | null>(accounts[1]) };
     await TestBed.configureTestingModule({
       imports: [MainTreeComponent],
-      providers: [provideAnimations(), provideRouter([]), { provide: AccountService, useValue: service }],
+      providers: [provideAnimations(), provideRouter([]), { provide: AccountService, useValue: service }, { provide: AlertService, useValue: { clear: vi.fn(), error: vi.fn() } }],
     }).compileComponents();
+  });
+
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it('expands a collapsed role using its indicator while an account is selected', async () => {
+    TestBed.inject(TreeSelectionService).remember('2', { expandedRoles: ['Admin'], expandedAccounts: [], scrollTop: 0 });
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const role = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
+      .map((item) => item.componentInstance as IgxTreeNodeComponent<Account | undefined>)
+      .find((node) => !node.parentNode && node.nativeElement.textContent?.includes('User'))!;
+    expect(role.expanded).toBe(false);
+    const indicator = role.nativeElement.querySelector('.igx-tree-node__toggle-button') as HTMLElement;
+    indicator.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    expect(role.expanded).toBe(false);
+    indicator.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(role.expanded).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('ada@example.com');
+    expect(fixture.componentInstance.selectedAccount()?.id).toBe('2');
+  });
+
+  it('collapses and reopens the selected account role using its indicator', async () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    const role = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
+      .map((item) => item.componentInstance as IgxTreeNodeComponent<Account | undefined>)
+      .find((node) => !node.parentNode && node.nativeElement.textContent?.includes('User'))!;
+    const indicator = role.nativeElement.querySelector('.igx-tree-node__toggle-button') as HTMLElement;
+    indicator.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    indicator.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(role.expanded).toBe(false);
+    indicator.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    indicator.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(role.expanded).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('ada@example.com');
+  });
+
+  it('reopens a restored collapsed role that contains the selected account', async () => {
+    TestBed.inject(TreeSelectionService).remember('1', { expandedRoles: ['Admin'], expandedAccounts: [], scrollTop: 0 });
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const role = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
+      .map((item) => item.componentInstance as IgxTreeNodeComponent<Account | undefined>)
+      .find((node) => !node.parentNode && node.nativeElement.textContent?.includes('User'))!;
+    const indicator = role.nativeElement.querySelector('.igx-tree-node__toggle-button') as HTMLElement;
+    indicator.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    indicator.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(role.expanded).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('ada@example.com');
+    expect(fixture.componentInstance.selectedAccount()?.id).toBe('1');
+  });
+
+  it('opens account child panels without navigating and protects unsaved changes', async () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
+      .map((item) => item.componentInstance as IgxTreeNodeComponent<Account | undefined>)
+      .filter((node) => !!node.data).forEach((node) => node.expand());
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const buttons = Array.from(fixture.nativeElement.querySelectorAll('button.account-choice')) as HTMLButtonElement[];
+    const functions = buttons.filter((button) => button.textContent?.trim() === 'Tasks I can do');
+    const schedules = buttons.filter((button) => button.textContent?.trim() === 'Schedules');
+    expect(functions).toHaveLength(2);
+    expect(schedules).toHaveLength(2);
+    const tree = fixture.nativeElement.querySelector('igx-tree');
+    const panel = fixture.nativeElement.querySelector('.tree-panel') as HTMLElement;
+    panel.scrollTop = 137;
+    functions[0].click();
+    fixture.detectChanges();
+    const firstId = fixture.componentInstance.selectedAccount()?.id;
+    expect(fixture.componentInstance.panel()).toBe('functions');
+    expect(service.getById).toHaveBeenLastCalledWith(firstId);
+    schedules[1].click();
+    fixture.detectChanges();
+    const secondId = fixture.componentInstance.selectedAccount()?.id;
+    expect(fixture.componentInstance.panel()).toBe('schedules');
+    expect(service.getById).toHaveBeenLastCalledWith(secondId);
+    expect(new Set([firstId, secondId])).toEqual(new Set(['1', '2']));
+    expect(fixture.nativeElement.querySelector('igx-tree')).toBe(tree);
+    expect(panel.scrollTop).toBe(137);
+    expect(navigate).not.toHaveBeenCalled();
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    fixture.componentInstance.editor()!.form.markAsDirty();
+    navigate.mockClear();
+    fixture.componentInstance.openAccountWorkflow(accounts[1], 'functions');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.error()).toContain('Save or discard');
+  });
+
+  it('switches accounts within a workflow and returns to the account editor', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    const tree = fixture.nativeElement.querySelector('igx-tree');
+    fixture.componentInstance.openAccountWorkflow(accounts[0], 'functions');
+    fixture.detectChanges();
+    const first = fixture.debugElement.query(By.directive(FunctionComponent)).componentInstance as FunctionComponent;
+    expect(first.id).toBe('1');
+    fixture.componentInstance.openAccountWorkflow(accounts[1], 'functions');
+    fixture.detectChanges();
+    const second = fixture.debugElement.query(By.directive(FunctionComponent)).componentInstance as FunctionComponent;
+    expect(second).not.toBe(first);
+    expect(second.id).toBe('2');
+    expect(service.getById).toHaveBeenLastCalledWith('2');
+    expect(Array.from(fixture.nativeElement.querySelectorAll('app-account-functions button, app-account-functions a'), (item) => (item as HTMLElement).textContent?.trim())).not.toContain('Back');
+    fixture.componentInstance.selectAccount(accounts[1]);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.panel()).toBe('account');
+    expect(fixture.componentInstance.editor()!.account().id).toBe('2');
+    expect(fixture.nativeElement.querySelector('igx-tree')).toBe(tree);
+  });
+
+  it('blocks switching while a workflow is busy and stops schedules when leaving', async () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.openAccountWorkflow(accounts[0], 'schedules');
+    fixture.detectChanges();
+    const schedules = fixture.debugElement.query(By.directive(ScheduleAllocatorComponent)).componentInstance as ScheduleAllocatorComponent;
+    expect(Array.from(fixture.nativeElement.querySelectorAll('app-account-schedules button, app-account-schedules a'), (item) => (item as HTMLElement).textContent?.trim())).not.toContain('Back');
+    const connection = vi.mocked(signalR.HubConnectionBuilder.prototype.build).mock.results[0].value as signalR.HubConnection;
+    await fixture.whenStable();
+    schedules.busy.set(true);
+    fixture.detectChanges();
+    fixture.componentInstance.openAccountWorkflow(accounts[1], 'functions');
+    fixture.componentInstance.selectAccount(accounts[1]);
+    fixture.componentInstance.selectAccount(accounts[0]);
+    expect(fixture.componentInstance.panel()).toBe('schedules');
+    expect(fixture.componentInstance.selectedAccount()?.id).toBe('1');
+    schedules.busy.set(false);
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.panel()).toBe('account');
+    expect(connection.stop).toHaveBeenCalled();
   });
 
   it.each(['tasks', 'time-slots', 'create-account', 'import-accounts', 'import-time-slots'])(
@@ -54,6 +217,52 @@ describe('MainTreeComponent', () => {
       expect(node?.active).toBe(true);
     },
   );
+
+  it.each(['tasks', 'time-slots', 'create-account', 'import-accounts', 'import-time-slots'])(
+    'restores expanded nodes and scroll after returning from %s', async (path) => {
+      const fixture = TestBed.createComponent(MainTreeComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const nodes = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
+        .map((item) => item.componentInstance as IgxTreeNodeComponent<Account | undefined>);
+      const ada = nodes.find((node) => node.data?.id === '1')!;
+      const sam = nodes.find((node) => node.data?.id === '2')!;
+      ada.expand();
+      sam.parentNode!.expanded = false;
+      fixture.detectChanges();
+      fixture.componentInstance.selectAccount(accounts[0]);
+      fixture.detectChanges();
+      const panel = fixture.nativeElement.querySelector('.tree-panel') as HTMLElement;
+      panel.scrollTop = 137;
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      fixture.componentInstance.openWorkflow(path);
+      fixture.destroy();
+
+      const response = new Subject<Account[]>();
+      service.getAll.mockReturnValue(response);
+      const returned = TestBed.createComponent(MainTreeComponent);
+      returned.detectChanges();
+      response.next(accounts);
+      returned.detectChanges();
+      await returned.whenStable();
+      returned.detectChanges();
+      const restored = returned.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
+        .map((item) => item.componentInstance as IgxTreeNodeComponent<Account | undefined>);
+      const restoredAda = restored.find((node) => node.data?.id === '1')!;
+      expect(returned.componentInstance.selectedAccount()?.id).toBe('1');
+      expect(restoredAda.parentNode?.expanded).toBe(true);
+      expect(restoredAda.expanded).toBe(true);
+      expect(restored.filter((node) => !node.parentNode).some((node) => !node.expanded)).toBe(true);
+      expect((returned.nativeElement.querySelector('.tree-panel') as HTMLElement).scrollTop).toBe(137);
+    },
+  );
+
+  it('clears the entire remembered tree view when the signed-in user changes', () => {
+    const selection = TestBed.inject(TreeSelectionService);
+    selection.remember('1', { expandedRoles: ['User'], expandedAccounts: ['1'], scrollTop: 137 });
+    service.account.next(accounts[0]);
+    expect(selection.takeState()).toBeNull();
+  });
 
   it('clears a remembered selection if the account was removed', () => {
     const fixture = TestBed.createComponent(MainTreeComponent);
@@ -109,19 +318,16 @@ describe('MainTreeComponent', () => {
     const fixture = TestBed.createComponent(MainTreeComponent);
     fixture.detectChanges();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const actions = Array.from(fixture.nativeElement.querySelectorAll('.admin-actions button')) as HTMLButtonElement[];
     const paths = ['tasks', 'time-slots', 'create-account', 'import-accounts', 'import-time-slots'];
-    expect(actions).toHaveLength(paths.length);
-    actions.forEach((action, index) => {
-      expect(action.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-      action.click();
-      expect(navigate).toHaveBeenLastCalledWith(['/accounts/tree', paths[index]]);
+    paths.forEach((path) => {
+      fixture.componentInstance.openWorkflow(path);
+      expect(navigate).toHaveBeenLastCalledWith(['/accounts/tree', path]);
     });
     fixture.componentInstance.selectAccount(accounts[0]);
     fixture.detectChanges();
     fixture.componentInstance.editor()!.form.markAsDirty();
     navigate.mockClear();
-    actions[0].click();
+    fixture.componentInstance.openWorkflow('tasks');
     expect(navigate).not.toHaveBeenCalled();
     expect(fixture.componentInstance.error()).toContain('Save or discard');
   });
@@ -241,6 +447,35 @@ describe('MainTreeComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.selectedAccount()?.id).toBe('1');
     expect(fixture.componentInstance.editor()!.form.controls.firstName.value).toBe('Ada');
+  });
+
+  it('keeps workflow nodes active and opens the panel from the keyboard', async () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const accountNode = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
+      .map((item) => item.componentInstance as IgxTreeNodeComponent<Account | undefined>)
+      .find((node) => node.data?.id === '1')!;
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    accountNode.expand();
+    fixture.detectChanges();
+    const header = accountNode.nativeElement.querySelector('.igx-tree-node__content') as HTMLElement;
+    header.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    header.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    const button = Array.from(fixture.nativeElement.querySelectorAll('button.account-choice'))
+      .find((item) => (item as HTMLButtonElement).textContent?.trim() === 'Tasks I can do') as HTMLButtonElement;
+    const child = button.closest('igx-tree-node')!;
+    const childNode = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
+      .find((item) => item.nativeElement === child)!.componentInstance as IgxTreeNodeComponent<Account | undefined>;
+    expect(childNode.active).toBe(true);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const childHeader = child.querySelector('.igx-tree-node__content') as HTMLElement;
+    childHeader.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(navigate).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.panel()).toBe('functions');
+    expect(fixture.componentInstance.selectedAccount()?.id).toBe('1');
   });
 
   it('restores the active account if an unsaved edit or save blocks tree activation', async () => {

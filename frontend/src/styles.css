@@ -87,6 +87,20 @@ body a[igxButton] {
   --app-control-padding-y: calc((var(--app-control-height) - var(--app-control-line-height) - 2px) / 2);
 }
 
+.igx-drop-down {
+  --igx-drop-down-selected-item-background: #dbeafe;
+  --igx-drop-down-selected-item-text-color: #123b63;
+  --igx-drop-down-selected-item-icon-color: #123b63;
+  --igx-drop-down-selected-hover-item-background: #bfdbfe;
+  --igx-drop-down-selected-hover-item-text-color: #123b63;
+  --igx-drop-down-selected-hover-item-icon-color: #123b63;
+  --igx-drop-down-selected-focus-item-background: #bfdbfe;
+  --igx-drop-down-selected-focus-item-text-color: #123b63;
+  --igx-drop-down-focused-item-background: #e7f1fc;
+  --igx-drop-down-focused-item-text-color: #123b63;
+  --igx-drop-down-focused-item-border-color: #0756a3;
+}
+
 body :is(button, input[type='button'], input[type='submit'], input[type='reset'], a.btn, a[igxButton], [role='button']):not(:disabled, [disabled], .disabled, [aria-disabled='true'], igx-tree *) {
   background: var(--app-button-background) !important;
   color: var(--app-button-foreground) !important;

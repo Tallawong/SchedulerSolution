@@ -20,7 +20,6 @@
       @if (busy()) { <p role="status">Creating account...</p> }
       <div class="task-actions">
         <button igxButton="contained" class="task-submit" type="submit" [disabled]="busy()">Create Account</button>
-        <button igxButton="contained" class="task-submit" type="button" [disabled]="busy()" (click)="cancel()">Back</button>
       </div>
     </fieldset>
   </form>
