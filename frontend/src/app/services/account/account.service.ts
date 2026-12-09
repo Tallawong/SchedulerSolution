@@ -2,7 +2,6 @@ import { HttpEvent } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { BehaviorSubject, Observable, tap } from 'rxjs';
-import { finalize, map } from 'rxjs/operators';
 
 //import { environment } from '@environments/environment';
 import { Account, Role } from '../../entities';
