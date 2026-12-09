@@ -263,7 +263,7 @@ export class AccountService {
   }
   delete(id: string) {
     return this.api.accountsIdDelete(id).pipe(
-      finalize(() => {
+      tap(() => {
         // auto logout if the logged in account was deleted
         if (id === this.accountValue?.id) this.logout();
       }),

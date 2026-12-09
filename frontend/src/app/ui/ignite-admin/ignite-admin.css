@@ -1,23 +1,42 @@
 :host { display: block; margin: 16px; }
 .admin-page { padding: 24px; border: 1px solid #d0d0d0; border-radius: 12px; background: var(--ig-surface-50); }
+:host(.embedded) { margin: 0; }
+:host(.embedded) .admin-page { padding: 0; border: 0; background: transparent; }
+:host(.embedded) .form-section { margin: 12px 0; }
 h1, h2 { margin: 0 0 12px; }
 .form-section { margin: 24px 0; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 16px; align-items: center; margin-bottom: 16px; }
+.form-section.function-form { margin-bottom: 8px; }
 .function-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), min(100%, 14rem))); }
-:host ::ng-deep .function-fields igx-input-group input[igxInput] {
-  line-height: normal;
-  padding-block: 18px 2px;
-}
+.function-fields { margin-bottom: 0; }
+.function-fields > .task-submit { width: 8rem; max-width: 100%; }
 .import-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .import-controls input[type='file']::file-selector-button { margin-inline-end: 8px; }
 .slot-panel { box-sizing: border-box; min-width: 0; padding: 12px; border: 1px solid #d6dbe8; border-radius: 8px; }
+.slot-page section.slot-panel { padding-top: 4px; }
+.slot-page #slot-dates-heading { margin-bottom: 0; }
+.slot-page .form-section.slot-panel { margin-top: 6px; padding-top: 8px; padding-bottom: 2px; }
+.slot-page-heading { box-sizing: border-box; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px; max-width: 1274px; padding-right: 13px; }
+.slot-page-heading > h1 { margin-bottom: 0; }
+.slot-page-heading + p { margin-bottom: 6px; }
+.schedule-heading, .function-heading, .task-heading { font-family: var(--ig-font-family, 'Titillium Web', sans-serif); font-size: 35px; }
+.schedule-top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; margin-bottom: 8px; }
+.schedule-intro { flex: 1 1 16rem; min-width: 0; }
+.schedule-intro > #schedules-heading, .schedule-intro > .schedule-heading { margin-bottom: 4px; }
+.form-section.schedule-form, :host(.embedded) .form-section.schedule-form { flex: 2 1 22rem; min-width: 0; margin: 0; }
+.schedule-form-heading { margin-bottom: 8px; }
+.schedule-entry { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.schedule-entry-fields { flex: 1 1 26rem; min-width: 0; max-width: 616px; }
+.schedule-entry > .task-submit { flex: 0 0 8rem; max-width: 100%; }
 .slot-fields { grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), min(100%, 300px))); max-width: 1248px; margin-top: 16px; }
+.slot-layout { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; max-width: 1248px; margin-top: 0; }
+.slot-layout .slot-fields { flex: 3 1 36rem; min-width: 0; max-width: 932px; margin-top: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), min(100%, 300px))); justify-content: end; }
+.slot-layout > app-ignite-schedule-date-time { flex: 1 1 12rem; min-width: 0; max-width: 300px; }
+.schedule-form .slot-fields { margin-bottom: 0; }
 .slot-page button, .slot-page > a { max-width: 300px; }
 :host ::ng-deep .slot-page app-ignite-schedule-date-time .schedule-date-time > div { max-width: 300px; }
-:host ::ng-deep .slot-page igx-input-group input[igxInput]:not([type='file']) {
-  line-height: normal;
-  padding-block: var(--_input-top-spacing, 0) max(0px, calc(var(--_input-bottom-spacing, 0px) - 4px));
-}
+:host ::ng-deep .slot-layout app-ignite-schedule-date-time .schedule-date-time { flex-direction: column; }
+:host ::ng-deep .slot-layout app-ignite-schedule-date-time .schedule-date-time > div { flex: 0 1 auto; }
 .task-panel { box-sizing: border-box; width: 50%; min-width: 0; padding: 12px; border: 1px solid #d6dbe8; border-radius: 8px; }
 .create-account-form { border: 0; padding: 0; }
 .create-fields, .create-confirmation { box-sizing: border-box; min-width: 0; margin: 0; padding: 12px; border: 1px solid #d6dbe8; border-radius: 8px; }
@@ -28,11 +47,10 @@ h1, h2 { margin: 0 0 12px; }
 .create-role-row { row-gap: 0; }
 .create-role-row::after { content: ''; }
 .task-actions, .slot-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.slot-form-heading { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 16px; max-width: 616px; margin-bottom: 12px; }
+.slot-page .slot-form-heading { margin-bottom: 0; }
+.slot-form-heading > h2 { min-width: 0; margin: 0; }
 .task-actions > .task-submit, .slot-actions > button, .slot-actions > a { width: 8rem; max-width: 100%; }
-:host .task-panel input#task-name {
-  line-height: normal;
-  padding-block: 18px 2px;
-}
 .task-panel igx-grid, .slot-panel igx-grid {
   --igx-grid-row-selected-background: var(--igx-tree-background-active, var(--ig-tree-background-active, var(--ig-gray-200)));
   --igx-grid-row-selected-hover-background: linear-gradient(var(--igx-tree-hover-color, var(--ig-tree-hover-color, hsl(from var(--ig-gray-900) h s l / 0.1))), var(--igx-tree-hover-color, var(--ig-tree-hover-color, hsl(from var(--ig-gray-900) h s l / 0.1)))), var(--igx-tree-background-active, var(--ig-tree-background-active, var(--ig-gray-200)));
@@ -41,14 +59,6 @@ h1, h2 { margin: 0 0 12px; }
   --igx-grid-cell-selected-within-background: var(--igx-tree-background-active, var(--ig-tree-background-active, var(--ig-gray-200)));
   --igx-grid-cell-selected-within-text-color: #0756a3;
   --igx-grid-cell-active-border-color: #0756a3;
-}
-.slot-panel[aria-labelledby='functions-list-heading'] igx-grid {
-  --igx-grid-header-border-color: #b9c0c8;
-  --igx-grid-body-column-border-color-odd: #d6dbe0;
-  --igx-grid-body-column-border-color-even: #d6dbe0;
-  --igx-grid-body-column-hover-border-color: #d6dbe0;
-  --igx-grid-body-column-selected-border-color: #d6dbe0;
-  --igx-grid-body-column-hover-selected-border-color: #d6dbe0;
 }
 :host ::ng-deep .task-panel igx-grid .igx-grid__tr--selected .igx-grid__td:first-of-type,
 :host ::ng-deep .slot-panel igx-grid .igx-grid__tr--selected .igx-grid__td:first-of-type { font-weight: 700; }

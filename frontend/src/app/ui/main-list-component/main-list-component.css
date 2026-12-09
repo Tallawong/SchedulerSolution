@@ -253,8 +253,6 @@
   --ig-secondary-seed: var(--ig-primary-seed);
   --igx-grid-row-selected-background: #dbeafe;
   --igx-grid-row-selected-hover-background: #bfdbfe;
-  --igx-grid-body-column-selected-border-color: #dbeafe;
-  --igx-grid-body-column-hover-selected-border-color: #bfdbfe;
   --igx-grid-cell-selected-background: #dbeafe;
   --igx-grid-cell-selected-within-background: #bfdbfe;
   --igx-grid-cell-active-border-color: #2563eb;

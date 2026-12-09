@@ -7,7 +7,7 @@ import { of, Subject } from 'rxjs';
 import { Account, Role } from '../../entities';
 import { AccountService, AlertService } from '../../services';
 import { ManualRegistrationComponent } from './manual-registration/manual-registration.component';
-import { FunctionComponent } from '../../ui/ignite-admin/function.component';
+import { FunctionComponent } from '../../ui/function-component/function.component';
 
 describe('Account task navigation', () => {
   beforeEach(() => {

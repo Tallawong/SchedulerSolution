@@ -1,7 +1,8 @@
 :host { display: block; }
-h2, h3 { margin: 0 0 12px; }
-section { margin-top: 24px; }
-.paired-fields { display: grid; gap: 20px; min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
+h2, h3 { margin: 0 0 8px; }
+p { margin: 0 0 8px; }
+section { margin-top: 8px; }
+.paired-fields { display: grid; gap: 8px; min-width: 0; margin: 0 0 8px; padding: 0; border: 0; }
 .role-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: 16px; }
 :host .role-select { display: block; min-width: 0; width: 100%; }
 :host ::ng-deep .role-select igx-input-group.input-group { display: grid; width: 100%; }
@@ -26,7 +27,7 @@ section { margin-top: 24px; }
   padding-block-start: 18px;
   padding-block-end: 2px;
 }
-.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
 .actions button { --disabled-background: #e2e5e9; --disabled-foreground: #606872; --disabled-border-color: #b9c0c8; }
 .actions .save-button {
   --background: #3974a8; --foreground: #fff; --border-color: #3974a8;

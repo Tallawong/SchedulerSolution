@@ -16,9 +16,10 @@ import { AccountService, AlertService } from '../../services';
 
 @Component({
   selector: 'app-account-schedules',
+  host: { '[class.embedded]': '!!accountId()' },
   imports: [ReactiveFormsModule, IgniteScheduleDateTimeComponent, IgxButtonDirective, IgxCellTemplateDirective, IgxColumnComponent, IgxDialogComponent, IgxGridComponent, IgxLabelDirective, IgxPaginatorComponent, IgxSelectComponent, IgxSelectItemComponent],
   templateUrl: './schedule.allocator.component.html',
-  styleUrl: './ignite-admin.css',
+  styleUrl: '../ignite-admin/ignite-admin.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ScheduleAllocatorComponent implements OnInit {

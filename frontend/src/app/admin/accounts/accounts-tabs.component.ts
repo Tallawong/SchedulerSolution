@@ -21,7 +21,7 @@ import { MainTreeComponent } from '../../ui/main-tree-component/main-tree-compon
   styles: `
     :host { display: block; }
     .admin-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 16px 0; border-bottom: 1px solid #94a3b8; }
-    .admin-tabs button { border: 1px solid #94a3b8; border-bottom: 0; border-radius: 6px 6px 0 0; padding-inline: 12px; cursor: pointer; }
+    .admin-tabs button { border: 1px solid #94a3b8; border-radius: var(--app-button-radius, 8px); padding-inline: 12px; cursor: pointer; }
     .admin-tabs button.active { font-weight: 700; box-shadow: inset 0 -3px 0 #0756a3; }
     .admin-tabs button:disabled { cursor: not-allowed; }
     .admin-tabs button:focus-visible { outline: 2px solid #0756a3; outline-offset: 2px; }
@@ -32,7 +32,6 @@ export class AccountsTabsComponent {
   readonly page = signal<unknown>(null);
   readonly tabs = [
     { path: '', label: 'Accounts' },
-    { path: 'create-account', label: 'Create Account' },
     { path: 'tasks', label: 'Define Tasks' },
     { path: 'time-slots', label: 'Define Time Slot' },
     { path: 'import-accounts', label: 'Import Accounts' },

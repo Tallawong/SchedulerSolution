@@ -5,23 +5,23 @@
   @if (account(); as selectedAccount) {
     @if (isAdmin) { <p>Functions are not available for administrator accounts.</p> }
     @else {
-      <h2>Choose Task for {{ selectedAccount.firstName }} {{ selectedAccount.lastName }}</h2>
+      <h2 class="function-heading">Choose Task for {{ selectedAccount.firstName }} {{ selectedAccount.lastName }}</h2>
       @if (isLoggedAsAdmin) {
-        <form class="form-section slot-panel" [formGroup]="form" (ngSubmit)="onAddTask()">
+        <form class="form-section slot-panel function-form" [formGroup]="form" (ngSubmit)="onAddTask()">
           <div class="fields function-fields">
-            <igx-select formControlName="function"><label igxLabel>Task</label>
+            <igx-select type="border" formControlName="function"><label igxLabel>Task</label>
               @for (task of possibleTasks(); track task.agentTaskStr) { <igx-select-item [value]="task.agentTaskStr">{{ task.agentTaskStr }}</igx-select-item> }
             </igx-select>
-            <igx-input-group><label igxLabel for="preferred-time">Preferred time</label><input igxInput id="preferred-time" type="time" formControlName="preferredTime" /></igx-input-group>
-            @if (isGroupTaskSelected) { <igx-input-group><label igxLabel for="function-group">Group</label><input igxInput id="function-group" formControlName="groupTask" /></igx-input-group> }
+            <igx-input-group type="border"><label igxLabel for="preferred-time">Preferred time</label><input igxInput id="preferred-time" type="time" formControlName="preferredTime" /></igx-input-group>
+            @if (isGroupTaskSelected) { <igx-input-group type="border"><label igxLabel for="function-group">Group</label><input igxInput id="function-group" formControlName="groupTask" /></igx-input-group> }
+            <button igxButton="contained" class="task-submit" type="submit" [disabled]="busy()">Add/Update</button>
           </div>
           @if (form.touched && (form.invalid || (isGroupTaskSelected && !form.controls.groupTask.value.trim()))) { <p class="error" role="alert">Enter a task, preferred time and group where required.</p> }
-          <button igxButton="contained" class="task-submit" type="submit" [disabled]="busy()">Add/Update</button>
         </form>
       }
       <section class="slot-panel" aria-labelledby="functions-list-heading">
-        <h2 id="functions-list-heading">Assigned Functions</h2>
-        <igx-grid [data]="userTasks()" primaryKey="functionId" rowSelection="single" (rowSelectionChanging)="rowSelectionChanging($event)" [allowFiltering]="true" [height]="'360px'" [width]="'100%'">
+        <h2 id="functions-list-heading" class="function-heading">Assigned Functions</h2>
+        <igx-grid [data]="userTasks()" primaryKey="functionId" rowSelection="single" (rowSelectionChanging)="rowSelectionChanging($event)" [allowFiltering]="true" [height]="'360px'" [width]="'100%'" [rowHeight]="40">
           <igx-column field="userFunction" header="Task" [sortable]="true"></igx-column>
           <igx-column field="preferredTime" header="Preferred Time" [sortable]="true"></igx-column>
           <igx-column field="group" header="Group" [sortable]="true"></igx-column>

@@ -7,10 +7,10 @@ import { vi } from 'vitest';
 import { By } from '@angular/platform-browser';
 import { Account } from '../../entities';
 import { AccountService, AlertService } from '../../services';
-import { IgniteCreateAccountComponent } from '../../ui/ignite-admin/ignite-create-account.component';
-import { IgniteImportComponent } from '../../ui/ignite-admin/ignite-import.component';
-import { IgniteTasksComponent } from '../../ui/ignite-admin/ignite-tasks.component';
-import { IgniteTimeSlotsComponent } from '../../ui/ignite-admin/ignite-time-slots.component';
+import { IgniteCreateAccountComponent } from '../../ui/ignite-create-account-component/ignite-create-account.component';
+import { IgniteImportComponent } from '../../ui/ignite-import-component/ignite-import.component';
+import { IgniteTasksComponent } from '../../ui/ignite-tasks-component/ignite-tasks.component';
+import { IgniteTimeSlotsComponent } from '../../ui/ignite-time-slots-component/ignite-time-slots.component';
 import { MainTreeComponent } from '../../ui/main-tree-component/main-tree-component';
 import { AccountsTabsComponent } from './accounts-tabs.component';
 
@@ -55,13 +55,14 @@ describe('Accounts tree routing', () => {
     await harness.navigateByUrl('/accounts/tree', AccountsTabsComponent);
     const buttons = () => Array.from(harness.fixture.nativeElement.querySelectorAll('nav[aria-label="Account administration"] button')) as HTMLButtonElement[];
     expect(buttons().map((button) => button.textContent?.trim())).toEqual([
-      'Accounts', 'Define Tasks', 'Define Time Slot', 'Create Account', 'Import Accounts', 'Import Time Slots',
+      'Accounts', 'Define Tasks', 'Define Time Slot', 'Import Accounts', 'Import Time Slots',
     ]);
+    expect(buttons().every((button) => getComputedStyle(button).borderRadius.includes('8px'))).toBe(true);
     expect(buttons()[0].getAttribute('aria-current')).toBe('page');
     await harness.navigateByUrl('/accounts/tree/tasks', AccountsTabsComponent);
     expect(buttons()[1].getAttribute('aria-current')).toBe('page');
     await harness.navigateByUrl('/accounts/tree/import-time-slots', AccountsTabsComponent);
-    expect(buttons()[5].getAttribute('aria-current')).toBe('page');
+    expect(buttons()[4].getAttribute('aria-current')).toBe('page');
     await harness.navigateByUrl('/accounts/tree', AccountsTabsComponent);
     expect(buttons()[0].getAttribute('aria-current')).toBe('page');
   });
@@ -95,6 +96,19 @@ describe('Accounts tree routing', () => {
     expect(harness.fixture.debugElement.query(By.directive(IgniteTimeSlotsComponent))).not.toBeNull();
     await harness.navigateByUrl('/accounts/tree/create-account', AccountsTabsComponent);
     expect(harness.fixture.debugElement.query(By.directive(IgniteCreateAccountComponent))).not.toBeNull();
+  });
+
+  it.each(['tasks', 'time-slots', 'import-accounts', 'import-time-slots'])('returns from %s using Back', async (path) => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(`/accounts/tree/${path}`, AccountsTabsComponent);
+    const back = Array.from(harness.fixture.nativeElement.querySelectorAll('button'))
+      .find((button) => (button as HTMLButtonElement).textContent?.trim() === 'Back') as HTMLButtonElement;
+    expect(back).toBeTruthy();
+    back.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(TestBed.inject(Router).url).toBe('/accounts/tree');
+    expect(harness.fixture.debugElement.query(By.directive(MainTreeComponent))).not.toBeNull();
   });
 
   it('navigates to the import workflows and back to the tree', async () => {

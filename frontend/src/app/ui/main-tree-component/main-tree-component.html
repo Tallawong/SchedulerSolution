@@ -1,4 +1,6 @@
 <section class="accounts-view" aria-labelledby="accounts-heading">
+  <div class="panels">
+    <div class="panel accounts-panel">
   <header>
     <h1 id="accounts-heading">Accounts</h1>
     <p>Select an account to edit its properties.</p>
@@ -7,18 +9,38 @@
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
   }
-  <div class="panels">
-    <section #treePanel class="panel tree-panel" aria-labelledby="tree-heading">
+    <section class="panel tree-panel" aria-labelledby="tree-heading">
       <h2 id="tree-heading">Accounts by e-mail(name)</h2>
-      @if (loading()) {
-        <p role="status">Loading accounts...</p>
-      } @else if (groups().length === 0) {
+      <div class="tree-actions">
+        <button type="button" class="account-choice new-account" [class.selected]="panel() === 'create'" [attr.aria-current]="panel() === 'create' ? 'true' : null" [disabled]="panelBusy()" (click)="openCreateAccount()">New Account</button>
+        <button type="button" class="account-choice tree-delete" [disabled]="!selectedAccount() || panel() === 'create' || pendingAccountSelected() || panelBusy()" (click)="confirmDelete()">Delete</button>
+      </div>
+      <div #treePanel class="tree-scroll">
+      @if (loading()) { <p role="status">Loading accounts...</p> }
+      @if (!loading() && groups().length === 0) {
         <p>No accounts available.</p>
-      } @else {
+      }
+      @if (groups().length > 0) {
         <igx-tree aria-label="Accounts by role" (activeNodeChanged)="accountNodeActivated($event)">
           @for (group of groups(); track group.role) {
             <igx-tree-node #roleNode [expanded]="restoredState() ? restoredState()!.expandedRoles.includes(group.role) : true">
               {{ group.role }}
+              @if (panel() === 'create' && group.role === draftRole()) {
+                <igx-tree-node [expanded]="true">
+                  <button type="button" class="account-choice selected" aria-current="true" [disabled]="panelBusy()" (click)="$event.stopPropagation()">New</button>
+                  <igx-tree-node><button type="button" class="account-choice" disabled>Tasks I can do</button></igx-tree-node>
+                  <igx-tree-node><button type="button" class="account-choice" disabled>Schedules</button></igx-tree-node>
+                </igx-tree-node>
+              }
+              @if (pendingAccount(); as pending) {
+                @if (group.role === pending.role) {
+                  <igx-tree-node #pendingAccountNode [expanded]="true">
+                    <span class="account-choice" [class.selected]="pendingAccountSelected()" [attr.aria-current]="pendingAccountSelected() ? 'true' : null">{{ pending.email }} ({{ pending.firstName }} {{ pending.lastName }})</span>
+                    <igx-tree-node><button type="button" class="account-choice" disabled>Tasks I can do</button></igx-tree-node>
+                    <igx-tree-node><button type="button" class="account-choice" disabled>Schedules</button></igx-tree-node>
+                  </igx-tree-node>
+                }
+              }
               @for (account of group.accounts; track account.id) {
                 <igx-tree-node #accountNode [data]="account" [active]="selectedAccount()?.id === account.id" [expanded]="restoredState()?.expandedAccounts?.includes(account.id) ?? false">
                   <button type="button" class="account-choice" [class.selected]="selectedAccount()?.id === account.id && panel() === 'account'"
@@ -38,10 +60,17 @@
           }
         </igx-tree>
       }
+      </div>
+  <igx-dialog title="Account Deletion" leftButtonLabel="Cancel" rightButtonLabel="Delete" (leftButtonSelect)="cancelDelete()" (rightButtonSelect)="deleteAccount()">
+    <p>Delete {{ pendingDelete() ? accountLabel(pendingDelete()!) : 'this account' }}? This action cannot be undone.</p>
+  </igx-dialog>
     </section>
+    </div>
 
     <section class="panel editor-panel" aria-label="Account details">
-      @if (selectedAccount(); as account) {
+      @if (panel() === 'create') {
+        <app-ignite-create-account [embedded]="true" (created)="accountCreated($event)" (cancelled)="discardCreateAccount()" />
+      } @else if (selectedAccount(); as account) {
         @switch (panel()) {
           @case ('account') { <app-ignite-account-edit [account]="account" (saved)="accountSaved($event)" /> }
           @case ('functions') { @for (item of [account]; track item.id) { <app-account-functions [accountId]="item.id" /> } }

@@ -10,9 +10,9 @@ import { inputStyles, uniqueId } from '../control-styles';
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [inputStyles],
   template: `<div class="fields">
-    <div><igx-input-group><label igxLabel [for]="id + '-password'">Password</label><input igxInput [id]="id + '-password'" type="password" autocomplete="new-password" [formField]="form.password" /></igx-input-group>
+    <div><igx-input-group type="border"><label igxLabel [for]="id + '-password'">Password</label><input igxInput [id]="id + '-password'" type="password" autocomplete="new-password" [formField]="form.password" /></igx-input-group>
     @if (showErrors() && form.password().invalid() && form.password().touched()) { <div class="error" role="alert">@for (error of form.password().errors(); track error.kind) { <span>{{ error.message }}</span> }</div> }</div>
-    <div><igx-input-group><label igxLabel [for]="id + '-confirm'">Confirm Password</label><input igxInput [id]="id + '-confirm'" type="password" autocomplete="new-password" [formField]="form.confirmPassword" /></igx-input-group>
+    <div><igx-input-group type="border"><label igxLabel [for]="id + '-confirm'">Confirm Password</label><input igxInput [id]="id + '-confirm'" type="password" autocomplete="new-password" [formField]="form.confirmPassword" /></igx-input-group>
     @if (showErrors() && form.confirmPassword().invalid() && form.confirmPassword().touched()) { <div class="error" role="alert">@for (error of form.confirmPassword().errors(); track error.kind) { <span>{{ error.message }}</span> }</div> }</div>
   </div>`,
 })

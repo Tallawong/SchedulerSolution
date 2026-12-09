@@ -1,6 +1,8 @@
 import { Component, Type, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideAnimations } from '@angular/platform-browser/animations';
+import { By } from '@angular/platform-browser';
+import { IgxInputGroupComponent, IgxSelectComponent } from 'igniteui-angular';
 import { AccountService } from '../../services/account/account.service';
 import { IgniteAcceptTermsComponent, IgniteEmailAndDobComponent, IgniteFirstLastComponent, IgniteHomeComponent, IgniteHonorificsComponent, IgniteMobileNumberComponent, IgnitePasswordComponent, IgniteRegistrationSkeletonComponent, IgniteScheduleDateTimeComponent, IgniteTitlePhoneComponent } from './index';
 
@@ -31,6 +33,17 @@ describe('Ignite control copies', () => {
     }
   });
 
+  it('uses outlined groups for shared edit fields', () => {
+    const components: Type<unknown>[] = [IgniteFirstLastComponent, IgniteEmailAndDobComponent, IgniteMobileNumberComponent, IgnitePasswordComponent, IgniteTitlePhoneComponent];
+    for (const component of components) {
+      const fixture = TestBed.createComponent(component);
+      fixture.detectChanges();
+      const groups = fixture.debugElement.queryAll(By.directive(IgxInputGroupComponent));
+      expect(groups.length).toBeGreaterThan(0);
+      expect(groups.every((group) => group.componentInstance.type === 'border')).toBe(true);
+    }
+  });
+
   it('updates the terms signal form from the Ignite checkbox', async () => {
     const fixture = TestBed.createComponent(IgniteAcceptTermsComponent);
     fixture.detectChanges();
@@ -50,7 +63,7 @@ describe('Ignite control copies', () => {
     expect(label?.textContent?.trim()).toBe('DOB');
     expect(input.closest('igx-input-group')?.contains(label ?? null)).toBe(true);
     expect(label?.hasAttribute('igxLabel')).toBe(true);
-    expect(getComputedStyle(label!).translate).toBe('none');
+    expect(fixture.debugElement.queryAll(By.directive(IgxInputGroupComponent))[1].componentInstance.type).toBe('border');
   });
 
   it('renders the title selector and binds the selected value', async () => {
@@ -61,6 +74,7 @@ describe('Ignite control copies', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.form.salutation().value()).toBe('Ms');
     expect(fixture.nativeElement.querySelector('igx-select')).toBeTruthy();
+    expect(fixture.debugElement.query(By.directive(IgxSelectComponent)).componentInstance.type).toBe('border');
   });
 
   it('keeps shell projections and loading indicator', () => {
@@ -102,5 +116,8 @@ describe('Ignite control copies', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('igx-date-picker')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('igx-time-picker')).toBeTruthy();
+    const groups = fixture.debugElement.queryAll(By.directive(IgxInputGroupComponent));
+    expect(groups).toHaveLength(2);
+    expect(groups.every((group) => group.componentInstance.type === 'border')).toBe(true);
   });
 });

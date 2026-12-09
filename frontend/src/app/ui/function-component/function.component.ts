@@ -12,9 +12,10 @@ import { AccountService, AlertService } from '../../services';
 
 @Component({
   selector: 'app-account-functions',
+  host: { '[class.embedded]': '!!accountId()' },
   imports: [ReactiveFormsModule, IgxButtonDirective, IgxCellTemplateDirective, IgxColumnComponent, IgxDialogComponent, IgxGridComponent, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxPaginatorComponent, IgxSelectComponent, IgxSelectItemComponent],
   templateUrl: './function.component.html',
-  styleUrl: './ignite-admin.css',
+  styleUrl: '../ignite-admin/ignite-admin.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FunctionComponent implements OnInit {

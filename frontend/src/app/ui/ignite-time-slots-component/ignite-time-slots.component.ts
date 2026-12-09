@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { IgxButtonDirective, IgxCellTemplateDirective, IgxColumnComponent, IgxDialogComponent, IgxGridComponent, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxPaginatorComponent, IRowSelectionEventArgs } from 'igniteui-angular';
+import { RouterLink } from '@angular/router';
+import { IgxButtonDirective, IgxCellTemplateDirective, IgxColumnComponent, IgxDialogComponent, IgxGridComponent, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxPaginatorComponent, IRowSelectionEventArgs, SortingDirection } from 'igniteui-angular';
 import { first, finalize, forkJoin } from 'rxjs';
 import { Constants } from '../../core/helpers/constants';
 import { toDateTime } from '../../core/helpers/date-time';
@@ -12,10 +13,11 @@ import { AccountService } from '../../services';
 
 @Component({
   selector: 'app-ignite-time-slots',
-  imports: [ReactiveFormsModule, IgniteScheduleDateTimeComponent, IgxButtonDirective, IgxCellTemplateDirective, IgxColumnComponent, IgxDialogComponent, IgxGridComponent, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxPaginatorComponent],
+  host: { class: 'time-slots' },
+  imports: [ReactiveFormsModule, RouterLink, IgniteScheduleDateTimeComponent, IgxButtonDirective, IgxCellTemplateDirective, IgxColumnComponent, IgxDialogComponent, IgxGridComponent, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxPaginatorComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ignite-time-slots.component.html',
-  styleUrl: './ignite-admin.css',
+  styleUrl: '../ignite-admin/ignite-admin.css',
 })
 export class IgniteTimeSlotsComponent {
   private readonly service = inject(AccountService);
@@ -29,6 +31,17 @@ export class IgniteTimeSlotsComponent {
   readonly pendingDelete = signal<TimeSlotsTasksDTO | null>(null);
   readonly date = new FormControl<Date | null>(new Date(), Validators.required);
   readonly counts = new FormGroup<Record<string, FormControl<number | null>>>({});
+  readonly dateSorting = {
+    sort: (data: TimeSlotsTasksDTO[], _field: string, direction: SortingDirection): TimeSlotsTasksDTO[] => {
+      if (direction === SortingDirection.None) return data;
+      const factor = direction === SortingDirection.Asc ? 1 : -1;
+      return [...data].sort((a, b) => factor * (toDateTime(a.date, Constants.dateTimeFormat).toMillis() - toDateTime(b.date, Constants.dateTimeFormat).toMillis()));
+    },
+  };
+
+  get hasAssignedTasks(): boolean {
+    return Object.values(this.counts.controls).some((control) => (control.value ?? 0) > 0);
+  }
 
   constructor() {
     forkJoin({ tasks: this.service.getAllAgentTaskConfigs().pipe(first()), slots: this.service.getTimeSlotsTasks().pipe(first()) }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -64,7 +77,7 @@ export class IgniteTimeSlotsComponent {
   }
 
   save(): void {
-    if (this.busy() || this.date.invalid || this.counts.invalid) { this.date.markAsTouched(); this.counts.markAllAsTouched(); return; }
+    if (this.busy() || this.date.invalid || this.counts.invalid || !this.hasAssignedTasks) { this.date.markAsTouched(); this.counts.markAllAsTouched(); return; }
     const date = toDateTime(this.date.value);
     if (!date.isValid) { this.error.set('Enter a valid date and time.'); return; }
     const names = this.tasks().flatMap((task) => Array(this.counts.controls[task.agentTaskStr].value ?? 0).fill(task.agentTaskStr) as string[]);

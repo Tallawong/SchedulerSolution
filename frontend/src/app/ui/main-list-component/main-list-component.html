@@ -205,7 +205,7 @@
         </div>
       </div>
       <div class="row-layout group">
-          <igx-grid #grid [data]="filteredAccounts()" primaryKey="id" [isLoading]="false" [allowFiltering]="true" filterMode="excelStyleFilter" rowSelection="single" cellSelection="single" (selected)="onCellSelected($event)" (cellClick)="onCellSelected($event); cellDetailsDialog.open()" (doubleClick)="onRowDoubleClick($event)" class="grid">
+          <igx-grid #grid [data]="filteredAccounts()" primaryKey="id" [isLoading]="false" [allowFiltering]="true" filterMode="excelStyleFilter" rowSelection="single" cellSelection="single" (selected)="onCellSelected($event)" (cellClick)="onCellSelected($event); cellDetailsDialog.open()" (doubleClick)="onRowDoubleClick($event)" class="grid" [rowHeight]="40">
             <igx-column field="fullName" dataType="string" header="Name" [filterable]="true" [sortable]="true" [resizable]="true" [selectable]="false"></igx-column>
             <igx-column field="email" dataType="string" header="E-mail" [filterable]="true" [sortable]="true" [resizable]="true" [selectable]="false"></igx-column>
             <igx-column field="dob" dataType="string" header="DOB" [filterable]="true" [sortable]="true" [resizable]="true" [selectable]="false"></igx-column>

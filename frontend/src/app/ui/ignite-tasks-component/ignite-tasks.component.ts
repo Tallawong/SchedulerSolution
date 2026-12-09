@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { IgxButtonDirective, IgxCheckboxComponent, IgxColumnComponent, IgxDialogComponent, IgxGridComponent, IgxCellTemplateDirective, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxPaginatorComponent, IRowSelectionEventArgs } from 'igniteui-angular';
 import { first, finalize } from 'rxjs';
 import { AgentTaskConfig } from '../../entities/agenttaskconfig';
@@ -8,10 +9,10 @@ import { AccountService } from '../../services';
 
 @Component({
   selector: 'app-ignite-tasks',
-  imports: [ReactiveFormsModule, IgxButtonDirective, IgxCheckboxComponent, IgxColumnComponent, IgxDialogComponent, IgxGridComponent, IgxCellTemplateDirective, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxPaginatorComponent],
+  imports: [ReactiveFormsModule, RouterLink, IgxButtonDirective, IgxCheckboxComponent, IgxColumnComponent, IgxDialogComponent, IgxGridComponent, IgxCellTemplateDirective, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxPaginatorComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ignite-tasks.component.html',
-  styleUrl: './ignite-admin.css',
+  styleUrl: '../ignite-admin/ignite-admin.css',
 })
 export class IgniteTasksComponent {
   private readonly service = inject(AccountService);

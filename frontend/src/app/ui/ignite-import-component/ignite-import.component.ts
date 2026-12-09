@@ -1,17 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IgxButtonDirective, IgxLinearProgressBarComponent } from 'igniteui-angular';
 import { finalize } from 'rxjs';
 import { AccountService, AlertService } from '../../services';
 
 @Component({
   selector: 'app-ignite-import',
-  imports: [IgxButtonDirective, IgxLinearProgressBarComponent],
+  imports: [RouterLink, IgxButtonDirective, IgxLinearProgressBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ignite-import.component.html',
-  styleUrl: './ignite-admin.css',
+  styleUrl: '../ignite-admin/ignite-admin.css',
 })
 export class IgniteImportComponent {
   private readonly route = inject(ActivatedRoute);

@@ -9,7 +9,7 @@ import { inputStyles } from '../control-styles';
   imports: [FormField, IgxSelectComponent, IgxSelectItemComponent, IgxLabelDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [inputStyles],
-  template: `<igx-select [formField]="form.salutation"><label igxLabel>Title</label>
+  template: `<igx-select type="border" [formField]="form.salutation"><label igxLabel>Title</label>
     <igx-select-item value="">Select</igx-select-item><igx-select-item value="Mr">Mr</igx-select-item><igx-select-item value="Mrs">Mrs</igx-select-item><igx-select-item value="Miss">Miss</igx-select-item><igx-select-item value="Ms">Ms</igx-select-item>
   </igx-select>`,
 })

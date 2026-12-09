@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, forwardRef, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, forwardRef, inject, input, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ControlValueAccessor, FormControl, NG_VALIDATORS, NG_VALUE_ACCESSOR, ReactiveFormsModule, ValidationErrors, Validator } from '@angular/forms';
 import { IgxDatePickerComponent, IgxLabelDirective, IgxTimePickerComponent } from 'igniteui-angular';
+import type { IgxInputGroupType } from 'igniteui-angular/input-group';
 import { DateTime } from 'luxon';
 import { toDateTime } from '../../helpers/date-time';
 
@@ -14,11 +15,11 @@ import { toDateTime } from '../../helpers/date-time';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="schedule-date-time">
-    <div><igx-date-picker inputFormat="dd-MM-yyyy" displayFormat="dd-MM-yyyy" placeholder="DD-MM-YYYY" [formControl]="datePickerControl" (focusout)="markTouched()"><label igxLabel>Schedule date</label></igx-date-picker>
+    <div><igx-date-picker [type]="inputType()" inputFormat="dd-MM-yyyy" displayFormat="dd-MM-yyyy" placeholder="DD-MM-YYYY" [formControl]="datePickerControl" (focusout)="markTouched()"><label igxLabel>Schedule date</label></igx-date-picker>
       <small>DD-MM-YYYY</small>
       @if (datePickerControl.invalid && datePickerControl.touched) { <div class="error" role="alert">Enter a valid schedule date</div> }
     </div>
-    <div><igx-time-picker inputFormat="HH:mm" displayFormat="HH:mm" placeholder="HH:mm" [formControl]="timePickerControl" (focusout)="markTouched()"><label igxLabel>Schedule time</label></igx-time-picker>
+    <div><igx-time-picker [type]="inputType()" inputFormat="HH:mm" displayFormat="HH:mm" placeholder="HH:mm" [formControl]="timePickerControl" (focusout)="markTouched()"><label igxLabel>Schedule time</label></igx-time-picker>
       <small>HH:mm (24-hour)</small>
       @if (timePickerControl.invalid && timePickerControl.touched) { <div class="error" role="alert">Enter a valid schedule time</div> }
     </div>
@@ -27,6 +28,7 @@ import { toDateTime } from '../../helpers/date-time';
 })
 export class IgniteScheduleDateTimeComponent implements ControlValueAccessor, Validator {
   private readonly destroyRef = inject(DestroyRef);
+  readonly inputType = input<IgxInputGroupType>('border');
   readonly dateChange = output<{ value: Date | null }>();
   readonly dateControl = new FormControl<DateTime | null>(null);
   readonly timeControl = new FormControl<DateTime | null>(null);

@@ -1387,6 +1387,7 @@ namespace WebApi.Services
                     transaction.Rollback();
                     Console.WriteLine(Thread.CurrentThread.Name + "Error occurred.");
                     log.LogError(ex, Thread.CurrentThread.Name + "Error occurred in Delete:");
+                    throw;
                 }
                 finally
                 {

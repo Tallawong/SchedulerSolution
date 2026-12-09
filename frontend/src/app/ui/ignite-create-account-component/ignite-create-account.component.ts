@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { email, form, FormField, minLength, required, validate } from '@angular/forms/signals';
 import { Router } from '@angular/router';
@@ -15,17 +15,31 @@ import { FirstLast } from '../../core/controls/first-last/first-last.model';
 import { EmailAndDob } from '../../core/controls/email-dob/email-dob.model';
 import { PasswordConfirm } from '../../core/controls/password/password.model';
 
+export interface CreatedAccount {
+  id: string | null;
+  title: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  dob: string;
+  phoneNumber: string;
+  role: Role;
+}
+
 @Component({
   selector: 'app-ignite-create-account',
   imports: [FormField, IgxButtonDirective, IgxLabelDirective, IgxSelectComponent, IgxSelectItemComponent, IgniteHonorificsComponent, IgniteMobileNumberComponent, IgniteFirstLastComponent, IgniteEmailAndDobComponent, IgnitePasswordComponent, IgniteAcceptTermsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ignite-create-account.component.html',
-  styleUrl: './ignite-admin.css',
+  styleUrl: '../ignite-admin/ignite-admin.css',
 })
 export class IgniteCreateAccountComponent {
   private readonly service = inject(AccountService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  readonly embedded = input(false);
+  readonly created = output<CreatedAccount>();
+  readonly cancelled = output<void>();
   readonly roles = Object.values(Role);
   readonly model = signal({ title: '', firstName: '', lastName: '', email: '', dob: '', phoneNumber: '', role: Role.User, password: '', confirmPassword: '' });
   readonly form = form(this.model, (path) => {
@@ -37,6 +51,10 @@ export class IgniteCreateAccountComponent {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly termsAccepted = signal(false);
+  readonly hasChanges = computed(() => {
+    const { role, ...values } = this.model();
+    return role !== Role.User || Object.values(values).some((value) => value !== '') || this.termsAccepted();
+  });
 
   updateTitle(value: HonorificsData): void { this.model.update((model) => ({ ...model, title: value.salutation })); }
   updatePhone(value: MobileNumber): void { this.model.update((model) => ({ ...model, phoneNumber: value.phoneNumber })); }
@@ -55,7 +73,10 @@ export class IgniteCreateAccountComponent {
     this.error.set('');
     this.busy.set(true);
     this.service.create({ ...values, dob: toDateTime(values.dob).toFormat(Constants.dateFormat) }).pipe(first(), finalize(() => this.busy.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => void this.router.navigate(['/accounts/tree']),
+      next: (account) => {
+        if (this.embedded()) this.created.emit({ id: account.id ?? null, title: account.title ?? values.title, firstName: account.firstName ?? values.firstName, lastName: account.lastName ?? values.lastName, email: account.email ?? values.email, dob: account.dob ?? toDateTime(values.dob).toFormat(Constants.dateFormat), phoneNumber: account.phoneNumber ?? values.phoneNumber, role: values.role });
+        else void this.router.navigate(['/accounts/tree']);
+      },
       error: () => this.error.set('Unable to create the account.'),
     });
   }

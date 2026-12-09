@@ -9,7 +9,7 @@ import { inputStyles, uniqueId } from '../control-styles';
   imports: [FormField, IgxInputGroupComponent, IgxInputDirective, IgxLabelDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [inputStyles],
-  template: `<igx-input-group><label igxLabel [for]="id">Phone</label><input igxInput [id]="id" type="tel" [formField]="form.phoneNumber" /></igx-input-group>
+  template: `<igx-input-group type="border"><label igxLabel [for]="id">Phone</label><input igxInput [id]="id" type="tel" [formField]="form.phoneNumber" /></igx-input-group>
     @if (form.phoneNumber().invalid() && form.phoneNumber().touched()) { <div class="error" role="alert">@for (error of form.phoneNumber().errors(); track error.kind) { <span>{{ error.message }}</span> }</div> }`,
 })
 export class IgniteMobileNumberComponent {

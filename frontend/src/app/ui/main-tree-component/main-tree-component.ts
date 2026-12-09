@@ -1,18 +1,19 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterEveryRender, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { IgxTreeComponent, IgxTreeNode, IgxTreeNodeComponent } from 'igniteui-angular';
-import { first } from 'rxjs';
-import { Account } from '../../entities';
+import { IgxDialogComponent, IgxTreeComponent, IgxTreeNode, IgxTreeNodeComponent } from 'igniteui-angular';
+import { finalize, first } from 'rxjs';
+import { Account, Role } from '../../entities';
 import { AccountService } from '../../services';
 import { IgniteAccountEditComponent } from '../../core/ignite-controls/ignite-account-edit.component';
-import { FunctionComponent } from '../ignite-admin/function.component';
-import { ScheduleAllocatorComponent } from '../ignite-admin/schedule.allocator.component';
+import { FunctionComponent } from '../function-component/function.component';
+import { CreatedAccount, IgniteCreateAccountComponent } from '../ignite-create-account-component/ignite-create-account.component';
+import { ScheduleAllocatorComponent } from '../schedule-allocator-component/schedule.allocator.component';
 import { TreeSelectionService, TreeViewState } from './tree-selection.service';
 
 @Component({
   selector: 'app-main-tree',
-  imports: [IgxTreeComponent, IgxTreeNodeComponent, IgniteAccountEditComponent, FunctionComponent, ScheduleAllocatorComponent],
+  imports: [IgxDialogComponent, IgxTreeComponent, IgxTreeNodeComponent, IgniteAccountEditComponent, IgniteCreateAccountComponent, FunctionComponent, ScheduleAllocatorComponent],
   templateUrl: './main-tree-component.html',
   styleUrl: './main-tree-component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,19 +24,30 @@ export class MainTreeComponent {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   readonly editor = viewChild(IgniteAccountEditComponent);
+  readonly deleteDialog = viewChild(IgxDialogComponent);
+  private readonly createEditor = viewChild(IgniteCreateAccountComponent);
   private readonly functionsEditor = viewChild(FunctionComponent);
   private readonly schedulesEditor = viewChild(ScheduleAllocatorComponent);
   private readonly tree = viewChild(IgxTreeComponent);
   private readonly treePanel = viewChild<ElementRef<HTMLElement>>('treePanel');
   private readonly roleNodes = viewChildren<IgxTreeNodeComponent<undefined>>('roleNode');
   private readonly accountNodes = viewChildren<IgxTreeNodeComponent<Account>>('accountNode');
+  private readonly pendingAccountNode = viewChild<IgxTreeNodeComponent<undefined>>('pendingAccountNode');
   private pendingScrollTop: number | null = null;
+  private pendingExpandedRole: string | null = null;
+  private pendingCreatedScroll: { id: string | null } | null = null;
+  private lastDraftRole: Role | null = null;
   readonly restoredState = signal<TreeViewState | null>(null);
 
   readonly accounts = signal<Account[]>([]);
   readonly selectedAccount = signal<Account | null>(null);
-  readonly panel = signal<'account' | 'functions' | 'schedules'>('account');
-  readonly panelBusy = computed(() => !!this.editor()?.saving() || !!this.functionsEditor()?.busy() || !!this.schedulesEditor()?.busy());
+  readonly panel = signal<'account' | 'functions' | 'schedules' | 'create'>('account');
+  readonly pendingAccount = signal<CreatedAccount | null>(null);
+  readonly pendingAccountSelected = signal(false);
+  readonly pendingDelete = signal<Account | null>(null);
+  readonly deleting = signal(false);
+  readonly draftRole = computed(() => this.createEditor()?.model().role ?? Role.User);
+  readonly panelBusy = computed(() => this.deleting() || !!this.editor()?.saving() || !!this.createEditor()?.busy() || !!this.functionsEditor()?.busy() || !!this.schedulesEditor()?.busy());
   readonly loading = signal(true);
   readonly error = signal('');
   readonly groups = computed(() => {
@@ -46,6 +58,10 @@ export class MainTreeComponent {
       accounts.push(account);
       grouped.set(role, accounts);
     }
+    const pendingRole = this.pendingAccount()?.role;
+    if (pendingRole && !grouped.has(pendingRole)) grouped.set(pendingRole, []);
+    const draftRole = this.panel() === 'create' ? this.draftRole() : null;
+    if (draftRole && !grouped.has(draftRole)) grouped.set(draftRole, []);
     return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([role, accounts]) => ({
       role,
       accounts: accounts.sort((a, b) => this.accountName(a).localeCompare(this.accountName(b))),
@@ -54,10 +70,40 @@ export class MainTreeComponent {
 
   constructor() {
     afterEveryRender(() => {
+      const draftRole = this.panel() === 'create' ? this.draftRole() : null;
+      if (draftRole && draftRole !== this.lastDraftRole) this.pendingExpandedRole = draftRole;
+      this.lastDraftRole = draftRole;
+      if (this.pendingExpandedRole) {
+        const index = this.groups().findIndex((group) => group.role === this.pendingExpandedRole);
+        const node = this.roleNodes()[index];
+        if (node) {
+          node.expanded = true;
+          this.pendingExpandedRole = null;
+        }
+      }
       const panel = this.treePanel()?.nativeElement;
       if (panel && !this.loading() && this.pendingScrollTop !== null) {
         panel.scrollTop = this.pendingScrollTop;
         this.pendingScrollTop = null;
+      }
+      const target = this.pendingCreatedScroll;
+      if (panel && target) {
+        const selected = target.id ? this.selectedAccount()?.id === target.id && this.panel() === 'account' : this.pendingAccountSelected();
+        if (!selected) {
+          this.pendingCreatedScroll = null;
+        } else {
+          const node = target.id ? this.accountNodes().find((item) => item.data?.id === target.id) : this.pendingAccountNode();
+          const button = node?.nativeElement.querySelector<HTMLElement>('.account-choice');
+          if (node?.parentNode?.expanded && button) {
+            const panelRect = panel.getBoundingClientRect();
+            const itemRect = button.getBoundingClientRect();
+            const top = panelRect.top + panel.clientTop;
+            const bottom = top + panel.clientHeight;
+            if (itemRect.top < top) panel.scrollTop += itemRect.top - top;
+            else if (itemRect.bottom > bottom) panel.scrollTop += itemRect.bottom - bottom;
+            this.pendingCreatedScroll = null;
+          }
+        }
       }
     });
     this.accountService.getAll().pipe(first(), takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -99,13 +145,57 @@ export class MainTreeComponent {
   selectAccount(account: Account): void {
     if (this.panelBusy()) return;
     if (this.selectedAccount()?.id === account.id && this.panel() === 'account') return;
+    if (this.createEditor()?.hasChanges()) {
+      this.error.set('Create the account or discard your changes before leaving.');
+      return;
+    }
     if (this.editor()?.form.dirty) {
       this.error.set('Save or discard your changes before selecting another account.');
       return;
     }
     this.selectedAccount.set(account);
+    this.pendingAccountSelected.set(false);
     this.panel.set('account');
     this.error.set('');
+  }
+
+  confirmDelete(): void {
+    const account = this.selectedAccount();
+    if (!account || this.panel() === 'create' || this.pendingAccountSelected() || this.panelBusy()) return;
+    if (this.editor()?.form.dirty) {
+      this.error.set('Save or discard your changes before deleting the account.');
+      return;
+    }
+    this.error.set('');
+    this.pendingDelete.set(account);
+    this.deleteDialog()?.open();
+  }
+
+  cancelDelete(): void {
+    this.deleteDialog()?.close();
+    this.pendingDelete.set(null);
+  }
+
+  deleteAccount(): void {
+    const account = this.pendingDelete();
+    this.cancelDelete();
+    if (!account || this.panelBusy() || this.selectedAccount()?.id !== account.id || this.panel() === 'create') return;
+    if (this.editor()?.form.dirty) {
+      this.error.set('Save or discard your changes before deleting the account.');
+      return;
+    }
+    this.deleting.set(true);
+    this.error.set('');
+    this.accountService.delete(account.id).pipe(first(), finalize(() => this.deleting.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.accounts.update((accounts) => accounts.filter((item) => item.id !== account.id));
+        if (this.selectedAccount()?.id === account.id) {
+          this.selectedAccount.set(null);
+          this.panel.set('account');
+        }
+      },
+      error: () => this.error.set('Unable to delete the account.'),
+    });
   }
 
   private rememberTree(selectedId: string | null): void {
@@ -123,8 +213,65 @@ export class MainTreeComponent {
     this.error.set('');
   }
 
+  openCreateAccount(): void {
+    if (this.panelBusy() || this.panel() === 'create') return;
+    if (this.editor()?.form.dirty) {
+      this.error.set('Save or discard your changes before leaving the account editor.');
+      return;
+    }
+    this.panel.set('create');
+    this.pendingAccountSelected.set(false);
+    this.pendingExpandedRole = Role.User;
+    this.error.set('');
+  }
+
+  discardCreateAccount(): void {
+    if (this.panelBusy()) return;
+    this.panel.set('account');
+    this.error.set('');
+  }
+
+  accountCreated(created: CreatedAccount): void {
+    this.panel.set('account');
+    this.error.set('');
+    this.pendingExpandedRole = created.role;
+    this.pendingCreatedScroll = { id: created.id };
+    if (created.id) {
+      this.pendingAccountSelected.set(false);
+      const account = Object.assign(new Account(), created, { id: created.id });
+      this.accounts.update((accounts) => [...accounts.filter((item) => item.id !== account.id), account]);
+      this.selectedAccount.set(account);
+    } else {
+      this.selectedAccount.set(null);
+      this.pendingAccount.set(created);
+      this.pendingAccountSelected.set(true);
+    }
+    this.accountService.getAll().pipe(first(), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (accounts) => {
+        const saved = accounts.find((account) => created.id ? account.id === created.id : account.email.toLowerCase() === created.email.toLowerCase() && account.dob === created.dob);
+        if (!saved) {
+          this.error.set('Account created, but the account list has not yet been refreshed.');
+          return;
+        }
+        const selectSaved = created.id ? this.selectedAccount()?.id === created.id : this.pendingAccountSelected();
+        this.accounts.set(accounts);
+        this.pendingAccount.set(null);
+        this.pendingAccountSelected.set(false);
+        if (selectSaved) {
+          this.selectedAccount.set(saved);
+          if (!created.id) this.pendingCreatedScroll = { id: saved.id };
+        }
+      },
+      error: () => this.error.set('Account created, but the account list could not be refreshed.'),
+    });
+  }
+
   openWorkflow(path: string): void {
     if (this.panelBusy()) return;
+    if (this.createEditor()?.hasChanges()) {
+      this.error.set('Create the account or discard your changes before leaving.');
+      return;
+    }
     if (this.editor()?.form.dirty) {
       this.error.set('Save or discard your changes before leaving the account editor.');
       return;
@@ -135,11 +282,16 @@ export class MainTreeComponent {
 
   openAccountWorkflow(account: Account, path: 'functions' | 'schedules'): void {
     if (this.panelBusy()) return;
+    if (this.createEditor()?.hasChanges()) {
+      this.error.set('Create the account or discard your changes before leaving.');
+      return;
+    }
     if (this.editor()?.form.dirty) {
       this.error.set('Save or discard your changes before leaving the account editor.');
       return;
     }
     this.selectedAccount.set(account);
+    this.pendingAccountSelected.set(false);
     this.panel.set(path);
     this.error.set('');
   }

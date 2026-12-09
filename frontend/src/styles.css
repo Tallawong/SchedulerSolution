@@ -8,16 +8,35 @@
   --app-button-foreground: #fff;
   --app-button-disabled-background: #e2e5e9;
   --app-button-disabled-foreground: #606872;
+  --app-button-radius: 8px;
+  --ig-flat-button-border-radius: var(--app-button-radius);
+  --ig-contained-button-border-radius: var(--app-button-radius);
+  --ig-outlined-button-border-radius: var(--app-button-radius);
+  --ig-input-group-border-border-radius: 8px;
   --app-control-padding-y: calc(
     (var(--app-control-height) - var(--app-control-line-height) - 2px) / 2
   );
+}
+
+body :is(input:not([type]), input[type='text'], input[type='email'], input[type='password'], input[type='tel'], input[type='number'], input[type='url'], input[type='search'], input[type='date'], input[type='time'], input[type='datetime-local'], select:not([multiple]):not([size]), select[size='1']:not([multiple])):not(:where(igx-input-group *, .mat-mdc-form-field *, .form-floating *, ngxsmk-datepicker-content *, mat-calendar *, igx-grid *)) {
+  line-height: var(--app-control-line-height);
+  padding-block: var(--app-control-padding-y);
+}
+
+body :is(input:not([type]), input[type='text'], input[type='email'], input[type='password'], input[type='tel'], input[type='number'], input[type='url'], input[type='date'], input[type='time'], input[type='datetime-local'], textarea, select:not([multiple]):not([size]), select[size='1']:not([multiple])):not(:where(igx-input-group *, .mat-mdc-form-field *, ngxsmk-datepicker-content *, mat-calendar *, igx-grid *)) {
+  border: 1px solid #737373;
+  border-radius: 8px;
+}
+
+body mat-form-field:has(input, textarea, mat-select) {
+  --mdc-outlined-text-field-container-shape: 8px;
 }
 
 /* Material inputs inside form fields are sized by their container; standalone
    Material inputs in tables use the shared height. Popup and choice controls are excluded. */
 body
   input:not([type='checkbox'], [type='radio'], [type='range'], [type='hidden'], [type='image']):not(
-    :where(.mat-mdc-form-field input, ngxsmk-datepicker-content *, mat-calendar *)
+    :where(igx-input-group *, .mat-mdc-form-field input, ngxsmk-datepicker-content *, mat-calendar *)
   ),
 body select:not([multiple]):not([size]):not(:where(ngxsmk-datepicker-content *, mat-calendar *)),
 body select[size='1']:not([multiple]):not(:where(ngxsmk-datepicker-content *, mat-calendar *)) {
@@ -26,6 +45,18 @@ body select[size='1']:not([multiple]):not(:where(ngxsmk-datepicker-content *, ma
   min-height: var(--app-control-height);
   line-height: var(--app-control-line-height);
   padding-block: var(--app-control-padding-y);
+}
+
+body :is(input[type='button'], input[type='submit'], input[type='reset']) {
+  border-radius: var(--app-button-radius);
+}
+
+body :is(button:not(.mat-mdc-button-base, [mat-icon-button], [mat-fab], [mat-mini-fab], .btn-close, .navbar-toggler, [role='checkbox'], [role='radio'], [role='switch'], [role='option'], [role='menuitem']), a.btn, a[igxButton]):not(:where(igx-tree *, ngxsmk-datepicker *, ngxsmk-datepicker-content *, mat-calendar *)) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: normal;
+  padding-block: 0;
 }
 
 /* Size action buttons, not icon-only controls, calendar cells or popup options. */
@@ -48,8 +79,9 @@ body a[igxButton] {
   box-sizing: border-box;
   height: var(--app-control-height);
   min-height: var(--app-control-height);
-  line-height: var(--app-control-line-height);
-  padding-block: var(--app-control-padding-y);
+  line-height: normal;
+  padding-block: 0;
+  border-radius: var(--app-button-radius);
 }
 
 /* A Bootstrap floating label shares the same 36px field without overlapping text. */
@@ -76,15 +108,87 @@ igx-input-group.input-group {
   display: grid;
 }
 
-body igx-input-group input[igxInput]:not([type='file']) {
-  height: var(--size);
-  min-height: 0;
+body igx-grid {
+  --igx-grid-header-background: #eef1f5;
+  --igx-grid-header-text-color: #344054;
+  --igx-grid-header-border-color: #b9c3cf;
+  --igx-grid-header-border-width: 1px;
+  --igx-grid-header-border-style: solid;
+  --igx-grid-header-size: 40px;
+  --igx-grid-row-odd-background: #fff;
+  --igx-grid-row-even-background: #fff;
+  --igx-grid-row-odd-text-color: #202b3a;
+  --igx-grid-row-even-text-color: #202b3a;
+  --igx-grid-row-border-color: #cbd3dd;
+  --igx-grid-row-border-width: 1px;
+  --igx-grid-row-border-style: solid;
+  --igx-grid-body-column-border-color-odd: #cbd3dd;
+  --igx-grid-body-column-border-color-even: #cbd3dd;
+  --igx-grid-body-column-hover-border-color: #cbd3dd;
+  --igx-grid-body-column-selected-border-color: #a9bfd8;
+  --igx-grid-body-column-hover-selected-border-color: #a9bfd8;
+  --igx-grid-row-hover-background: #f2f6fb;
+  --igx-grid-row-hover-text-color: #202b3a;
+  --igx-grid-row-selected-background: #dbeafe;
+  --igx-grid-row-selected-hover-background: #c9dff9;
+  --igx-grid-row-selected-text-color: #123b63;
+  --igx-grid-row-selected-hover-text-color: #123b63;
+  --igx-grid-cell-selected-within-background: #dbeafe;
+  --igx-grid-cell-selected-within-text-color: #123b63;
+}
+
+body mat-table {
+  border: 1px solid #cbd3dd;
+  box-shadow: none;
+}
+
+body mat-table mat-header-row,
+body mat-table mat-row {
+  min-height: 40px;
+}
+
+body mat-table mat-header-row {
+  background: #eef1f5;
+  color: #344054;
+}
+
+body mat-table :is(mat-header-cell, mat-cell) {
+  align-self: stretch;
+  padding: 1px 8px;
+  border-bottom: 1px solid #cbd3dd;
+  border-inline-end: 1px solid #cbd3dd;
+}
+
+body mat-table :is(mat-header-cell, mat-cell):last-child {
+  border-inline-end: 0;
+}
+
+body table.table:has(thead) {
+  --bs-table-bg: #fff;
+  --bs-table-striped-bg: #fff;
+  --bs-table-color: #202b3a;
+  --bs-table-border-color: #cbd3dd;
+  border: 1px solid #cbd3dd;
+}
+
+body table.table:has(thead) > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+  padding: 4px 8px;
+  border: 1px solid #cbd3dd;
+}
+
+body table.table:has(thead) > thead > tr > th {
+  background: #eef1f5;
+  color: #344054;
 }
 
 body button[igxButton],
 body a[igxButton] {
   --app-control-height: var(--app-ignite-button-height);
   --app-control-padding-y: calc((var(--app-control-height) - var(--app-control-line-height) - 2px) / 2);
+  --ig-flat-button-border-radius: var(--app-button-radius);
+  --ig-contained-button-border-radius: var(--app-button-radius);
+  --ig-outlined-button-border-radius: var(--app-button-radius);
+  --border-radius: var(--app-button-radius);
 }
 
 .igx-drop-down {

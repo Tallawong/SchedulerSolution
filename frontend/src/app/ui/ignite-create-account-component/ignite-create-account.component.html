@@ -10,7 +10,7 @@
       <app-ignite-first-last [model]="{ first: model().firstName, last: model().lastName }" (modelChange)="updateName($event)" />
       <app-ignite-email-and-dob [model]="{ email: model().email, dob: model().dob }" (modelChange)="updateEmailDob($event)" />
       <div class="fields create-role-row">
-        <igx-select [formField]="form.role"><label igxLabel>Role</label>@for (role of roles; track role) { <igx-select-item [value]="role" [text]="role">{{ role }}</igx-select-item> }</igx-select>
+        <igx-select type="border" [formField]="form.role"><label igxLabel>Role</label>@for (role of roles; track role) { <igx-select-item [value]="role" [text]="role">{{ role }}</igx-select-item> }</igx-select>
       </div>
       <app-ignite-password [model]="{ password: model().password, confirmPassword: model().confirmPassword }" (modelChange)="updatePassword($event)" />
     </fieldset>
@@ -19,7 +19,8 @@
       @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
       @if (busy()) { <p role="status">Creating account...</p> }
       <div class="task-actions">
-        <button igxButton="contained" class="task-submit" type="submit" [disabled]="busy()">Create Account</button>
+        <button igxButton="contained" class="task-submit" type="submit" [disabled]="busy()">Save Changes</button>
+        @if (embedded()) { <button igxButton="flat" type="button" [disabled]="busy()" (click)="cancelled.emit()">Discard</button> }
       </div>
     </fieldset>
   </form>

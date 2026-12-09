@@ -11,7 +11,7 @@
       <app-ignite-email-and-dob [model]="emailDob()" (modelChange)="updateEmailDob($event)" />
     </fieldset>
     <div class="role-row">
-      <igx-select class="role-select" formControlName="role" placeholder="Select role" required>
+      <igx-select type="border" class="role-select" formControlName="role" placeholder="Select role" required>
         <label igxLabel>Role</label>
         <ng-container ngProjectAs="igx-select-item">
           @for (role of roles; track role) { <igx-select-item [value]="role" [text]="role">{{ role }}</igx-select-item> }

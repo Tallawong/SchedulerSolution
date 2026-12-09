@@ -1,14 +1,15 @@
 <section class="admin-page" aria-labelledby="tasks-heading">
   <h1 id="tasks-heading">Agent Tasks</h1>
   <p>Manage agent task names and groups.</p>
+  <button igxButton="contained" type="button" routerLink="/accounts/tree" [disabled]="busy()">Back</button>
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   @if (loading()) {
     <p role="status">Loading tasks...</p>
   } @else {
     <form [formGroup]="form" (ngSubmit)="save()" class="form-section task-panel">
-      <h2>Agent Task</h2>
+      <h2 class="task-heading">Agent Task</h2>
       <div class="fields">
-        <igx-input-group><label igxLabel for="task-name">Agent Task Name</label><input igxInput id="task-name" formControlName="name" /></igx-input-group>
+        <igx-input-group type="border"><label igxLabel for="task-name">Agent Task Name</label><input igxInput id="task-name" formControlName="name" /></igx-input-group>
         <igx-checkbox class="task-checkbox" formControlName="isGroup">Is Group Task</igx-checkbox>
       </div>
       @if (form.controls.name.invalid && form.controls.name.touched) { <p class="error" role="alert">Task name is required.</p> }
@@ -17,7 +18,7 @@
       </div>
     </form>
     <section class="task-panel" aria-labelledby="task-list-heading">
-    <h2 id="task-list-heading">Agent Task Names</h2>
+    <h2 id="task-list-heading" class="task-heading">Agent Task Names</h2>
     <igx-grid [data]="tasks()" primaryKey="agentTaskStr" rowSelection="single" (rowSelectionChanging)="rowSelectionChanging($event)" [height]="'360px'" [width]="'100%'" [rowHeight]="40">
       <igx-column field="agentTaskStr" header="Agent Task Name" [sortable]="true"></igx-column>
       <igx-column field="isGroup" header="Group" dataType="boolean" [sortable]="true"></igx-column>

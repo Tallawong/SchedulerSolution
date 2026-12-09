@@ -2,18 +2,10 @@
 h2, h3 { margin: 0 0 12px; }
 section { margin-top: 24px; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-:host igx-input-group:has(label[igxLabel]) input[igxInput] {
-  height: var(--size);
-  min-height: 0;
-  line-height: normal;
-  padding-block-start: var(--_input-top-spacing);
-  padding-block-end: max(0px, calc(var(--_input-bottom-spacing) - 4px));
-}
-.embedded-field { position: relative; min-width: 0; }
-.embedded-field label[igxLabel] { position: absolute; z-index: 1; inset: 4px auto auto 8px; font-size: 0.75rem; line-height: 1rem; pointer-events: auto; }
-:host .embedded-field select, :host .embedded-field input[igxInput] { box-sizing: border-box; height: 56px; min-height: 56px; width: 100%; padding: 22px 8px 4px; line-height: normal; }
-:host .embedded-field input[igxInput] { height: var(--size); min-height: 0; padding: 18px 8px 2px; }
-.embedded-field select { border: 1px solid #737373; border-radius: 4px; background: var(--ig-surface-500); color: inherit; }
+.embedded-field { min-width: 0; }
+.embedded-field label[igxLabel] { display: block; font-size: 0.75rem; line-height: 1rem; }
+:host .embedded-field select { box-sizing: border-box; width: 100%; padding-inline: 8px; }
+.embedded-field select { border: 1px solid #737373; border-radius: 8px; background: var(--ig-surface-500); color: inherit; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 .actions button {
   --disabled-background: #e2e5e9;

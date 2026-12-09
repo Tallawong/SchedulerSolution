@@ -1,24 +1,30 @@
+/// <reference types="node" />
+
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
-import { IgxGridComponent } from 'igniteui-angular';
+import { IgxGridComponent, SortingDirection } from 'igniteui-angular';
 import { NEVER, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { IgniteAcceptTermsComponent, IgniteEmailAndDobComponent, IgniteFirstLastComponent, IgniteHonorificsComponent, IgniteMobileNumberComponent, IgnitePasswordComponent } from '../../core/ignite-controls';
 import { Role } from '../../entities';
 import { AccountService, AlertService } from '../../services';
-import { IgniteCreateAccountComponent } from './ignite-create-account.component';
-import { IgniteImportComponent } from './ignite-import.component';
-import { IgniteTasksComponent } from './ignite-tasks.component';
-import { IgniteTimeSlotsComponent } from './ignite-time-slots.component';
+import { IgniteCreateAccountComponent } from '../ignite-create-account-component/ignite-create-account.component';
+import { IgniteImportComponent } from '../ignite-import-component/ignite-import.component';
+import { IgniteTasksComponent } from '../ignite-tasks-component/ignite-tasks.component';
+import { IgniteTimeSlotsComponent } from '../ignite-time-slots-component/ignite-time-slots.component';
 
 describe('Ignite administration workflows', () => {
   const task = { agentTaskStr: 'Reader', isGroup: false, highlighted: false, isDeleting: false };
   const slot = { date: '17-09-2026 14:35', tasks: 'Reader Reader', highlighted: false, isDeleting: false };
   const hasBack = (element: HTMLElement) => Array.from(element.querySelectorAll('a, button'))
     .some((control) => control.textContent?.trim() === 'Back');
+  const backButton = (element: HTMLElement) => Array.from(element.querySelectorAll('button'))
+    .find((button) => button.textContent?.trim() === 'Back')!;
   let service: {
     getAllAgentTaskConfigs: ReturnType<typeof vi.fn>;
     updateAgentTaskConfig: ReturnType<typeof vi.fn>;
@@ -71,18 +77,58 @@ describe('Ignite administration workflows', () => {
     expect(component.tasks()).toEqual([]);
   });
 
-  it('shows Add/Update without Back, including while loading', () => {
+  it('shows Back and Add/Update, including Back while loading', () => {
     service.getAllAgentTaskConfigs.mockReturnValueOnce(NEVER);
     const loadingFixture = TestBed.createComponent(IgniteTasksComponent);
     loadingFixture.detectChanges();
-    expect(hasBack(loadingFixture.nativeElement)).toBe(false);
+    expect(hasBack(loadingFixture.nativeElement)).toBe(true);
     loadingFixture.destroy();
 
     const fixture = TestBed.createComponent(IgniteTasksComponent);
     fixture.detectChanges();
     const actions = fixture.nativeElement.querySelector('.task-actions') as HTMLElement;
     expect(actions.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Add/Update');
-    expect(hasBack(fixture.nativeElement)).toBe(false);
+    expect(backButton(fixture.nativeElement).disabled).toBe(false);
+    fixture.componentInstance.busy.set(true);
+    fixture.detectChanges();
+    expect(backButton(fixture.nativeElement).disabled).toBe(true);
+  });
+
+  it('uses the same top spacing for Time Slots and Define Tasks', () => {
+    const timeSlots = TestBed.createComponent(IgniteTimeSlotsComponent);
+    const tasks = TestBed.createComponent(IgniteTasksComponent);
+    timeSlots.detectChanges();
+    tasks.detectChanges();
+    const styles = readFileSync(resolve('src/app/ui/ignite-admin/ignite-admin.css'), 'utf8');
+    expect(timeSlots.nativeElement.classList.contains('time-slots')).toBe(true);
+    expect(styles).toMatch(/:host\s*\{[^}]*margin:\s*16px/);
+    expect(styles).toMatch(/\.admin-page\s*\{[^}]*padding:\s*24px/);
+    expect(styles).not.toMatch(/:host\(\.time-slots\)\s*\{[^}]*margin(?:-top)?:/);
+    expect(styles).not.toMatch(/\.admin-page\.slot-page\s*\{[^}]*padding(?:-top)?:/);
+  });
+
+  it('uses the same gap between the Time Slots and Define Tasks panels', () => {
+    const styles = readFileSync(resolve('src/app/ui/ignite-admin/ignite-admin.css'), 'utf8');
+    const slotFormRule = styles.match(/\.slot-page \.form-section\.slot-panel\s*\{([^}]*)\}/);
+    expect(styles).toMatch(/\.form-section\s*\{\s*margin:\s*24px 0\s*;/);
+    expect(slotFormRule).not.toBeNull();
+    expect(slotFormRule![1]).not.toMatch(/margin(?:-bottom)?\s*:/);
+  });
+
+  it('uses the shared compact grid style for Time Slot Dates', () => {
+    const timeSlots = TestBed.createComponent(IgniteTimeSlotsComponent);
+    timeSlots.detectChanges();
+    const grid = timeSlots.debugElement.query(By.directive(IgxGridComponent)).componentInstance as IgxGridComponent;
+    const styles = readFileSync(resolve('src/app/ui/ignite-admin/ignite-admin.css'), 'utf8');
+    const sharedStyles = readFileSync(resolve('src/styles.css'), 'utf8');
+    expect(grid.rowHeight).toBe(40);
+    expect(grid.rowSelection).toBe('single');
+    expect(styles).not.toContain('slot-dates-grid');
+    expect(sharedStyles).toContain('--igx-grid-header-size: 40px');
+    expect(sharedStyles).toContain('--igx-grid-row-odd-background: #fff');
+    expect(sharedStyles).toContain('--igx-grid-row-even-background: #fff');
+    expect(sharedStyles).toContain('--igx-grid-row-border-color: #cbd3dd');
+    expect(sharedStyles).toContain('--igx-grid-body-column-border-color-odd: #cbd3dd');
   });
 
   it('updates the task form when grid rows are selected', async () => {
@@ -145,18 +191,21 @@ describe('Ignite administration workflows', () => {
     expect(service.deleteAgentTaskConfig).toHaveBeenCalledWith('Reader');
   });
 
-  it('shows Time Slots Add/Update without Back, including while loading', () => {
+  it('shows Time Slots Back and Add/Update, including Back while loading', () => {
     service.getAllAgentTaskConfigs.mockReturnValueOnce(NEVER);
     const loadingFixture = TestBed.createComponent(IgniteTimeSlotsComponent);
     loadingFixture.detectChanges();
-    expect(hasBack(loadingFixture.nativeElement)).toBe(false);
+    expect(hasBack(loadingFixture.nativeElement)).toBe(true);
     loadingFixture.destroy();
 
     const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
     fixture.detectChanges();
     const actions = fixture.nativeElement.querySelector('.slot-actions') as HTMLElement;
     expect(actions.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Add/Update');
-    expect(hasBack(fixture.nativeElement)).toBe(false);
+    expect(backButton(fixture.nativeElement).disabled).toBe(false);
+    fixture.componentInstance.busy.set(true);
+    fixture.detectChanges();
+    expect(backButton(fixture.nativeElement).disabled).toBe(true);
   });
 
   it('restores counts and serializes a time slot', () => {
@@ -171,6 +220,22 @@ describe('Ignite administration workflows', () => {
     component.delete();
     expect(service.deleteTimeSlotsTasks).toHaveBeenCalledWith(slot);
     expect(service.getTimeSlotsTasks).toHaveBeenCalledTimes(2);
+  });
+
+  it('sorts Time Slot dates chronologically and enables sorting on data columns', () => {
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const grid = fixture.debugElement.query(By.directive(IgxGridComponent)).componentInstance as IgxGridComponent;
+    const earlier = { ...slot, date: '02-01-2026 10:30', tasks: 'Reader' };
+    const later = { ...slot, date: '01-12-2026 10:30', tasks: 'Cleaner' };
+    expect(grid.getColumnByName('date')?.sortable).toBe(true);
+    expect(grid.getColumnByName('date')?.sortStrategy).toBe(component.dateSorting);
+    expect(grid.getColumnByName('tasks')?.sortable).toBe(true);
+    expect(component.dateSorting.sort([later, earlier], 'date', SortingDirection.Asc)).toEqual([earlier, later]);
+    expect(component.dateSorting.sort([earlier, later], 'date', SortingDirection.Desc)).toEqual([later, earlier]);
+    const original = [later, earlier];
+    expect(component.dateSorting.sort(original, 'date', SortingDirection.None)).toBe(original);
   });
 
   it('updates Time Slot controls when grid rows are selected', async () => {
@@ -239,15 +304,43 @@ describe('Ignite administration workflows', () => {
     expect(component.counts.controls['Reader'].value).toBe(7);
   });
 
-  it('submits Time Slot changes when Add/Update is clicked', () => {
+  it('submits Time Slot changes when Add/Update is clicked', async () => {
     const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
     fixture.detectChanges();
-    fixture.componentInstance.select(slot);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const cell = Array.from(fixture.nativeElement.querySelectorAll('igx-grid .igx-grid__td'))
+      .find((element) => (element as HTMLElement).textContent?.trim() === slot.date) as HTMLElement;
+    cell.click();
     fixture.detectChanges();
     const button = fixture.nativeElement.querySelector('.slot-actions button[type="submit"]') as HTMLButtonElement;
+    expect(button.parentElement?.querySelector('h2')?.textContent?.trim()).toBe('Date & Tasks');
     expect(button.disabled).toBe(false);
     button.click();
     expect(service.setTimeSlotsTasks).toHaveBeenCalledWith(expect.objectContaining({ date: slot.date, tasks: slot.tasks }));
+  });
+
+  it('enables Time Slot submission only when at least one valid task count is positive', () => {
+    service.getAllAgentTaskConfigs.mockReturnValue(of([task, { ...task, agentTaskStr: 'Cleaner' }]));
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const button = fixture.nativeElement.querySelector('.slot-actions button[type="submit"]') as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    component.save();
+    expect(service.setTimeSlotsTasks).not.toHaveBeenCalled();
+    component.counts.controls['Cleaner'].setValue(1);
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+    component.counts.controls['Reader'].setValue(-1);
+    fixture.detectChanges();
+    expect(button.disabled).toBe(true);
+    component.save();
+    expect(service.setTimeSlotsTasks).not.toHaveBeenCalled();
+    component.counts.controls['Reader'].setValue(0);
+    component.counts.controls['Cleaner'].setValue(0);
+    fixture.detectChanges();
+    expect(button.disabled).toBe(true);
   });
 
   it('resets each cleared task count to zero without masking invalid counts', () => {
@@ -292,7 +385,7 @@ describe('Ignite administration workflows', () => {
     expect(fields.querySelector('app-ignite-password')).toBeTruthy();
     expect(fields.querySelector('app-ignite-accept-terms')).toBeNull();
     expect(confirmation.querySelector('app-ignite-accept-terms')).toBeTruthy();
-    expect(Array.from(buttons, (button) => button.textContent?.trim())).toEqual(['Create Account']);
+    expect(Array.from(buttons, (button) => button.textContent?.trim())).toEqual(['Save Changes']);
     expect(hasBack(fixture.nativeElement)).toBe(false);
     fixture.componentInstance.busy.set(true);
     fixture.detectChanges();
@@ -330,10 +423,10 @@ describe('Ignite administration workflows', () => {
     const input = fixture.nativeElement.querySelector('#import-file') as HTMLInputElement;
     expect(label.control).toBe(input);
     expect(label.textContent?.trim()).toBe(expectedLabel);
-    expect(hasBack(fixture.nativeElement)).toBe(false);
+    expect(backButton(fixture.nativeElement).disabled).toBe(false);
     fixture.componentInstance.busy.set(true);
     fixture.detectChanges();
-    expect(hasBack(fixture.nativeElement)).toBe(false);
+    expect(backButton(fixture.nativeElement).disabled).toBe(true);
   });
 
   it.each([['accounts', 'uploadAccountsFile'], ['time-slots', 'uploadTimeSlotsFile']] as const)('uploads the %s spreadsheet to its endpoint', (type, method) => {

@@ -1,6 +1,7 @@
 <section class="admin-page" aria-labelledby="import-heading">
   <h1 id="import-heading">Import {{ isAccounts ? 'Accounts' : 'Time Slots' }}</h1>
   <p>Select an Excel (.xlsx) file to import {{ isAccounts ? 'accounts' : 'time slots and tasks' }}.</p>
+  <button igxButton="contained" type="button" routerLink="/accounts/tree" [disabled]="busy()">Back</button>
   <div class="form-section">
     <div class="import-controls">
       <label for="import-file">Choose file:</label>

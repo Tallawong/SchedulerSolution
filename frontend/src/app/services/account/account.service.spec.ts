@@ -322,6 +322,20 @@ describe('AccountService generated API wrapper', () => {
     expect(navigate).toHaveBeenCalledWith(['/account/login']);
   });
 
+  it('does not log out when self-deletion fails or is cancelled', () => {
+    const account = login();
+    service.delete(account.id).subscribe({ error: () => undefined });
+    http.expectOne(`${apiUrl}/${account.id}`).flush('failed', { status: 500, statusText: 'Server Error' });
+    expect(service.accountValue?.id).toBe(account.id);
+    expect(navigate).not.toHaveBeenCalled();
+    const subscription = service.delete(account.id).subscribe();
+    const request = http.expectOne(`${apiUrl}/${account.id}`);
+    subscription.unsubscribe();
+    expect(request.cancelled).toBe(true);
+    expect(service.accountValue?.id).toBe(account.id);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('does not change unrelated HTTP requests', () => {
     TestBed.inject(HttpClient).get('/unrelated').subscribe();
     const request = http.expectOne('/unrelated');

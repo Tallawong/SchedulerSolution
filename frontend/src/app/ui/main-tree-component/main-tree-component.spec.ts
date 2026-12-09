@@ -9,8 +9,9 @@ import { vi } from 'vitest';
 import { Account, Role } from '../../entities';
 import { AccountService, AlertService } from '../../services';
 import { IgniteAccountEditComponent } from '../../core/ignite-controls/ignite-account-edit.component';
-import { FunctionComponent } from '../ignite-admin/function.component';
-import { ScheduleAllocatorComponent } from '../ignite-admin/schedule.allocator.component';
+import { FunctionComponent } from '../function-component/function.component';
+import { IgniteCreateAccountComponent } from '../ignite-create-account-component/ignite-create-account.component';
+import { ScheduleAllocatorComponent } from '../schedule-allocator-component/schedule.allocator.component';
 import { MainTreeComponent } from './main-tree-component';
 import { TreeSelectionService } from './tree-selection.service';
 
@@ -19,13 +20,13 @@ describe('MainTreeComponent', () => {
     { id: '1', firstName: 'Ada', lastName: 'Smith', email: 'ada@example.com', title: 'Ms', role: Role.User, dob: '12-02-1990', phoneNumber: '123' },
     { id: '2', firstName: 'Sam', lastName: 'Jones', email: 'sam@example.com', title: 'Mr', role: Role.Admin, dob: '01-01-1980', phoneNumber: '' },
   ] as Account[];
-  let service: { getAll: ReturnType<typeof vi.fn>; getById: ReturnType<typeof vi.fn>; getAllAgentTaskConfigs: ReturnType<typeof vi.fn>; isAdmin: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; account: BehaviorSubject<Account | null> };
+  let service: { getAll: ReturnType<typeof vi.fn>; getById: ReturnType<typeof vi.fn>; getAllAgentTaskConfigs: ReturnType<typeof vi.fn>; isAdmin: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn>; account: BehaviorSubject<Account | null> };
 
   beforeEach(async () => {
     Object.defineProperty(document, 'adoptedStyleSheets', { configurable: true, writable: true, value: [] });
     vi.stubGlobal('ResizeObserver', class { observe(): void {} unobserve(): void {} disconnect(): void {} });
     vi.spyOn(signalR.HubConnectionBuilder.prototype, 'build').mockReturnValue({ on: vi.fn(), start: vi.fn(() => Promise.resolve()), stop: vi.fn(() => Promise.resolve()) } as unknown as signalR.HubConnection);
-    service = { getAll: vi.fn(() => of(accounts)), getById: vi.fn((id: string) => of({ ...new Account(), ...accounts.find((account) => account.id === id) })), getAllAgentTaskConfigs: vi.fn(() => of([])), isAdmin: vi.fn(() => true), update: vi.fn(() => of(accounts[0])), account: new BehaviorSubject<Account | null>(accounts[1]) };
+    service = { getAll: vi.fn(() => of(accounts)), getById: vi.fn((id: string) => of({ ...new Account(), ...accounts.find((account) => account.id === id) })), getAllAgentTaskConfigs: vi.fn(() => of([])), isAdmin: vi.fn(() => true), update: vi.fn(() => of(accounts[0])), create: vi.fn(() => of({})), delete: vi.fn(() => of({})), account: new BehaviorSubject<Account | null>(accounts[1]) };
     await TestBed.configureTestingModule({
       imports: [MainTreeComponent],
       providers: [provideAnimations(), provideRouter([]), { provide: AccountService, useValue: service }, { provide: AlertService, useValue: { clear: vi.fn(), error: vi.fn() } }],
@@ -33,6 +34,68 @@ describe('MainTreeComponent', () => {
   });
 
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it('confirms deletion of the selected account and keeps the tree unchanged on cancellation', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('.tree-delete') as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+    button.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.deleteDialog()?.isOpen).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('ada@example.com (Ada Smith)');
+    fixture.componentInstance.cancelDelete();
+    expect(service.delete).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.accounts()).toHaveLength(2);
+  });
+
+  it('deletes only after confirmation and blocks navigation while deletion is pending', () => {
+    const request = new Subject<object>();
+    service.delete.mockReturnValue(request);
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    fixture.componentInstance.confirmDelete();
+    fixture.componentInstance.deleteAccount();
+    fixture.detectChanges();
+    expect(service.delete).toHaveBeenCalledWith('1');
+    expect(fixture.componentInstance.panelBusy()).toBe(true);
+    expect((fixture.nativeElement.querySelector('.tree-delete') as HTMLButtonElement).disabled).toBe(true);
+    fixture.componentInstance.selectAccount(accounts[1]);
+    expect(fixture.componentInstance.selectedAccount()?.id).toBe('1');
+    request.next({});
+    fixture.detectChanges();
+    expect(fixture.componentInstance.accounts()).toEqual([accounts[1]]);
+    expect(fixture.componentInstance.selectedAccount()).toBeNull();
+    expect(fixture.componentInstance.panelBusy()).toBe(false);
+    expect(fixture.nativeElement.querySelector('.editor-panel').textContent).toContain('Select an account');
+  });
+
+  it('preserves the account after a failed deletion and blocks deletion of unsaved edits or drafts', () => {
+    service.delete.mockReturnValue(throwError(() => new Error('failed')));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    fixture.componentInstance.editor()!.form.markAsDirty();
+    fixture.componentInstance.confirmDelete();
+    expect(fixture.componentInstance.error()).toContain('Save or discard');
+    expect(fixture.componentInstance.pendingDelete()).toBeNull();
+    fixture.componentInstance.editor()!.form.markAsPristine();
+    fixture.componentInstance.confirmDelete();
+    fixture.componentInstance.deleteAccount();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.error()).toContain('Unable to delete');
+    expect(fixture.componentInstance.selectedAccount()?.id).toBe('1');
+    expect(fixture.componentInstance.accounts()).toHaveLength(2);
+    fixture.componentInstance.openCreateAccount();
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('.tree-delete') as HTMLButtonElement).disabled).toBe(true);
+  });
 
   it('expands a collapsed role using its indicator while an account is selected', async () => {
     TestBed.inject(TreeSelectionService).remember('2', { expandedRoles: ['Admin'], expandedAccounts: [], scrollTop: 0 });
@@ -81,7 +144,7 @@ describe('MainTreeComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('ada@example.com');
   });
 
-  it('reopens a restored collapsed role that contains the selected account', async () => {
+  it('expands the restored selected account role and allows it to be reopened', async () => {
     TestBed.inject(TreeSelectionService).remember('1', { expandedRoles: ['Admin'], expandedAccounts: [], scrollTop: 0 });
     const fixture = TestBed.createComponent(MainTreeComponent);
     fixture.detectChanges();
@@ -90,7 +153,15 @@ describe('MainTreeComponent', () => {
     const role = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
       .map((item) => item.componentInstance as IgxTreeNodeComponent<Account | undefined>)
       .find((node) => !node.parentNode && node.nativeElement.textContent?.includes('User'))!;
+    expect(role.expanded).toBe(true);
+    expect(fixture.componentInstance.selectedAccount()?.id).toBe('1');
     const indicator = role.nativeElement.querySelector('.igx-tree-node__toggle-button') as HTMLElement;
+    indicator.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    indicator.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(role.expanded).toBe(false);
     indicator.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
     indicator.click();
     fixture.detectChanges();
@@ -99,6 +170,169 @@ describe('MainTreeComponent', () => {
     expect(role.expanded).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('ada@example.com');
     expect(fixture.componentInstance.selectedAccount()?.id).toBe('1');
+  });
+
+  it('opens creation beside the tree and protects and discards unsaved changes', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    component.editor()!.form.markAsDirty();
+    const button = Array.from(fixture.nativeElement.querySelectorAll('.tree-panel button'))
+      .find((item) => (item as HTMLButtonElement).textContent?.trim() === 'New Account') as HTMLButtonElement;
+    expect(fixture.nativeElement.querySelector('.tree-scroll').contains(button)).toBe(false);
+    expect(fixture.nativeElement.querySelector('.tree-scroll igx-tree')).toBeTruthy();
+    button.click();
+    expect(component.panel()).toBe('account');
+    expect(component.error()).toContain('Save or discard');
+    component.editor()!.form.markAsPristine();
+    const tree = fixture.nativeElement.querySelector('igx-tree');
+    button.click();
+    fixture.detectChanges();
+    const create = fixture.debugElement.query(By.directive(IgniteCreateAccountComponent)).componentInstance as IgniteCreateAccountComponent;
+    expect(fixture.nativeElement.querySelector('.editor-panel app-ignite-create-account')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('igx-tree')).toBe(tree);
+    expect(button.getAttribute('aria-current')).toBe('true');
+    const draft = Array.from(fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent)))
+      .map((item) => item.componentInstance as IgxTreeNodeComponent<Account | undefined>)
+      .find((node) => node.parentNode && node.nativeElement.querySelector('button')?.textContent?.trim() === 'New')!;
+    expect(draft.parentNode?.nativeElement.textContent).toContain('User');
+    const draftButtons = Array.from(draft.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+    expect(draftButtons.map((item) => item.textContent?.trim())).toEqual(['New', 'Tasks I can do', 'Schedules']);
+    expect(draftButtons.slice(1).every((item) => item.disabled)).toBe(true);
+    create.model.update((value) => ({ ...value, firstName: 'New' }));
+    component.selectAccount(accounts[1]);
+    component.openAccountWorkflow(accounts[1], 'functions');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    component.openWorkflow('tasks');
+    expect(component.panel()).toBe('create');
+    expect(component.selectedAccount()?.id).toBe('1');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(component.error()).toContain('discard');
+    create.busy.set(true);
+    fixture.detectChanges();
+    expect(button.disabled).toBe(true);
+    component.discardCreateAccount();
+    expect(component.panel()).toBe('create');
+    create.busy.set(false);
+    fixture.detectChanges();
+    const discard = Array.from(fixture.nativeElement.querySelectorAll('.editor-panel button'))
+      .find((item) => (item as HTMLButtonElement).textContent?.trim() === 'Discard') as HTMLButtonElement;
+    discard.click();
+    fixture.detectChanges();
+    expect(component.panel()).toBe('account');
+    expect(component.selectedAccount()?.id).toBe('1');
+    expect(Array.from(fixture.nativeElement.querySelectorAll('.tree-panel button')).some((item) => (item as HTMLButtonElement).textContent?.trim() === 'New')).toBe(false);
+  });
+
+  it('refreshes accounts after an embedded creation without navigating', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.openCreateAccount();
+    fixture.detectChanges();
+    const create = fixture.debugElement.query(By.directive(IgniteCreateAccountComponent)).componentInstance as IgniteCreateAccountComponent;
+    const added = { ...accounts[0], id: '3', firstName: 'New', email: 'new@example.com' };
+    service.create.mockReturnValue(of(added));
+    service.getAll.mockReturnValue(of([...accounts, added]));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    create.model.set({ title: 'Ms', firstName: 'New', lastName: 'Smith', email: 'new@example.com', dob: '1990-02-12', phoneNumber: '', role: Role.User, password: 'secret1', confirmPassword: 'secret1' });
+    create.termsAccepted.set(true);
+    create.save();
+    fixture.detectChanges();
+    expect(service.create).toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.panel()).toBe('account');
+    expect(fixture.componentInstance.accounts()).toContainEqual(added);
+    expect(fixture.componentInstance.selectedAccount()?.id).toBe('3');
+    expect(fixture.nativeElement.querySelector('.tree-panel').textContent).toContain('new@example.com (New Smith)');
+  });
+
+  it('reveals and highlights the newly created account in the tree panel', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.openCreateAccount();
+    fixture.detectChanges();
+    const panel = fixture.nativeElement.querySelector('.tree-scroll') as HTMLElement;
+    Object.defineProperty(panel, 'clientHeight', { configurable: true, value: 100 });
+    vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 100 } as DOMRect);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('account-choice') && this.textContent?.includes('new@example.com')
+        ? { top: 250, bottom: 280 } as DOMRect : { top: 0, bottom: 0 } as DOMRect;
+    });
+    const added = { ...accounts[0], id: '3', email: 'new@example.com' };
+    service.getAll.mockReturnValue(of([...accounts, added]));
+    fixture.componentInstance.accountCreated({ id: '3', title: 'Ms', firstName: 'Ada', lastName: 'Smith', email: 'new@example.com', dob: '12-02-1990', phoneNumber: '', role: Role.User });
+    fixture.detectChanges();
+    const button = Array.from(panel.querySelectorAll('button')).find((item) => item.textContent?.includes('new@example.com'))!;
+    expect(button.classList.contains('selected')).toBe(true);
+    expect(button.getAttribute('aria-current')).toBe('true');
+    expect(panel.scrollTop).toBe(180);
+  });
+
+  it('highlights a saved placeholder without changing a later selection after refresh', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.openCreateAccount();
+    fixture.detectChanges();
+    const response = new Subject<Account[]>();
+    service.getAll.mockReturnValue(response);
+    fixture.componentInstance.accountCreated({ id: null, title: 'Ms', firstName: 'New', lastName: 'Smith', email: 'new@example.com', dob: '12-02-1990', phoneNumber: '', role: Role.User });
+    fixture.detectChanges();
+    const placeholder = fixture.nativeElement.querySelector('.tree-panel span.selected') as HTMLElement;
+    expect(placeholder.textContent).toContain('new@example.com');
+    expect(placeholder.getAttribute('aria-current')).toBe('true');
+    fixture.componentInstance.selectAccount(accounts[1]);
+    fixture.detectChanges();
+    expect(placeholder.classList.contains('selected')).toBe(false);
+    response.next([...accounts, { ...accounts[0], id: '3', firstName: 'New', email: 'new@example.com' }]);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.selectedAccount()?.id).toBe('2');
+    expect(fixture.nativeElement.querySelector('.tree-panel .selected')?.textContent).toContain('sam@example.com');
+  });
+
+  it('keeps the draft on validation or save failure and removes it when discarded', () => {
+    service.getAll.mockReturnValue(of([]));
+    service.create.mockReturnValue(throwError(() => new Error('failed')));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.openCreateAccount();
+    fixture.detectChanges();
+    const create = fixture.debugElement.query(By.directive(IgniteCreateAccountComponent)).componentInstance as IgniteCreateAccountComponent;
+    create.save();
+    expect(service.create).not.toHaveBeenCalled();
+    create.model.set({ title: 'Ms', firstName: 'Ada', lastName: 'Smith', email: 'ada@example.com', dob: '1990-02-12', phoneNumber: '', role: Role.Admin, password: 'secret1', confirmPassword: 'secret1' });
+    create.termsAccepted.set(true);
+    fixture.detectChanges();
+    create.save();
+    fixture.detectChanges();
+    expect(create.error()).toContain('Unable to create');
+    expect(fixture.componentInstance.panel()).toBe('create');
+    expect(fixture.nativeElement.querySelector('.tree-panel').textContent).toContain('New');
+    const draft = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
+      .map((item) => item.componentInstance as IgxTreeNodeComponent<Account | undefined>)
+      .find((node) => node.parentNode && node.nativeElement.querySelector('button')?.textContent?.trim() === 'New')!;
+    expect(draft.parentNode?.nativeElement.textContent).toContain('Admin');
+    fixture.componentInstance.discardCreateAccount();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('igx-tree')).toBeNull();
+  });
+
+  it('keeps the saved account visible if refreshing the list fails', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.openCreateAccount();
+    fixture.detectChanges();
+    const create = fixture.debugElement.query(By.directive(IgniteCreateAccountComponent)).componentInstance as IgniteCreateAccountComponent;
+    service.create.mockReturnValue(of({ ...accounts[0], id: '3', email: 'new@example.com' }));
+    service.getAll.mockReturnValue(throwError(() => new Error('failed')));
+    create.model.set({ title: 'Ms', firstName: 'Ada', lastName: 'Smith', email: 'new@example.com', dob: '1990-02-12', phoneNumber: '', role: Role.User, password: 'secret1', confirmPassword: 'secret1' });
+    create.termsAccepted.set(true);
+    create.save();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.tree-panel').textContent).toContain('new@example.com (Ada Smith)');
+    expect(fixture.componentInstance.selectedAccount()?.id).toBe('3');
+    expect(fixture.componentInstance.error()).toContain('could not be refreshed');
   });
 
   it('opens account child panels without navigating and protects unsaved changes', async () => {
@@ -119,7 +353,7 @@ describe('MainTreeComponent', () => {
     expect(functions).toHaveLength(2);
     expect(schedules).toHaveLength(2);
     const tree = fixture.nativeElement.querySelector('igx-tree');
-    const panel = fixture.nativeElement.querySelector('.tree-panel') as HTMLElement;
+    const panel = fixture.nativeElement.querySelector('.tree-scroll') as HTMLElement;
     panel.scrollTop = 137;
     functions[0].click();
     fixture.detectChanges();
@@ -232,7 +466,7 @@ describe('MainTreeComponent', () => {
       fixture.detectChanges();
       fixture.componentInstance.selectAccount(accounts[0]);
       fixture.detectChanges();
-      const panel = fixture.nativeElement.querySelector('.tree-panel') as HTMLElement;
+      const panel = fixture.nativeElement.querySelector('.tree-scroll') as HTMLElement;
       panel.scrollTop = 137;
       vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       fixture.componentInstance.openWorkflow(path);
@@ -253,7 +487,7 @@ describe('MainTreeComponent', () => {
       expect(restoredAda.parentNode?.expanded).toBe(true);
       expect(restoredAda.expanded).toBe(true);
       expect(restored.filter((node) => !node.parentNode).some((node) => !node.expanded)).toBe(true);
-      expect((returned.nativeElement.querySelector('.tree-panel') as HTMLElement).scrollTop).toBe(137);
+      expect((returned.nativeElement.querySelector('.tree-scroll') as HTMLElement).scrollTop).toBe(137);
     },
   );
 
@@ -425,7 +659,7 @@ describe('MainTreeComponent', () => {
     const ada = buttons.find((button) => button.textContent?.includes('Ada'))!;
     ada.click();
     fixture.detectChanges();
-    const panel = fixture.nativeElement.querySelector('.tree-panel') as HTMLElement;
+    const panel = fixture.nativeElement.querySelector('.tree-scroll') as HTMLElement;
     panel.scrollTop = 100;
     panel.dispatchEvent(new Event('scroll'));
     fixture.detectChanges();
