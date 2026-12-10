@@ -62,15 +62,15 @@ public class EmailServiceTests
         Assert.DoesNotContain("private provider details", json.RootElement.ToString());
     }
 
-    private static EmailService CreateService(HttpStatusCode status)
+    private static BrevoEmailService CreateService(HttpStatusCode status)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["AppSettings:BrevoApiKey"] = "test-api-key"
         }).Build();
-        return new EmailService(
+        return new BrevoEmailService(
             Options.Create(new AppSettings { EmailFrom = "sender@example.com" }),
-            new TestHttpClientFactory(status), configuration, NullLogger<EmailService>.Instance);
+            new TestHttpClientFactory(status), configuration, NullLogger<BrevoEmailService>.Instance);
     }
 
     private sealed class TestHttpClientFactory(HttpStatusCode status) : IHttpClientFactory

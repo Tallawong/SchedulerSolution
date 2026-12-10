@@ -85,7 +85,7 @@ namespace WebApi
 
             // configure DI for application services
             services.AddScoped<IAccountService, AccountService>();
-            services.AddScoped<IEmailService, EmailService>();
+            services.AddScoped<IEmailService, BrevoEmailService>();
             services.AddScoped<ISpryngSmsService, SpryngSmsService>();
             services.AddHttpClient<Backend.Interfaces.ISmsService, SmsServiceBrevo>();
             services.AddScoped<IMfaService, MfaService>();

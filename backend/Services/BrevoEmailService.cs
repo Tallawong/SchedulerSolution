@@ -16,14 +16,14 @@ using WebApi.Helpers;
 
 namespace Backend.Services
 {
-    public class EmailService : IEmailService
+    public class BrevoEmailService : IEmailService
     {
-        private readonly ILogger<EmailService> log;
+        private readonly ILogger<BrevoEmailService> log;
         private readonly AppSettings _appSettings;
         private readonly HttpClient _httpClient;
         private readonly IConfiguration _configuration;
 
-        public EmailService(IOptions<AppSettings> appSettings, IHttpClientFactory httpClientFactory, IConfiguration configuration, ILogger<EmailService> logger)
+        public BrevoEmailService(IOptions<AppSettings> appSettings, IHttpClientFactory httpClientFactory, IConfiguration configuration, ILogger<BrevoEmailService> logger)
         {
             log = logger;
             _appSettings = appSettings.Value;
