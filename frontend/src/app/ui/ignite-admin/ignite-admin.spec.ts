@@ -11,6 +11,7 @@ import { IgxGridComponent, IgxPaginatorComponent, SortingDirection } from 'ignit
 import { NEVER, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { IgniteAcceptTermsComponent, IgniteEmailAndDobComponent, IgniteFirstLastComponent, IgniteHonorificsComponent, IgniteMobileNumberComponent, IgnitePasswordComponent } from '../../core/ignite-controls';
+import { IgniteScheduleDateTimeComponent } from '../../core/ignite-controls/schedule-date-time/ignite-schedule-date-time.component';
 import { Role } from '../../entities';
 import { AccountService, AlertService } from '../../services';
 import { IgniteCreateAccountComponent } from '../ignite-create-account-component/ignite-create-account.component';
@@ -99,6 +100,7 @@ describe('Ignite administration workflows', () => {
   });
 
   it('paginates time slots while preserving task counts', async () => {
+    TestBed.overrideComponent(IgniteScheduleDateTimeComponent, { set: { template: '' } });
     const tasks = ['Reader', 'Greeter', 'Choir', 'Cleaner', 'Music', 'Hospitality', 'Steward', 'Welcome']
       .map((agentTaskStr) => ({ ...task, agentTaskStr }));
     const slots = Array.from({ length: 11 }, (_, index) => ({ ...slot, date: `${String(index + 1).padStart(2, '0')}-09-2026 10:30`, tasks: 'Reader Choir' }));

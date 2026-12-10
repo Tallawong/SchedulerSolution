@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Net;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Backend.Helpers;
 using WebApi.Helpers;
 
 namespace WebApi.Middleware
@@ -30,6 +31,9 @@ namespace WebApi.Middleware
 
                 switch (error)
                 {
+                    case HttpStatusException e:
+                        response.StatusCode = e.StatusCode;
+                        break;
                     case AppException e:
                         // custom application error
                         response.StatusCode = (int)HttpStatusCode.BadRequest;
@@ -44,7 +48,9 @@ namespace WebApi.Middleware
                         break;
                 }
 
-                var result = JsonSerializer.Serialize(new { message = error?.Message });
+                var result = error is HttpStatusException httpError
+                    ? JsonSerializer.Serialize(new { message = httpError.Message, errorCode = httpError.ErrorCode })
+                    : JsonSerializer.Serialize(new { message = error?.Message });
                 await response.WriteAsync(result);
             }
         }

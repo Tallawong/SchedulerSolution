@@ -87,7 +87,6 @@ namespace WebApi
             services.AddScoped<IAccountService, AccountService>();
             services.AddScoped<IEmailService, EmailService>();
             services.AddScoped<ISpryngSmsService, SpryngSmsService>();
-            services.AddHttpClient<EmailServiceBrevo>();
             services.AddHttpClient<Backend.Interfaces.ISmsService, SmsServiceBrevo>();
             services.AddScoped<IMfaService, MfaService>();
 

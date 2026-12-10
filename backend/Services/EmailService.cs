@@ -1,9 +1,12 @@
 #nullable enable
+using Backend.Helpers;
 using Backend.Interfaces;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
 using System;
+using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
@@ -69,15 +72,20 @@ namespace Backend.Services
                 // Send the email
                 using var response = await _httpClient.SendAsync(request).ConfigureAwait(false);
 
-                if (response.IsSuccessStatusCode)
+                if (!response.IsSuccessStatusCode)
                 {
-                    log.LogInformation("Email sent via Brevo.");
+                    log.LogError("Brevo rejected the email request with status {StatusCode}.", (int)response.StatusCode);
+                    throw new HttpStatusException(
+                        response.StatusCode == HttpStatusCode.TooManyRequests ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status502BadGateway,
+                        "Email provider is currently unavailable. Please try again later.",
+                        "EMAIL_PROVIDER_ERROR");
                 }
-                else
-                {
-                    log.LogError($"Failed to send email via Brevo. Status: {response.StatusCode}");
-                }
-                return response.IsSuccessStatusCode;
+                log.LogInformation("Email sent via Brevo.");
+                return true;
+            }
+            catch (HttpStatusException)
+            {
+                throw;
             }
             catch (Exception ex)
             {
