@@ -1,4 +1,4 @@
-<section class="admin-page slot-page" aria-labelledby="schedules-heading">
+<section class="admin-page slot-page schedule-allocator-page" aria-labelledby="schedules-heading">
   <div class="schedule-top">
     <div class="schedule-intro">
       <h1 id="schedules-heading">Schedules</h1>
@@ -33,12 +33,12 @@
   @if (account() && !isAdmin) {
       <section class="slot-panel" aria-labelledby="schedules-list-heading">
         <h2 id="schedules-list-heading" class="schedule-heading">Assigned Schedules</h2>
-        <igx-grid [data]="schedules()" rowSelection="single" (rowSelectionChanging)="rowSelectionChanging($event)" [allowFiltering]="true" [height]="'360px'" [width]="'100%'" [rowHeight]="40">
+        <igx-grid [data]="schedules()" rowSelection="single" (rowSelectionChanging)="rowSelectionChanging($event)" [allowFiltering]="true" [height]="'394px'" [width]="'100%'" [rowHeight]="40">
           <igx-column field="date" header="Date" [sortable]="true" [sortStrategy]="dateSorting"></igx-column>
           <igx-column field="userFunction" header="Task" [sortable]="true"></igx-column>
           <igx-column field="scheduleGroup" header="Group" [sortable]="true"></igx-column>
           @if (isLoggedAsAdmin) { <igx-column header="Actions"><ng-template igxCell let-cell="cell"><button igxButton="flat" type="button" [disabled]="busy()" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" (click)="$event.stopPropagation(); confirmDelete(cell.row.data)">Delete</button></ng-template></igx-column> }
-          <igx-paginator [perPage]="10" [selectOptions]="[5, 10, 30, 50, 100]"></igx-paginator>
+          <igx-paginator [perPage]="5" [selectOptions]="[5]"></igx-paginator>
         </igx-grid>
       </section>
   }

@@ -10,6 +10,13 @@ h1, h2 { margin: 0 0 12px; }
 .function-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), min(100%, 14rem))); }
 .function-fields { margin-bottom: 0; }
 .function-fields > .task-submit { width: 8rem; max-width: 100%; }
+:host(.embedded) .functions-page h1 { font-size: 1.75rem; line-height: 1.25; margin-bottom: 8px; }
+:host(.embedded) .functions-page .function-heading { font-size: 1.375rem; line-height: 1.25; margin-bottom: 8px; }
+:host(.embedded) .functions-page .slot-panel { padding: 8px; }
+:host(.embedded) .form-section.function-form { margin: 4px 0; }
+:host(.embedded) .function-fields { display: flex; flex-wrap: wrap; }
+:host(.embedded) .function-fields > igx-select, :host(.embedded) .function-fields > igx-input-group { flex: 1 1 10rem; min-width: 0; max-width: 14rem; }
+:host(.embedded) .function-fields > .task-submit { flex: 0 1 8rem; }
 .import-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .import-controls input[type='file']::file-selector-button { margin-inline-end: 8px; }
 .slot-panel { box-sizing: border-box; min-width: 0; padding: 12px; border: 1px solid #d6dbe8; border-radius: 8px; }
@@ -28,6 +35,15 @@ h1, h2 { margin: 0 0 12px; }
 .schedule-entry { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
 .schedule-entry-fields { flex: 1 1 26rem; min-width: 0; max-width: 616px; }
 .schedule-entry > .task-submit { flex: 0 0 8rem; max-width: 100%; }
+:host(.embedded) .schedule-allocator-page h1 { font-size: 1.75rem; line-height: 1.25; margin-bottom: 4px; }
+:host(.embedded) .schedule-allocator-page .schedule-heading { font-size: 1.375rem; line-height: 1.25; margin-bottom: 4px; }
+:host(.embedded) .schedule-allocator-page .slot-panel { padding: 6px; }
+:host(.embedded) .schedule-allocator-page .schedule-top { gap: 8px; margin-bottom: 0; }
+:host(.embedded) .schedule-allocator-page .schedule-intro { flex: 0 1 12rem; }
+:host(.embedded) .schedule-allocator-page .schedule-form { flex: 1 1 28rem; }
+:host(.embedded) .schedule-allocator-page .schedule-form-heading { font-size: 1.125rem; line-height: 1.2; margin-bottom: 0; }
+:host(.embedded) .schedule-allocator-page .schedule-entry-fields { flex-basis: 18rem; }
+:host(.embedded) .schedule-allocator-page .schedule-form .slot-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); margin-top: 4px; }
 .slot-fields { grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), min(100%, 300px))); max-width: 1248px; margin-top: 16px; }
 .slot-layout { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; max-width: 1248px; margin-top: 0; }
 .slot-layout .slot-fields { flex: 3 1 36rem; min-width: 0; max-width: 932px; margin-top: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), min(100%, 300px))); justify-content: end; }
@@ -37,7 +53,23 @@ h1, h2 { margin: 0 0 12px; }
 :host ::ng-deep .slot-page app-ignite-schedule-date-time .schedule-date-time > div { max-width: 300px; }
 :host ::ng-deep .slot-layout app-ignite-schedule-date-time .schedule-date-time { flex-direction: column; }
 :host ::ng-deep .slot-layout app-ignite-schedule-date-time .schedule-date-time > div { flex: 0 1 auto; }
+.time-slot-page .slot-page-heading { max-width: none; }
+.time-slot-page .slot-page-heading > h1 { font-size: 1.75rem; line-height: 1.25; }
+.time-slot-page .slot-page-heading > button { margin-inline-start: auto; }
+.time-slot-page .schedule-heading { font-size: 1.375rem; line-height: 1.25; }
+.time-slot-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+.time-slot-page .time-slot-workspace > .form-section.slot-panel { margin: 0; }
+.time-slot-page .slot-layout { gap: 8px; }
+.time-slot-page .slot-layout > app-ignite-schedule-date-time { flex: 1 1 10rem; max-width: 13rem; }
+.time-slot-page .slot-layout .slot-fields { flex: 2 1 18rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 8px; }
+@media (max-width: 950px) { .time-slot-workspace { grid-template-columns: minmax(0, 1fr); } }
 .task-panel { box-sizing: border-box; width: 50%; min-width: 0; padding: 12px; border: 1px solid #d6dbe8; border-radius: 8px; }
+.admin-page.task-page { padding-bottom: 8px; }
+.task-page-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.task-page-heading > h1, .task-page-heading > p { margin: 0; }
+.task-page-heading > button { margin-inline-start: auto; }
+.task-workspace { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; align-items: start; margin-top: 16px; }
+.task-workspace > .task-panel { width: 100%; margin: 0; }
 .create-account-form { border: 0; padding: 0; }
 .create-fields, .create-confirmation { box-sizing: border-box; min-width: 0; margin: 0; padding: 12px; border: 1px solid #d6dbe8; border-radius: 8px; }
 .create-confirmation { margin-top: 16px; }
@@ -49,6 +81,8 @@ h1, h2 { margin: 0 0 12px; }
 .task-actions, .slot-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .slot-form-heading { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 16px; max-width: 616px; margin-bottom: 12px; }
 .slot-page .slot-form-heading { margin-bottom: 0; }
+.time-slot-page .slot-form-heading { max-width: none; margin-bottom: 8px; }
+.time-slot-page .slot-form-heading > button { justify-self: end; }
 .slot-form-heading > h2 { min-width: 0; margin: 0; }
 .task-actions > .task-submit, .slot-actions > button, .slot-actions > a { width: 8rem; max-width: 100%; }
 .task-panel igx-grid, .slot-panel igx-grid {
@@ -73,6 +107,7 @@ h1, h2 { margin: 0 0 12px; }
   --igx-checkbox-tick-color: #fff;
 }
 @media (max-width: 700px) { .task-panel { width: 100%; } }
+@media (max-width: 900px) { .task-workspace { grid-template-columns: minmax(0, 1fr); } }
 .task-checkbox { --fill-color: #6a11cb; --fill-color-hover: #2575fc; --tick-color: #fff; }
 :host ::ng-deep .task-checkbox.igx-checkbox--checked:not(.igx-checkbox--disabled) .igx-checkbox__composite {
   background: linear-gradient(90deg, #6a11cb, #2575fc);

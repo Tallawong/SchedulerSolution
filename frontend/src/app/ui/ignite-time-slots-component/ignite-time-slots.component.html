@@ -1,4 +1,4 @@
-<section class="admin-page slot-page" aria-labelledby="slots-heading">
+<section class="admin-page slot-page time-slot-page" aria-labelledby="slots-heading">
   <div class="slot-page-heading">
     <h1 id="slots-heading">Time Slots</h1>
     <button igxButton="contained" type="button" routerLink="/accounts/tree" [disabled]="busy()">Back</button>
@@ -8,6 +8,7 @@
   @if (loading()) {
     <p role="status">Loading time slots...</p>
   } @else {
+    <div class="time-slot-workspace">
     <form class="form-section slot-panel" [formGroup]="counts" (ngSubmit)="save()">
       <div class="slot-actions slot-form-heading">
         <h2 class="schedule-heading">Date &amp; Tasks</h2>
@@ -25,16 +26,17 @@
     </form>
     <section class="slot-panel" aria-labelledby="slot-dates-heading">
       <h2 id="slot-dates-heading" class="schedule-heading">Time Slot Dates</h2>
-      <igx-grid [data]="slots()" primaryKey="date" rowSelection="single" (rowSelectionChanging)="rowSelectionChanging($event)" [height]="'360px'" [width]="'100%'" [rowHeight]="40">
+      <igx-grid [data]="slots()" primaryKey="date" rowSelection="single" (rowSelectionChanging)="rowSelectionChanging($event)" [height]="'364px'" [width]="'100%'" [rowHeight]="40">
         <igx-column field="date" header="Date" [sortable]="true" [sortStrategy]="dateSorting"></igx-column>
         <igx-column field="tasks" header="Tasks" [sortable]="true"></igx-column>
         <igx-column header="Actions"><ng-template igxCell let-cell="cell">
           <button igxButton="flat" type="button" [disabled]="busy()" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" (click)="$event.stopPropagation(); select(cell.row.data)">Edit</button>
           <button igxButton="flat" type="button" [disabled]="busy()" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" (click)="$event.stopPropagation(); confirmDelete(cell.row.data)">Delete</button>
         </ng-template></igx-column>
-        <igx-paginator [perPage]="10" [selectOptions]="[5, 10, 20, 50, 100]"></igx-paginator>
+        <igx-paginator [perPage]="5" [selectOptions]="[5]"></igx-paginator>
       </igx-grid>
     </section>
+    </div>
   }
   <igx-dialog title="Time Slot Deletion" leftButtonLabel="Cancel" rightButtonLabel="Delete" (leftButtonSelect)="dialog()?.close()" (rightButtonSelect)="delete()">
     <p>Are you sure you want to delete this time slot? All associated information will be permanently deleted.</p>

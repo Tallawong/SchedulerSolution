@@ -35,6 +35,57 @@ describe('MainTreeComponent', () => {
 
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+  it('filters accounts by name or email and restores the tree without discarding the editor', async () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.componentInstance.selectAccount(accounts[1]);
+    fixture.detectChanges();
+    const roles = () => fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
+      .map((item) => item.componentInstance as IgxTreeNodeComponent<Account | undefined>)
+      .filter((node) => !node.parentNode);
+    const userRole = roles().find((node) => node.nativeElement.textContent?.includes('User'))!;
+    (userRole.nativeElement.querySelector('.igx-tree-node__toggle-button') as HTMLElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('#account-filter') as HTMLInputElement;
+    input.value = '  ADA  ';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.filteredGroups().map((group) => group.role)).toEqual([Role.User]);
+    expect(roles()[0].expanded).toBe(true);
+    expect(fixture.componentInstance.filteredGroups()[0].accounts).toEqual([accounts[0]]);
+    expect(fixture.componentInstance.selectedAccount()?.id).toBe('2');
+    input.value = 'SAM@EXAMPLE';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.filteredGroups()[0].accounts).toEqual([accounts[1]]);
+    input.value = 'not-found';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.tree-scroll').textContent).toContain('No matching accounts.');
+    (fixture.nativeElement.querySelector('.tree-filter button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.filteredGroups()).toHaveLength(2);
+    expect(roles().find((node) => node.nativeElement.textContent?.includes('User'))!.expanded).toBe(false);
+    expect(fixture.componentInstance.selectedAccount()?.id).toBe('2');
+  });
+
+  it('keeps a new account draft visible when the filter has no matches', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.setFilter('not-found');
+    fixture.componentInstance.openCreateAccount();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.tree-scroll').textContent).toContain('New');
+    expect(fixture.nativeElement.querySelector('.tree-scroll').textContent).toContain('No matching accounts.');
+  });
+
   it('confirms deletion of the selected account and keeps the tree unchanged on cancellation', () => {
     const fixture = TestBed.createComponent(MainTreeComponent);
     fixture.detectChanges();

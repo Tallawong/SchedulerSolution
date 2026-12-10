@@ -1,11 +1,14 @@
-<section class="admin-page" aria-labelledby="tasks-heading">
-  <h1 id="tasks-heading">Agent Tasks</h1>
-  <p>Manage agent task names and groups.</p>
-  <button igxButton="contained" type="button" routerLink="/accounts/tree" [disabled]="busy()">Back</button>
+<section class="admin-page task-page" aria-labelledby="tasks-heading">
+  <header class="task-page-heading">
+    <h1 id="tasks-heading">Agent Tasks</h1>
+    <p>Manage agent task names and groups.</p>
+    <button igxButton="contained" type="button" routerLink="/accounts/tree" [disabled]="busy()">Back</button>
+  </header>
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   @if (loading()) {
     <p role="status">Loading tasks...</p>
   } @else {
+    <div class="task-workspace">
     <form [formGroup]="form" (ngSubmit)="save()" class="form-section task-panel">
       <h2 class="task-heading">Agent Task</h2>
       <div class="fields">
@@ -19,7 +22,7 @@
     </form>
     <section class="task-panel" aria-labelledby="task-list-heading">
     <h2 id="task-list-heading" class="task-heading">Agent Task Names</h2>
-    <igx-grid [data]="tasks()" primaryKey="agentTaskStr" rowSelection="single" (rowSelectionChanging)="rowSelectionChanging($event)" [height]="'360px'" [width]="'100%'" [rowHeight]="40">
+    <igx-grid [data]="tasks()" primaryKey="agentTaskStr" rowSelection="single" (rowSelectionChanging)="rowSelectionChanging($event)" [height]="'364px'" [width]="'100%'" [rowHeight]="40">
       <igx-column field="agentTaskStr" header="Agent Task Name" [sortable]="true"></igx-column>
       <igx-column field="isGroup" header="Group" dataType="boolean" [sortable]="true"></igx-column>
       <igx-column header="Actions">
@@ -27,9 +30,10 @@
           <button igxButton="flat" type="button" [disabled]="busy()" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" (click)="$event.stopPropagation(); confirmDelete(cell.row.data)">Delete</button>
         </ng-template>
       </igx-column>
-      <igx-paginator [perPage]="10" [selectOptions]="[5, 10, 20, 50, 100]"></igx-paginator>
+      <igx-paginator [perPage]="5" [selectOptions]="[5]"></igx-paginator>
     </igx-grid>
     </section>
+    </div>
   }
   <igx-dialog title="Agent Task Deletion" leftButtonLabel="Cancel" rightButtonLabel="Delete" (leftButtonSelect)="dialog()?.close()" (rightButtonSelect)="delete()">
     <p>Are you sure you want to delete this agent task? All associated information will be permanently deleted.</p>

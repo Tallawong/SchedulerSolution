@@ -1,4 +1,4 @@
-<section class="admin-page" aria-labelledby="functions-heading">
+<section class="admin-page functions-page" aria-labelledby="functions-heading">
   <h1 id="functions-heading">Functions</h1>
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   @if (loading()) { <p role="status">Loading account tasks...</p> }
@@ -21,12 +21,12 @@
       }
       <section class="slot-panel" aria-labelledby="functions-list-heading">
         <h2 id="functions-list-heading" class="function-heading">Assigned Functions</h2>
-        <igx-grid [data]="userTasks()" primaryKey="functionId" rowSelection="single" (rowSelectionChanging)="rowSelectionChanging($event)" [allowFiltering]="true" [height]="'360px'" [width]="'100%'" [rowHeight]="40">
+        <igx-grid [data]="userTasks()" primaryKey="functionId" rowSelection="single" (rowSelectionChanging)="rowSelectionChanging($event)" [allowFiltering]="true" [height]="'394px'" [width]="'100%'" [rowHeight]="40">
           <igx-column field="userFunction" header="Task" [sortable]="true"></igx-column>
           <igx-column field="preferredTime" header="Preferred Time" [sortable]="true"></igx-column>
           <igx-column field="group" header="Group" [sortable]="true"></igx-column>
           @if (isLoggedAsAdmin) { <igx-column header="Actions"><ng-template igxCell let-cell="cell"><button igxButton="flat" type="button" [disabled]="busy()" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" (click)="$event.stopPropagation(); confirmDelete(cell.row.data)">Delete</button></ng-template></igx-column> }
-          <igx-paginator [perPage]="10" [selectOptions]="[10, 30, 50, 100]"></igx-paginator>
+          <igx-paginator [perPage]="5" [selectOptions]="[5]"></igx-paginator>
         </igx-grid>
       </section>
     }

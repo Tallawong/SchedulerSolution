@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterEveryRender, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { IgxDialogComponent, IgxTreeComponent, IgxTreeNode, IgxTreeNodeComponent } from 'igniteui-angular';
+import { IgxDialogComponent, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxTreeComponent, IgxTreeNode, IgxTreeNodeComponent } from 'igniteui-angular';
 import { finalize, first } from 'rxjs';
 import { Account, Role } from '../../entities';
 import { AccountService } from '../../services';
@@ -13,7 +13,7 @@ import { TreeSelectionService, TreeViewState } from './tree-selection.service';
 
 @Component({
   selector: 'app-main-tree',
-  imports: [IgxDialogComponent, IgxTreeComponent, IgxTreeNodeComponent, IgniteAccountEditComponent, IgniteCreateAccountComponent, FunctionComponent, ScheduleAllocatorComponent],
+  imports: [IgxDialogComponent, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxTreeComponent, IgxTreeNodeComponent, IgniteAccountEditComponent, IgniteCreateAccountComponent, FunctionComponent, ScheduleAllocatorComponent],
   templateUrl: './main-tree-component.html',
   styleUrl: './main-tree-component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,6 +36,7 @@ export class MainTreeComponent {
   private pendingScrollTop: number | null = null;
   private pendingExpandedRole: string | null = null;
   private pendingCreatedScroll: { id: string | null } | null = null;
+  private pendingFilterExpansion = false;
   private lastDraftRole: Role | null = null;
   readonly restoredState = signal<TreeViewState | null>(null);
 
@@ -50,6 +51,9 @@ export class MainTreeComponent {
   readonly panelBusy = computed(() => this.deleting() || !!this.editor()?.saving() || !!this.createEditor()?.busy() || !!this.functionsEditor()?.busy() || !!this.schedulesEditor()?.busy());
   readonly loading = signal(true);
   readonly error = signal('');
+  readonly filter = signal('');
+  readonly filterTerm = computed(() => this.filter().trim().toLocaleLowerCase());
+  readonly filterExpandedRoles = signal<string[] | null>(null);
   readonly groups = computed(() => {
     const grouped = new Map<string, Account[]>();
     for (const account of this.accounts()) {
@@ -67,14 +71,41 @@ export class MainTreeComponent {
       accounts: accounts.sort((a, b) => this.accountName(a).localeCompare(this.accountName(b))),
     }));
   });
+  readonly filteredGroups = computed(() => {
+    const term = this.filterTerm();
+    if (!term) return this.groups();
+    return this.groups().map((group) => ({
+      ...group,
+      accounts: group.accounts.filter((account) => this.accountLabel(account).toLocaleLowerCase().includes(term)),
+    })).filter((group) => group.accounts.length > 0 ||
+      (this.panel() === 'create' && group.role === this.draftRole()) ||
+      group.role === this.pendingAccount()?.role);
+  });
+  readonly hasMatchingAccounts = computed(() => this.filteredGroups().some((group) => group.accounts.length > 0));
+
+  setFilter(value: string): void {
+    if (!this.filterTerm() && value.trim()) {
+      const groups = this.filteredGroups();
+      this.filterExpandedRoles.set(this.roleNodes().flatMap((node, index) => node.expanded && groups[index] ? [groups[index].role] : []));
+    }
+    this.filter.set(value);
+    this.pendingFilterExpansion = true;
+  }
 
   constructor() {
     afterEveryRender(() => {
+      if (this.pendingFilterExpansion) {
+        const expandedRoles = this.filterExpandedRoles() ?? [];
+        this.roleNodes().forEach((node, index) => {
+          node.expanded = !!this.filterTerm() || expandedRoles.includes(this.filteredGroups()[index]?.role);
+        });
+        this.pendingFilterExpansion = false;
+      }
       const draftRole = this.panel() === 'create' ? this.draftRole() : null;
       if (draftRole && draftRole !== this.lastDraftRole) this.pendingExpandedRole = draftRole;
       this.lastDraftRole = draftRole;
       if (this.pendingExpandedRole) {
-        const index = this.groups().findIndex((group) => group.role === this.pendingExpandedRole);
+        const index = this.filteredGroups().findIndex((group) => group.role === this.pendingExpandedRole);
         const node = this.roleNodes()[index];
         if (node) {
           node.expanded = true;
@@ -199,9 +230,9 @@ export class MainTreeComponent {
   }
 
   private rememberTree(selectedId: string | null): void {
-    const groups = this.groups();
+    const groups = this.filteredGroups();
     this.treeSelection.remember(selectedId, {
-      expandedRoles: this.roleNodes().flatMap((node, index) => node.expanded && groups[index] ? [groups[index].role] : []),
+      expandedRoles: this.filterTerm() ? this.filterExpandedRoles() ?? [] : this.roleNodes().flatMap((node, index) => node.expanded && groups[index] ? [groups[index].role] : []),
       expandedAccounts: this.accountNodes().flatMap((node) => node.expanded && node.data ? [node.data.id] : []),
       scrollTop: this.treePanel()?.nativeElement.scrollTop ?? 0,
     });
@@ -232,6 +263,7 @@ export class MainTreeComponent {
   }
 
   accountCreated(created: CreatedAccount): void {
+    this.setFilter('');
     this.panel.set('account');
     this.error.set('');
     this.pendingExpandedRole = created.role;

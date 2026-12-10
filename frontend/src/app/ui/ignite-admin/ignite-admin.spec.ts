@@ -7,7 +7,7 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
-import { IgxGridComponent, SortingDirection } from 'igniteui-angular';
+import { IgxGridComponent, IgxPaginatorComponent, SortingDirection } from 'igniteui-angular';
 import { NEVER, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { IgniteAcceptTermsComponent, IgniteEmailAndDobComponent, IgniteFirstLastComponent, IgniteHonorificsComponent, IgniteMobileNumberComponent, IgnitePasswordComponent } from '../../core/ignite-controls';
@@ -77,6 +77,51 @@ describe('Ignite administration workflows', () => {
     expect(component.tasks()).toEqual([]);
   });
 
+  it('paginates tasks within the responsive editor layout', async () => {
+    const tasks = Array.from({ length: 11 }, (_, index) => ({ ...task, agentTaskStr: `Task ${index + 1}` }));
+    service.getAllAgentTaskConfigs.mockReturnValueOnce(of(tasks));
+    const fixture = TestBed.createComponent(IgniteTasksComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const workspace = fixture.nativeElement.querySelector('.task-workspace') as HTMLElement;
+    const paginator = fixture.debugElement.query(By.directive(IgxPaginatorComponent)).componentInstance as IgxPaginatorComponent;
+    const styles = readFileSync(resolve('src/app/ui/ignite-admin/ignite-admin.css'), 'utf8');
+    expect(workspace.querySelectorAll(':scope > .task-panel')).toHaveLength(2);
+    expect(styles).toMatch(/\.task-workspace\s*\{[^}]*grid-template-columns:\s*minmax\(0, 2fr\) minmax\(0, 3fr\)/);
+    expect(styles).toMatch(/@media \(max-width: 900px\)\s*\{\s*\.task-workspace\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
+    expect(paginator.perPage).toBe(5);
+    expect(paginator.totalRecords).toBe(11);
+    paginator.nextPage();
+    fixture.detectChanges();
+    expect(paginator.page).toBe(1);
+    expect(fixture.componentInstance.tasks()).toEqual(tasks);
+  });
+
+  it('paginates time slots while preserving task counts', async () => {
+    const tasks = ['Reader', 'Greeter', 'Choir', 'Cleaner', 'Music', 'Hospitality', 'Steward', 'Welcome']
+      .map((agentTaskStr) => ({ ...task, agentTaskStr }));
+    const slots = Array.from({ length: 11 }, (_, index) => ({ ...slot, date: `${String(index + 1).padStart(2, '0')}-09-2026 10:30`, tasks: 'Reader Choir' }));
+    service.getAllAgentTaskConfigs.mockReturnValueOnce(of(tasks));
+    service.getTimeSlotsTasks.mockReturnValueOnce(of(slots));
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const paginator = fixture.debugElement.query(By.directive(IgxPaginatorComponent)).componentInstance as IgxPaginatorComponent;
+    expect(fixture.nativeElement.querySelectorAll('.slot-fields input[type="number"]')).toHaveLength(8);
+    expect(paginator.perPage).toBe(5);
+    expect(paginator.totalRecords).toBe(11);
+    paginator.nextPage();
+    fixture.detectChanges();
+    expect(paginator.page).toBe(1);
+    fixture.componentInstance.select(slots[5]);
+    expect(fixture.componentInstance.counts.controls['Reader'].value).toBe(1);
+    expect(fixture.componentInstance.counts.controls['Choir'].value).toBe(1);
+    fixture.componentInstance.save();
+    expect(service.setTimeSlotsTasks).toHaveBeenCalledWith(expect.objectContaining({ date: slots[5].date, tasks: 'Reader Choir' }));
+  });
+
   it('shows Back and Add/Update, including Back while loading', () => {
     service.getAllAgentTaskConfigs.mockReturnValueOnce(NEVER);
     const loadingFixture = TestBed.createComponent(IgniteTasksComponent);
@@ -113,6 +158,28 @@ describe('Ignite administration workflows', () => {
     expect(styles).toMatch(/\.form-section\s*\{\s*margin:\s*24px 0\s*;/);
     expect(slotFormRule).not.toBeNull();
     expect(slotFormRule![1]).not.toMatch(/margin(?:-bottom)?\s*:/);
+  });
+
+  it('separates the Time Slots action row from its controls', () => {
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    const heading = fixture.nativeElement.querySelector('.time-slot-page .slot-form-heading') as HTMLElement;
+    const styles = readFileSync(resolve('src/app/ui/ignite-admin/ignite-admin.css'), 'utf8');
+    expect(heading.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Add/Update');
+    expect(heading.nextElementSibling?.classList.contains('slot-layout')).toBe(true);
+    expect(styles).toMatch(/\.time-slot-page\s+\.slot-form-heading\s*\{[^}]*margin-bottom:\s*8px/);
+  });
+
+  it('aligns the Time Slots actions to the right', () => {
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    const page = fixture.nativeElement.querySelector('.time-slot-page') as HTMLElement;
+    const styles = readFileSync(resolve('src/app/ui/ignite-admin/ignite-admin.css'), 'utf8');
+    expect(page.querySelector('.slot-page-heading > button')?.textContent?.trim()).toBe('Back');
+    expect(page.querySelector('.slot-form-heading > button')?.textContent?.trim()).toBe('Add/Update');
+    expect(styles).toMatch(/\.time-slot-page\s+\.slot-page-heading\s*\{[^}]*max-width:\s*none/);
+    expect(styles).toMatch(/\.time-slot-page\s+\.slot-page-heading\s*>\s*button\s*\{[^}]*margin-inline-start:\s*auto/);
+    expect(styles).toMatch(/\.time-slot-page\s+\.slot-form-heading\s*>\s*button\s*\{[^}]*justify-self:\s*end/);
   });
 
   it('uses the shared compact grid style for Time Slot Dates', () => {

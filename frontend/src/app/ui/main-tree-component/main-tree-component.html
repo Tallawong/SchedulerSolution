@@ -15,15 +15,25 @@
         <button type="button" class="account-choice new-account" [class.selected]="panel() === 'create'" [attr.aria-current]="panel() === 'create' ? 'true' : null" [disabled]="panelBusy()" (click)="openCreateAccount()">New Account</button>
         <button type="button" class="account-choice tree-delete" [disabled]="!selectedAccount() || panel() === 'create' || pendingAccountSelected() || panelBusy()" (click)="confirmDelete()">Delete</button>
       </div>
+      <div class="tree-filter">
+        <igx-input-group type="border">
+          <label igxLabel for="account-filter">Filter accounts by name or email</label>
+          <input igxInput id="account-filter" type="search" [value]="filter()" (input)="setFilter($any($event.target).value)" />
+        </igx-input-group>
+        <button type="button" class="account-choice" [disabled]="!filter()" (click)="setFilter('')">Clear</button>
+      </div>
       <div #treePanel class="tree-scroll">
       @if (loading()) { <p role="status">Loading accounts...</p> }
       @if (!loading() && groups().length === 0) {
         <p>No accounts available.</p>
       }
-      @if (groups().length > 0) {
+      @if (!loading() && filterTerm() && groups().length > 0 && !hasMatchingAccounts()) {
+        <p role="status">No matching accounts.</p>
+      }
+      @if (filteredGroups().length > 0) {
         <igx-tree aria-label="Accounts by role" (activeNodeChanged)="accountNodeActivated($event)">
-          @for (group of groups(); track group.role) {
-            <igx-tree-node #roleNode [expanded]="restoredState() ? restoredState()!.expandedRoles.includes(group.role) : true">
+          @for (group of filteredGroups(); track group.role) {
+            <igx-tree-node #roleNode [expanded]="filterTerm() ? true : filterExpandedRoles() ? filterExpandedRoles()!.includes(group.role) : restoredState() ? restoredState()!.expandedRoles.includes(group.role) : true">
               {{ group.role }}
               @if (panel() === 'create' && group.role === draftRole()) {
                 <igx-tree-node [expanded]="true">

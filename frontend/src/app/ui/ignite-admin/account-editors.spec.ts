@@ -6,7 +6,7 @@ import { provideAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import * as signalR from '@microsoft/signalr';
-import { IgxDatePickerComponent, IgxGridComponent, IgxInputGroupComponent, IgxSelectComponent, IgxTimePickerComponent, SortingDirection } from 'igniteui-angular';
+import { IgxDatePickerComponent, IgxGridComponent, IgxInputGroupComponent, IgxPaginatorComponent, IgxSelectComponent, IgxTimePickerComponent, SortingDirection } from 'igniteui-angular';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { of } from 'rxjs';
@@ -73,6 +73,29 @@ describe('Account Ignite editors', () => {
     expect(service.testAddFunction).toHaveBeenCalledWith('account-2', expect.objectContaining({ userFunction: 'Greeter', preferredTime: '14:45' }));
     expect(service.addFunction).toHaveBeenCalledWith('account-2', expect.objectContaining({ preferredTime: '14:45' }));
     expect(service.addFunction.mock.calls[0][1]).not.toHaveProperty('functionId');
+  });
+
+  it('paginates assigned functions and submits a group task in the embedded editor', async () => {
+    const tasks = Array.from({ length: 11 }, (_, index) => ({ ...task, functionId: index + 1, userFunction: `Task ${index + 1}` }));
+    service.getById.mockReturnValue(of({ ...account, userFunctions: tasks }));
+    service.getAllAgentTaskConfigs.mockReturnValue(of([{ agentTaskStr: 'Group task', isGroup: true }]));
+    const fixture = TestBed.createComponent(FunctionComponent);
+    fixture.componentRef.setInput('accountId', 'account-2');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const paginator = fixture.debugElement.query(By.directive(IgxPaginatorComponent)).componentInstance as IgxPaginatorComponent;
+    const grid = fixture.debugElement.query(By.directive(IgxGridComponent)).componentInstance as IgxGridComponent;
+    expect(grid.allowFiltering).toBe(true);
+    expect(paginator.perPage).toBe(5);
+    expect(paginator.totalRecords).toBe(11);
+    paginator.nextPage();
+    fixture.detectChanges();
+    expect(paginator.page).toBe(1);
+    expect(fixture.nativeElement.querySelector('#function-group')).toBeTruthy();
+    fixture.componentInstance.form.patchValue({ preferredTime: '14:45', groupTask: 'A' });
+    fixture.componentInstance.onAddTask();
+    expect(service.addFunction).toHaveBeenCalledWith('account-2', expect.objectContaining({ userFunction: 'Group task', group: 'A', isGroup: true }));
   });
 
   it('selects only the chosen assigned function and loads its values', async () => {
@@ -152,6 +175,29 @@ describe('Account Ignite editors', () => {
     const selects = form.queryAll(By.directive(IgxSelectComponent));
     expect(selects).toHaveLength(2);
     expect(selects.every((select) => select.componentInstance.type === 'border')).toBe(true);
+  });
+
+  it('paginates assigned schedules and submits a group schedule in the embedded editor', async () => {
+    const schedules = Array.from({ length: 11 }, (_, index) => ({ date: `${String(index + 1).padStart(2, '0')}-09-2026 10:30`, userFunction: 'Choir', scheduleGroup: 'A' } as import('../../entities/schedule').Schedule));
+    service.getById.mockReturnValue(of({ ...account, userFunctions: [{ ...task, userFunction: 'Choir', group: 'A', isGroup: true }], schedules }));
+    service.getAllAgentTaskConfigs.mockReturnValue(of([{ agentTaskStr: 'Choir', isGroup: true }]));
+    const fixture = TestBed.createComponent(ScheduleAllocatorComponent);
+    fixture.componentRef.setInput('accountId', 'account-2');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const paginator = fixture.debugElement.query(By.directive(IgxPaginatorComponent)).componentInstance as IgxPaginatorComponent;
+    const grid = fixture.debugElement.query(By.directive(IgxGridComponent)).componentInstance as IgxGridComponent;
+    expect(grid.allowFiltering).toBe(true);
+    expect(paginator.perPage).toBe(5);
+    expect(paginator.totalRecords).toBe(11);
+    paginator.nextPage();
+    fixture.detectChanges();
+    expect(paginator.page).toBe(1);
+    expect(fixture.debugElement.query(By.css('.schedule-form')).queryAll(By.directive(IgxSelectComponent))).toHaveLength(2);
+    fixture.componentInstance.form.patchValue({ scheduledDate: new Date(2027, 0, 2, 10, 30) });
+    fixture.componentInstance.onAddSchedule();
+    expect(service.addSchedule).toHaveBeenCalledWith('account-2', expect.objectContaining({ userFunction: 'Choir', scheduleGroup: 'A' }));
   });
 
   it('uses the shared compact grid theme for assigned schedules', async () => {

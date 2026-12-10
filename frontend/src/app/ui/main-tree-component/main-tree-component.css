@@ -24,6 +24,8 @@ header p { margin: 0 0 8px; }
 .account-choice { --app-control-height: 28px; border: 0; padding: 6px 4px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
 .tree-actions { display: flex; flex-wrap: wrap; align-items: center; align-self: flex-start; gap: 8px; padding: 12px; margin-bottom: 12px; border: 1px solid #d0d0d0; border-radius: 12px; }
 .tree-actions .account-choice { --app-control-padding-y: 0px; display: inline-flex; align-items: center; justify-content: center; width: 8rem; max-width: 100%; padding-inline: 8px; border: 0; border-radius: var(--app-button-radius, 8px); }
+.tree-filter { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.tree-filter igx-input-group { flex: 1 1 0; min-width: 0; }
 .account-choice.selected { color: #0756a3; font-weight: 700; }
 .account-choice:focus-visible { outline: 2px solid #0756a3; outline-offset: 2px; }
 .error { color: #a11b1b; }
