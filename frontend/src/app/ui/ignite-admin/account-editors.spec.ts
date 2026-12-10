@@ -32,17 +32,18 @@ describe('Account Ignite editors', () => {
   });
 
   it('applies shared centered, rounded action-button rules to Functions buttons', async () => {
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/accounts/tree/account-2/functions', FunctionComponent);
-    await harness.fixture.whenStable();
-    harness.detectChanges();
-    const buttons = Array.from(harness.routeNativeElement!.querySelectorAll('button'))
+    const fixture = TestBed.createComponent(FunctionComponent);
+    fixture.componentRef.setInput('accountId', 'account-2');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const buttons = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
       .filter((button) => ['Add/Update', 'Delete'].includes(button.textContent?.trim() ?? ''));
     expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Add/Update', 'Delete']);
     const style = document.createElement('style');
     style.textContent = sharedStyles;
     document.head.appendChild(style);
-    document.body.appendChild(harness.fixture.nativeElement);
+    document.body.appendChild(fixture.nativeElement);
     try {
       const rules = Array.from(style.sheet!.cssRules).filter((rule): rule is CSSStyleRule => 'selectorText' in rule && 'style' in rule);
       for (const button of buttons) {
@@ -51,7 +52,7 @@ describe('Account Ignite editors', () => {
         expect(matchingRules.some((rule) => rule.style.borderRadius === 'var(--app-button-radius)' && rule.style.paddingBlock === '0px' && rule.style.lineHeight === 'normal')).toBe(true);
       }
     } finally {
-      harness.fixture.nativeElement.remove();
+      fixture.nativeElement.remove();
       style.remove();
     }
   });
