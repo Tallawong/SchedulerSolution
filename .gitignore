@@ -5,3 +5,5 @@ NON_CHECKIN
 /frontend/obj
 /Solution.slnLaunch.user
 /frontend/.angular
+/backend.Tests/obj
+/backend.Tests/bin
