@@ -8,6 +8,14 @@ export interface TreeViewState {
   scrollTop: number;
 }
 
+/**
+ * Temporarily retains the selected account, expanded nodes, and scroll position
+ * for restoring the Accounts tree after navigation. State is cleared when
+ * consumed or when the signed-in account changes or signs out.
+ *
+ * Admin layouts were checked against a 1366 × 768 desktop viewport; panel
+ * dimensions are controlled by their styles, not by this service.
+ */
 @Injectable({ providedIn: 'root' })
 export class TreeSelectionService {
   private readonly accountService = inject(AccountService);

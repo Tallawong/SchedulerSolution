@@ -8,16 +8,18 @@ namespace WebApi.Helpers
         // automatically deleted from the database after this time
         public int RefreshTokenTTL { get; set; }
 
+        // AppSettings:BrevoApiKey authenticates Brevo API requests for sending email.
+        // A missing or invalid key prevents email delivery; store it in User Secrets
+        // or secure deployment settings, not tracked configuration.
         public string EmailFrom { get; set; }
-        public string SmtpHost { get; set; }
-        public int SmtpPort { get; set; }
-        public string SmtpUser { get; set; }
-        public string SmtpPass { get; set; }
         public string Tasks { get; set; }
         public string GroupTasks { get; set; }
         public string ClientTimeZoneId { get; set; }
 
         // Spryng SMS Settings
+        // Authenticates Spryng API requests for SMS multi-factor verification codes.
+        // A missing or invalid token prevents SMS delivery; store it in User Secrets
+        // or secure deployment settings, not tracked configuration.
         public string SpryngApiToken { get; set; }
         public string SpryngSender { get; set; }
     }

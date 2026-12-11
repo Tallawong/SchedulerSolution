@@ -145,11 +145,6 @@ jobs:
                 "slotSetting": false
               },
               {
-                "name": "AppSettings:SmtpPass",
-                "value": "${{ secrets.APPSETTINGS__SMTPPASS }}",
-                "slotSetting": false
-              },
-              {
                 "name": "AppSettings:SpryngApiToken",
                 "value": "${{ secrets.APPSETTINGS__SPRYNGAPITOKEN }}",
                 "slotSetting": false
