@@ -97,6 +97,15 @@ jobs:
         with:
           name: .net-app
 
+      - name: Validate Brevo API key is configured
+        shell: pwsh
+        env:
+          BREVO_API_KEY: ${{ secrets.APPSETTINGS__BREVOAPIKEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:BREVO_API_KEY)) {
+            throw 'GitHub secret APPSETTINGS__BREVOAPIKEY is missing or empty; Azure settings were not changed.'
+          }
+
 
 # •	Workflow sends client-id, tenant-id, subscription-id
 # •	GitHub provides an OIDC token

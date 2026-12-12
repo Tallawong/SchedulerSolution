@@ -2054,25 +2054,21 @@ namespace WebApi.Services
                             {
                                 string message = $@"This is a weekly reminder that <row>{a.FirstName} {a.LastName}</row> is scheduled to attend their duties.";
                                 string subject = $@"Reminder: {a.FirstName} {a.LastName} is {s.UserFunction} on {scheduleDate.ToString(ConstantsDefined.DateTimeFormat)}";
-                                _emailService.SendEmailAsync(
-                                    to: a.Email,
-                                    subject: subject,
-                                    body: message
-                                ).GetAwaiter().GetResult();
-                                s.NotifiedWeekBefore = true;
-                                log.LogDebug("Schedule ready for week ahead of reminder for an account is: {0} {1} {2}", a.FirstName, a.LastName, a.Email);
+                                if (TrySendReminder(a.Email, subject, message))
+                                {
+                                    s.NotifiedWeekBefore = true;
+                                    log.LogDebug("Schedule ready for week ahead of reminder for an account is: {0} {1} {2}", a.FirstName, a.LastName, a.Email);
+                                }
                             }
                             if ((scheduleDate - now) < THREE_DAYS_TIMEOUT && a.NotifyThreeDaysBefore == true && s.NotifiedThreeDaysBefore == false)
                             {
                                 string message = $@"This is a three-day reminder that <row>{a.FirstName} {a.LastName}</row> is scheduled to attend their duties.";
                                 string subject = $@"Reminder: {a.FirstName} {a.LastName} is {s.UserFunction} on {scheduleDate.ToString(ConstantsDefined.DateTimeFormat)}";
-                                _emailService.SendEmailAsync(
-                                    to: a.Email,
-                                    subject: subject,
-                                    body: message
-                                ).GetAwaiter().GetResult();
-                                s.NotifiedThreeDaysBefore = true;
-                                log.LogDebug("Schedule ready for 3 days ahead of reminder for an account is: {0} {1} {2}", a.FirstName, a.LastName, a.Email);
+                                if (TrySendReminder(a.Email, subject, message))
+                                {
+                                    s.NotifiedThreeDaysBefore = true;
+                                    log.LogDebug("Schedule ready for 3 days ahead of reminder for an account is: {0} {1} {2}", a.FirstName, a.LastName, a.Email);
+                                }
                             }
                             _context.Accounts.Update(a);
                             _context.SaveChanges();
@@ -2122,6 +2118,21 @@ namespace WebApi.Services
                     semaphoreObject.Release();
                     log.LogInformation("SendRemindingEmail4Functions after locking");
                 }
+            }
+        }
+
+        private bool TrySendReminder(string to, string subject, string body)
+        {
+            try
+            {
+                var sent = _emailService.SendEmailAsync(to, subject, body).GetAwaiter().GetResult();
+                if (!sent) log.LogWarning("Reminder email was not accepted by the provider.");
+                return sent;
+            }
+            catch (HttpStatusException ex)
+            {
+                log.LogWarning("Reminder email failed with {ErrorCode}; it can be retried later.", ex.ErrorCode);
+                return false;
             }
         }
 
