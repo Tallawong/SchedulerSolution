@@ -484,7 +484,7 @@ describe('Ignite administration workflows', () => {
     expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ title: 'Ms', firstName: 'Ada', lastName: 'Smith', dob: '12-02-1990', email: 'ada@example.com', role: Role.User, phoneNumber: '123456789' }));
   });
 
-  it.each([['accounts', 'Choose file:'], ['time-slots', 'Choose file:']] as const)('shows the file label for %s', (type, expectedLabel) => {
+  it.each([['accounts', 'Choose file:'], ['time-slots', 'Choose file:']] as const)('provides an accessible file label for %s', (type, expectedLabel) => {
     TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { data: { importType: type } } } });
     const fixture = TestBed.createComponent(IgniteImportComponent);
     fixture.detectChanges();
@@ -492,6 +492,14 @@ describe('Ignite administration workflows', () => {
     const input = fixture.nativeElement.querySelector('#import-file') as HTMLInputElement;
     expect(label.control).toBe(input);
     expect(label.textContent?.trim()).toBe(expectedLabel);
+    expect(label.classList.contains('visually-hidden')).toBe(true);
+    const panel = fixture.nativeElement.querySelector('.import-panel') as HTMLElement;
+    expect(panel.contains(input)).toBe(true);
+    expect(panel.contains(backButton(fixture.nativeElement))).toBe(true);
+    expect(panel.querySelector('.import-controls button')?.textContent?.trim()).toBe('Import');
+    expect(panel.querySelector('.import-back-frame')?.contains(backButton(fixture.nativeElement))).toBe(true);
+    expect(panel.querySelector('.import-file-frame')?.contains(input)).toBe(true);
+    expect(panel.querySelector('.import-file-frame .import-controls button')?.textContent?.trim()).toBe('Import');
     expect(backButton(fixture.nativeElement).disabled).toBe(false);
     fixture.componentInstance.busy.set(true);
     fixture.detectChanges();
@@ -506,6 +514,15 @@ describe('Ignite administration workflows', () => {
     component.upload();
     expect(service[method]).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/accounts/tree']);
+  });
+
+  it.each(['accounts', 'time-slots'])('does not repeat the selected filename for %s', (type) => {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { data: { importType: type } } } });
+    const fixture = TestBed.createComponent(IgniteImportComponent);
+    fixture.componentInstance.file.set(new File(['data'], 'import.xlsx'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('import.xlsx');
+    expect((fixture.nativeElement.querySelector('.import-controls button') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it.each([

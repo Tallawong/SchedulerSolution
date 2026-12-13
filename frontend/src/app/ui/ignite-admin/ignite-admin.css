@@ -17,8 +17,12 @@ h1, h2 { margin: 0 0 12px; }
 :host(.embedded) .function-fields { display: flex; flex-wrap: wrap; }
 :host(.embedded) .function-fields > igx-select, :host(.embedded) .function-fields > igx-input-group { flex: 1 1 10rem; min-width: 0; max-width: 14rem; }
 :host(.embedded) .function-fields > .task-submit { flex: 0 1 8rem; }
+.import-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; width: fit-content; max-width: 100%; }
+.import-back-frame, .import-file-frame { box-sizing: border-box; width: fit-content; max-width: 100%; padding: 12px; border: 1px solid #d6dbe8; border-radius: 8px; }
+.import-panel .form-section { margin: 0; }
 .import-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.import-controls input[type='file']::file-selector-button { margin-inline-end: 8px; }
+:host .admin-page .import-controls input[type='file'] { max-width: 100%; height: var(--app-ignite-button-height, 28px); min-height: var(--app-ignite-button-height, 28px); padding-block: 0; line-height: normal; }
+.import-controls input[type='file']::file-selector-button { box-sizing: border-box; height: 100%; margin-inline-end: 8px; }
 .slot-panel { box-sizing: border-box; min-width: 0; padding: 12px; border: 1px solid #d6dbe8; border-radius: 8px; }
 .slot-page section.slot-panel { padding-top: 4px; }
 .slot-page #slot-dates-heading { margin-bottom: 0; }

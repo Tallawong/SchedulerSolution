@@ -144,7 +144,7 @@ jobs:
           app-settings-json: |
             [
               {
-                "name": "AppSettings:Secret",
+                "name": "AppSettings:JwtSecret",
                 "value": "${{ secrets.APPSETTINGS__JWTSECRET }}",
                 "slotSetting": false
               },

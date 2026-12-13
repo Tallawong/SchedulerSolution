@@ -3167,8 +3167,8 @@ namespace WebApi.Services
 
         private string generateJwtToken(Account account, bool isTemp = false)
         {
-            if (string.IsNullOrWhiteSpace(_appSettings.Secret))
-                throw new InvalidOperationException("JWT signing is not configured. Set AppSettings:Secret using a secure configuration provider.");
+            if (string.IsNullOrWhiteSpace(_appSettings.JwtSecret))
+                throw new InvalidOperationException("JWT signing is not configured. Set AppSettings:JwtSecret using a secure configuration provider.");
 
             /*
              * Normally the JWT signature is validated on the server (in our case in JwtMiddleware),
@@ -3179,7 +3179,7 @@ namespace WebApi.Services
              * it can then can be used to alter and sign a JWT with changes made.
             */
             var tokenHandler = new JwtSecurityTokenHandler();
-            var key = Encoding.ASCII.GetBytes(_appSettings.Secret);
+            var key = Encoding.ASCII.GetBytes(_appSettings.JwtSecret);
 
             var claims = new List<Claim> { new Claim("id", account.Id.ToString()) };
             if (isTemp)
@@ -3226,7 +3226,7 @@ namespace WebApi.Services
 
             //constructing part 3: HS512(part1 + "." + part2, key)
             var tobeHashed = string.Join(".", partOne, partTwo);
-            var sha = new HMACSHA512(Encoding.UTF8.GetBytes(_appSettings.Secret));
+            var sha = new HMACSHA512(Encoding.UTF8.GetBytes(_appSettings.JwtSecret));
             var hashedByteArray = sha.ComputeHash(Encoding.UTF8.GetBytes(tobeHashed));
 
             //You need to base64UrlEncode the signature hash value

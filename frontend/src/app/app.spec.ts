@@ -65,6 +65,23 @@ describe('App', () => {
     expect(logoutCalls).toBe(1);
   });
 
+  it.each([
+    [Role.Admin, ['Dashboard', 'Unattended']],
+    [Role.User, ['User']],
+  ])('omits Profile from navigation for role %s', async (role, expectedLinks) => {
+    const signedIn = new Account();
+    signedIn.role = role;
+    account.next(signedIn);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const nav = fixture.nativeElement.querySelector('nav') as HTMLElement;
+    expect(Array.from(nav.querySelectorAll('a')).map((link) => link.textContent?.trim())).toEqual(expectedLinks);
+    expect(nav.querySelector('a[href="/profile"]')).toBeNull();
+    expect(nav.querySelector('button')?.textContent?.trim()).toBe('Logout');
+  });
+
   it('logs out from the navigation button without issuing a competing route change', async () => {
     const signedIn = new Account();
     signedIn.role = Role.User;

@@ -36,7 +36,7 @@ namespace WebApi.Middleware
             try
             {
                 var tokenHandler = new JwtSecurityTokenHandler();
-                var key = Encoding.ASCII.GetBytes(_appSettings.Secret);
+                var key = Encoding.ASCII.GetBytes(_appSettings.JwtSecret);
 
                 //SecurityToken validatedToken = new SecurityToken();
                 tokenHandler.ValidateToken(token, new TokenValidationParameters
@@ -87,7 +87,7 @@ namespace WebApi.Middleware
             try
             {
                 var tokenHandler = new JwtSecurityTokenHandler();
-                var key = Encoding.ASCII.GetBytes(_appSettings.Secret);
+                var key = Encoding.ASCII.GetBytes(_appSettings.JwtSecret);
 
                 //SecurityToken validatedToken = new SecurityToken();
                 tokenHandler.ValidateToken(token, new TokenValidationParameters
