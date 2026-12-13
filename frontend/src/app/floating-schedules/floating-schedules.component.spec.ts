@@ -73,7 +73,7 @@ describe('FloatingSchedulesComponent', () => {
 
     expect(errorSpy).toHaveBeenCalledOnce();
     expect(errorSpy.mock.calls[0][0]).toBeInstanceOf(HttpErrorResponse);
-    expect(message).toBe('Schedules unavailable');
+    expect(message).toBe('The server could not complete the request. Please try again later.');
     expect(component.isLoaded).toBe(false);
     subscription.unsubscribe();
   });

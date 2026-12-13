@@ -4,6 +4,7 @@ import { filter } from 'rxjs/operators';
 
 import { Alert, AlertType } from '../../entities';
 import { ViewportScroller } from '@angular/common';
+import { getErrorMessage } from '../../core/helpers/error-message';
 
 @Injectable({ providedIn: 'root' })
 export class AlertService {
@@ -23,47 +24,8 @@ export class AlertService {
   }
 
   error(error: unknown, options?: Partial<Alert>) {
-    const message = this.errorMessage(error) || 'An unexpected error occurred. Please try again.';
+    const message = getErrorMessage(error);
     this.alert(new Alert({ ...options, type: AlertType.Error, message }));
-  }
-
-  // HTTP failures may wrap API messages in error.error or validation errors.
-  // Always publish text, never an object or raw HTML.
-  private errorMessage(value: unknown, seen = new Set<object>()): string | undefined {
-    if (typeof value === 'string') return value.trim() || undefined;
-    if (value === null || typeof value !== 'object' || seen.has(value)) return undefined;
-    seen.add(value);
-
-    if (Array.isArray(value)) {
-      return (
-        value
-          .map((item) => this.errorMessage(item, seen))
-          .filter(Boolean)
-          .join('; ') || undefined
-      );
-    }
-
-    const error = value as Record<string, unknown>;
-    const nested = this.errorMessage(error['error'], seen);
-    if (nested) return nested;
-
-    const validation = error['errors'];
-    if (validation && typeof validation === 'object') {
-      const details = Object.entries(validation)
-        .map(([field, messages]) => {
-          const text = this.errorMessage(messages, seen);
-          return text ? (field ? `${field}: ${text}` : text) : '';
-        })
-        .filter(Boolean)
-        .join('; ');
-      if (details) return details;
-    }
-
-    for (const key of ['detail', 'errorMessage', 'message', 'title']) {
-      const text = error[key];
-      if (typeof text === 'string' && text.trim()) return text.trim();
-    }
-    return undefined;
   }
 
   info(message: string, options?: Partial<Alert>) {

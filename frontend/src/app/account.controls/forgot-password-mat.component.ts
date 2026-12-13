@@ -12,6 +12,7 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 
 import { MatNativeDateModule } from '@angular/material/core';
 import { RouterLink } from '@angular/router';
+import { getErrorMessage } from '../core/helpers/error-message';
 
 @Component({
   standalone: true,
@@ -91,8 +92,8 @@ export class ForgotPasswordMatComponent implements OnInit {
           this.changeDetectorRef.markForCheck();
           this.submitted.emit({ email, dob });
         },
-        error: (err) => {
-          this.error = err?.error?.message || 'Failed to submit request.';
+        error: (err: unknown) => {
+          this.error = getErrorMessage(err, 'Failed to submit request.');
           this.changeDetectorRef.markForCheck();
         },
       });

@@ -82,6 +82,58 @@ describe('LoginPromptComponent', () => {
     expect(fixture.nativeElement.querySelector('.lp-form')).not.toBeNull();
   });
 
+  it('starts with an empty password and requests that it is not autofilled', () => {
+    const email: HTMLInputElement = fixture.nativeElement.querySelector('#email');
+    const password: HTMLInputElement = fixture.nativeElement.querySelector('#password');
+    expect(email.autocomplete).toBe('username');
+    expect(password.autocomplete).toBe('off');
+    expect(password.readOnly).toBe(true);
+    expect(password.value).toBe('');
+    expect(component.loginModel().password).toBe('');
+    expect(fixture.nativeElement.querySelector('label[for="password"]').control).toBe(password);
+  });
+
+  it('submits the manually entered password', async () => {
+    component.loginModel.update((model) => ({ ...model, email: 'user@example.test', dob: '2000-01-01' }));
+    const password: HTMLInputElement = fixture.nativeElement.querySelector('#password');
+    password.dispatchEvent(new FocusEvent('focus'));
+    expect(password.readOnly).toBe(false);
+    password.value = 'entered password';
+    password.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    component.onSubmit();
+    expect(login).toHaveBeenCalledExactlyOnceWith('user@example.test', 'entered password', '01-01-2000');
+  });
+
+  it('clears the password when the dialog is hidden without changing the other fields', async () => {
+    component.loginModel.set({ email: 'user@example.test', password: 'previous password', dob: '2000-01-01' });
+    modalService.hideLogin();
+    modalService.showLogin();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.loginModel()).toEqual({ email: 'user@example.test', password: '', dob: '2000-01-01' });
+    expect((fixture.nativeElement.querySelector('#password') as HTMLInputElement).value).toBe('');
+    expect((fixture.nativeElement.querySelector('#password') as HTMLInputElement).readOnly).toBe(true);
+  });
+
+  it('locks the password again when reopening after editing', async () => {
+    const password: HTMLInputElement = fixture.nativeElement.querySelector('#password');
+    password.dispatchEvent(new FocusEvent('focus'));
+    fixture.detectChanges();
+    expect(password.readOnly).toBe(false);
+
+    modalService.hideLogin();
+    fixture.detectChanges();
+    modalService.showLogin();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement.querySelector('#password') as HTMLInputElement).readOnly).toBe(true);
+  });
+
   it.each([
     ['2026-09-22', '22-09-2026'],
     ['2000-02-29', '29-02-2000'],
@@ -92,6 +144,19 @@ describe('LoginPromptComponent', () => {
     component.onSubmit();
 
     expect(login).toHaveBeenCalledExactlyOnceWith('user@example.test', 'password', expected);
+    expect(component.loading()).toBe(false);
+  });
+
+  it('shows a safe message for unexpected server errors', () => {
+    login.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 500,
+      error: { message: 'Value cannot be null. (Parameter \'s\')' },
+    })));
+
+    component.onSubmit();
+
+    expect(component.errorMessage()).toBe('The server could not complete the request. Please try again later.');
+    expect(navigate).not.toHaveBeenCalled();
     expect(component.loading()).toBe(false);
   });
 
@@ -371,7 +436,7 @@ describe('LoginPromptComponent', () => {
     await fixture.whenStable();
 
     expect(component.loading()).toBe(false);
-    expect(component.errorMessage()).toBe(error.message);
+    expect(component.errorMessage()).toBe('Login failed');
 
     login.mockReturnValue(of(response));
     component.onSubmit();

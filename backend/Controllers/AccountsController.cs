@@ -66,9 +66,14 @@ namespace WebApi.Controllers
 
                 return Ok(response);
             }
-            catch (Exception ex)
+            catch (AppException ex)
             {
                 return BadRequest(ex.Message);
+            }
+            catch (Exception ex)
+            {
+                log.LogError(ex, "Unexpected error during authentication.");
+                return StatusCode(StatusCodes.Status500InternalServerError, new { message = "Unable to sign in right now. Please try again later." });
             }
         }
 

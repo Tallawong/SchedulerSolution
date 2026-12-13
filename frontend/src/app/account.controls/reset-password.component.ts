@@ -1,11 +1,11 @@
 import { Component, OnInit } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 //import { UserService } from '../services/user.service';
 import { ResetPasswordRequest } from '../dto/requests/reset-password-request';
 import { AccountService } from '../services';
+import { getErrorMessage } from '../core/helpers/error-message';
 
 @Component({
   standalone: true,
@@ -463,10 +463,9 @@ export class ResetPasswordComponent implements OnInit {
         this.message = res?.message || 'Password reset successful! You can now log in.';
         setTimeout(() => this.gotoLogin(), 2000);
       },
-      error: (err: HttpErrorResponse) => {
+      error: (err: unknown) => {
         this.loading = false;
-        this.error =
-          err?.error?.message || 'Password reset failed. The link may be invalid or expired.';
+        this.error = getErrorMessage(err, 'Password reset failed. The link may be invalid or expired.');
       },
     });
   }

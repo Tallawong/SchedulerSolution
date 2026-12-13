@@ -3167,6 +3167,9 @@ namespace WebApi.Services
 
         private string generateJwtToken(Account account, bool isTemp = false)
         {
+            if (string.IsNullOrWhiteSpace(_appSettings.Secret))
+                throw new InvalidOperationException("JWT signing is not configured. Set AppSettings:Secret using a secure configuration provider.");
+
             /*
              * Normally the JWT signature is validated on the server (in our case in JwtMiddleware),
              * when the JWT is sent back with each request (in a cookie or in the Authorization header). 

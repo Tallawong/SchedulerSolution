@@ -17,6 +17,22 @@ using WebApi.Helpers;
 
 namespace Backend.Services
 {
+    /// <summary>
+    /// Sends HTML email through Brevo's API using the configured sender and API key.
+    /// If Brevo IP restrictions are enabled, the application's outbound IP addresses
+    /// must be authorized in Brevo; Azure outbound addresses can differ from local ones.
+    /// e.g.An Azure App Service can use a different outbound IP for requests it sends than the IP you use to reach it. 
+    /// It may also use more than one outbound IP.
+    /// Brevo reported 20.120.192.91 as the source of the request made from your Kudu console.Before authorizing it:
+	/// In Azure, open App Services → scheduler-api-zp47z4fn → Properties.
+    /// 1. Find Outbound IP addresses and Additional/Possible outbound IP addresses.	
+    /// 2. Check whether 20.120.192.91 appears in either list.
+    /// If it does, add it to Brevo’s authorized IPs and retry.
+    /// 
+    /// 
+    /// This command prints the HTTP status and Brevo’s error message, but not the key:
+    /// Add-Type -AssemblyName System.Net.Http; $key = [Environment]::GetEnvironmentVariable('AppSettings:BrevoApiKey'); if (-not $key) { $key = [Environment]::GetEnvironmentVariable('AppSettings__BrevoApiKey') }; if ([string]::IsNullOrWhiteSpace($key)) { 'Key not found in Kudu environment' } else { try { $client = [System.Net.Http.HttpClient]::new(); $client.DefaultRequestHeaders.Add('api-key', $key); $response = $client.GetAsync('https://api.brevo.com/v3/account').GetAwaiter().GetResult(); 'HTTP status: ' + [int]$response.StatusCode; if (-not $response.IsSuccessStatusCode) { $body = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json; 'Brevo message: ' + $body.message }; $client.Dispose() } catch { 'Could not complete the diagnostic request' } }
+    /// </summary>
     public class BrevoEmailService : IEmailService
     {
         private readonly ILogger<BrevoEmailService> log;

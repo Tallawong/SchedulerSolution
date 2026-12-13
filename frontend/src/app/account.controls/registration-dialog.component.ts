@@ -1,5 +1,4 @@
 import { Component, EventEmitter, inject, input, Output, signal } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -25,6 +24,7 @@ import { AccountService } from '../services';
 import { RegistrationSkeletonComponent } from '../core/controls/registration-skeleton/registration-skeleton.component';
 import { Constants } from '../core/helpers/constants';
 import { toDateTime } from '../core/helpers/date-time';
+import { getErrorMessage } from '../core/helpers/error-message';
 
 export interface RegisterPayload
   extends HonorificsData, FirstLast, EmailAndDob, PasswordConfirm, MobileNumber, AcceptTerms {}
@@ -204,45 +204,8 @@ export class RegisterDialogComponent {
         );
         this.loading.set(false);
       },
-      error: (err: HttpErrorResponse) => {
-        console.error('Registration error:', err);
-
-        // Handle different error response formats
-        let errorMsg = 'Registration failed. Please try again.';
-
-        if (err?.error) {
-          // If error is a string (e.g., from backend text response)
-          if (typeof err.error === 'string') {
-            try {
-              const parsed = JSON.parse(err.error);
-              errorMsg = parsed.message || parsed.error || err.error;
-            } catch {
-              errorMsg = err.error;
-            }
-          }
-          // If error is an object with message property
-          else if (err.error.message) {
-            errorMsg = err.error.message;
-          }
-          // If error has validation errors array
-          else if (err.error.errors && Array.isArray(err.error.errors)) {
-            errorMsg = err.error.errors
-              .map((e: { msg?: string; message?: string }) => e.msg || e.message)
-              .join(', ');
-          }
-          // If error object has other properties
-          else if (err.error.error) {
-            errorMsg = err.error.error;
-          }
-        }
-        // Fallback to err.message or status text
-        else if (err.message) {
-          errorMsg = err.message;
-        } else if (err.statusText) {
-          errorMsg = `${err.statusText} (${err.status})`;
-        }
-
-        this.errorMessage.set(errorMsg);
+      error: (err: unknown) => {
+        this.errorMessage.set(getErrorMessage(err, 'Registration failed. Please try again.'));
         this.loading.set(false);
       },
     });

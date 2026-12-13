@@ -1,6 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, signal } from '@angular/core';
-import { form, FormField } from '@angular/forms/signals';
+import { form, FormField, readonly as readonlyField } from '@angular/forms/signals';
 
 import { EventEmitter, Input, OnDestroy, OnInit, Output } from '@angular/core';
 import { finalize, Subscription } from 'rxjs';
@@ -17,6 +16,7 @@ import { AccountService } from '../services';
 import { isAuthenticateResponse, isMfaResponse } from '../core/helpers/auth-response';
 import { Constants } from '../core/helpers/constants';
 import { toDateTime } from '../core/helpers/date-time';
+import { getErrorMessage } from '../core/helpers/error-message';
 
 interface LoginData {
   email: string;
@@ -47,6 +47,7 @@ export class LoginPromptComponent implements OnInit, OnDestroy {
 
   errorMessage = signal('');
   loading = signal(false);
+  readonly passwordEditable = signal(false);
   // MFA UI state
   showMfa: boolean = false;
   mfaEmail: string = '';
@@ -58,7 +59,9 @@ export class LoginPromptComponent implements OnInit, OnDestroy {
     dob: toDateTime(new Date()).toISODate() ?? '',
   });
 
-  readonly loginForm = form(this.loginModel);
+  readonly loginForm = form(this.loginModel, (path) => {
+    readonlyField(path.password, () => !this.passwordEditable());
+  });
 
   constructor(
     private accountService: AccountService,
@@ -78,6 +81,10 @@ export class LoginPromptComponent implements OnInit, OnDestroy {
     this.subs.push(
       // Sync visibility with shared modal service
       this.modalService.loginVisible$.subscribe((v) => {
+        if (!v) {
+          this.loginModel.update((model) => ({ ...model, password: '' }));
+          this.passwordEditable.set(false);
+        }
         this.visible = v;
         this.changeDetectorRef.markForCheck();
       }),
@@ -129,7 +136,7 @@ export class LoginPromptComponent implements OnInit, OnDestroy {
           this.errorMessage.set('Unexpected login response');
         },
         error: (err: unknown) => {
-          this.errorMessage.set(this.getErrorMessage(err, 'Login failed'));
+          this.errorMessage.set(getErrorMessage(err, 'Login failed'));
         },
       });
   }
@@ -174,7 +181,7 @@ export class LoginPromptComponent implements OnInit, OnDestroy {
           this.completeLogin();
         },
         error: (err: unknown) => {
-          const msg = this.getErrorMessage(err, 'Invalid code');
+          const msg = getErrorMessage(err, 'Invalid code');
           this.errorMessage.set(msg);
           // If the server indicates the code expired, close the MFA dialog so
           // the login error message is visible and user can retry login.
@@ -191,18 +198,6 @@ export class LoginPromptComponent implements OnInit, OnDestroy {
     this.mfaEmail = '';
     this.modalService.hideLogin();
     this.router.navigate(['/profile']);
-  }
-
-  private getErrorMessage(error: unknown, fallback: string): string {
-    const body: unknown = error instanceof HttpErrorResponse ? error.error : error;
-    if (typeof body === 'string' && body) return body;
-    if (typeof body === 'object' && body !== null) {
-      if ('error' in body && typeof body.error === 'string' && body.error) return body.error;
-      if ('message' in body && typeof body.message === 'string' && body.message) {
-        return body.message;
-      }
-    }
-    return error instanceof HttpErrorResponse && error.message ? error.message : fallback;
   }
 
   onMfaCancelled(): void {

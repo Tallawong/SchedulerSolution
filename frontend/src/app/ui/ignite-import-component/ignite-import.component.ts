@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IgxButtonDirective, IgxLinearProgressBarComponent } from 'igniteui-angular';
 import { finalize } from 'rxjs';
 import { AccountService, AlertService } from '../../services';
+import { getErrorMessage } from '../../core/helpers/error-message';
 
 @Component({
   selector: 'app-ignite-import',
@@ -46,15 +47,7 @@ export class IgniteImportComponent {
       complete: () => { this.alerts.info('Done'); void this.router.navigate(['/accounts/tree']); },
       error: (error: unknown) => {
         if (error instanceof HttpErrorResponse) {
-          const body: unknown = error.error;
-          const message = typeof body === 'string'
-            ? body
-            : body && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string'
-              ? body.detail
-              : body && typeof body === 'object' && 'title' in body && typeof body.title === 'string'
-                ? body.title
-                : '';
-          this.error.set(message || `Import failed (HTTP ${error.status}).`);
+          this.error.set(getErrorMessage(error, `Import failed (HTTP ${error.status}).`));
         } else {
           this.error.set('Unable to import the file.');
         }

@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AccountService } from '../services';
 import { AccountModalService } from './account-modal.service';
+import { getErrorMessage } from '../core/helpers/error-message';
 
 @Component({
   standalone: true,
@@ -83,8 +84,8 @@ export class ForgotPasswordComponent implements OnInit {
           this.changeDetectorRef.markForCheck();
           this.submitted.emit({ email: this.model.email, dob: this.model.dob });
         },
-        error: (err) => {
-          this.error = err?.error?.message || 'Failed to submit request.';
+        error: (err: unknown) => {
+          this.error = getErrorMessage(err, 'Failed to submit request.');
           this.changeDetectorRef.markForCheck();
         },
       });

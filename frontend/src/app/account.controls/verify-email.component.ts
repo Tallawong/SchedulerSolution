@@ -1,5 +1,4 @@
 import { Component, OnInit } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 //import { UserService } from '../services/user.service';
@@ -7,6 +6,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { AccountModalService } from './account-modal.service';
 import { VerifyEmailRequest } from '../dto/requests/verify-email-request';
 import { AccountService } from '../services';
+import { getErrorMessage } from '../core/helpers/error-message';
 
 @Component({
   standalone: true,
@@ -60,12 +60,10 @@ export class VerifyEmailComponent implements OnInit {
           this.router.navigate(['/account/login']);
         }, this.redirectDelayMs);
       },
-      error: (err: HttpErrorResponse) => {
-        console.error('Verification failed:', err);
+      error: (err: unknown) => {
         this.loading = false;
         this.success = false;
-        this.message =
-          err?.error?.message || 'Email verification failed. The link may be invalid or expired.';
+        this.message = getErrorMessage(err, 'Email verification failed. The link may be invalid or expired.');
       },
     });
   }
