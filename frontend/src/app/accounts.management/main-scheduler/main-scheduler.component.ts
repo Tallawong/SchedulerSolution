@@ -21,7 +21,7 @@ import {
   MatRowDef,
   MatRow,
 } from '@angular/material/table';
-import { toDateTime } from '../../../core/helpers/date-time';
+import { toDateTime } from '../../core/helpers/date-time';
 import { first } from 'rxjs/operators';
 import { TimeHandler } from 'src/app/core/helpers/time.handler';
 import { FunctionScheduleData } from 'src/app/entities/functionscheduledata';

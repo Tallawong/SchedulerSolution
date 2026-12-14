@@ -7,6 +7,7 @@ import { TestService } from './services/test/test.service';
 import { NgClass } from '@angular/common';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AlertComponent } from './core/components/alert/alert.component';
+import { AccountsNavigationService } from './accounts.management/accounts-navigation.service';
 
 @Component({
   selector: 'app-root',
@@ -16,6 +17,7 @@ import { AlertComponent } from './core/components/alert/alert.component';
 })
 export class App {
   readonly Role = Role;
+  readonly accountsNavigation = inject(AccountsNavigationService);
   // Application initializers finish before Angular creates the root component.
   readonly isLoaded = true;
 

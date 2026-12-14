@@ -3,7 +3,6 @@ import { NgModule } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { ScheduleFunctionComponent } from './schedule-function.component';
 import { ScheduleLayoutComponent } from './schedule-layout.component';
-import { ScheduleListComponent } from './schedule-list.component';
 import { ScheduleRoutingModule } from './schedule-routing.module';
 import { ScheduleComponent } from './schedule.component';
 
@@ -32,7 +31,6 @@ import { MatTableModule } from '@angular/material/table';
     MatFormFieldModule,
     MatSelectModule,
     ScheduleComponent,
-    ScheduleListComponent,
     ScheduleFunctionComponent,
     ScheduleLayoutComponent,
   ],

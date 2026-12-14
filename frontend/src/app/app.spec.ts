@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { App } from './app';
 import { Account, Role } from './entities';
 import { AccountService } from './services/account/account.service';
+import { AccountsNavigationService } from './accounts.management/accounts-navigation.service';
 
 @Component({ selector: 'alert', standalone: true, template: '' })
 class AlertStubComponent {}
@@ -66,7 +67,7 @@ describe('App', () => {
   });
 
   it.each([
-    [Role.Admin, ['Dashboard', 'Unattended']],
+    [Role.Admin, []],
     [Role.User, ['User']],
   ])('omits Profile from navigation for role %s', async (role, expectedLinks) => {
     const signedIn = new Account();
@@ -79,7 +80,27 @@ describe('App', () => {
     const nav = fixture.nativeElement.querySelector('nav') as HTMLElement;
     expect(Array.from(nav.querySelectorAll('a')).map((link) => link.textContent?.trim())).toEqual(expectedLinks);
     expect(nav.querySelector('a[href="/profile"]')).toBeNull();
-    expect(nav.querySelector('button')?.textContent?.trim()).toBe('Logout');
+    const tabs = Array.from(nav.querySelectorAll<HTMLButtonElement>('.admin-tab'));
+    expect(tabs.map((button) => button.textContent?.trim())).toEqual(role === Role.Admin
+      ? ['Accounts', 'Define Tasks', 'Define Time Slot', 'Import Accounts', 'Import Time Slots'] : []);
+    expect(Array.from(nav.querySelectorAll('button')).at(-1)?.textContent?.trim()).toBe('Logout');
+  });
+
+  it('uses shared guarded navigation for administrator tabs', async () => {
+    const signedIn = new Account();
+    signedIn.role = Role.Admin;
+    account.next(signedIn);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const navigation = TestBed.inject(AccountsNavigationService);
+    const select = vi.spyOn(navigation, 'select').mockImplementation(() => {});
+    const tabs = fixture.nativeElement.querySelectorAll('.admin-tab') as NodeListOf<HTMLButtonElement>;
+    tabs[1].click();
+    expect(select).toHaveBeenCalledWith('tasks');
+    navigation.setPage(fixture, { busy: () => true });
+    fixture.detectChanges();
+    expect(Array.from(tabs).every((button) => button.disabled)).toBe(true);
   });
 
   it('logs out from the navigation button without issuing a competing route change', async () => {

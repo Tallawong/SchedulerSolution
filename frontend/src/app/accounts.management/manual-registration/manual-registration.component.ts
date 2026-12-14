@@ -4,10 +4,10 @@ import { email, form, FormField, minLength, required, validate } from '@angular/
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { first } from 'rxjs/operators';
-import { Constants } from '../../../core/helpers/constants';
-import { toDateTime } from '../../../core/helpers/date-time';
-import { Account, Role } from '../../../entities';
-import { AccountService, AlertService } from '../../../services';
+import { Constants } from '../../core/helpers/constants';
+import { toDateTime } from '../../core/helpers/date-time';
+import { Account, Role } from '../../entities';
+import { AccountService, AlertService } from '../../services';
 
 @Component({
   selector: 'app-manual-registration',

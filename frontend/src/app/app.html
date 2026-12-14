@@ -5,9 +5,12 @@
     <nav class="navbar navbar-expand navbar-dark app-main-nav">
       <div class="navbar-nav nav-underline">
         @if (account.role === Role.Admin) {
-          <a routerLink="/accounts" routerLinkActive="active" class="nav-item nav-link"
-            >Dashboard</a
-          >
+          @for (tab of accountsNavigation.tabs; track tab.path) {
+            <button type="button" class="nav-item nav-link admin-tab"
+              [class.active]="accountsNavigation.activePath() === tab.path"
+              [attr.aria-current]="accountsNavigation.activePath() === tab.path ? 'page' : null"
+              [disabled]="accountsNavigation.busy()" (click)="accountsNavigation.select(tab.path)">{{ tab.label }}</button>
+          }
         }
         @if (account.role === Role.User) {
           <a routerLink="/schedule" routerLinkActive="active" class="nav-item nav-link">User</a>

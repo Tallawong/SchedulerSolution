@@ -3,10 +3,6 @@ import { HomeComponent } from './core/controls/home/home.component';
 import { AuthGuard } from './core/helpers/auth.guard';
 import { FloatingSchedulesComponent } from './floating-schedules/floating-schedules.component';
 
-const profileModule = () => import('./profile/profile.module').then((x) => x.ProfileModule);
-const accountsModule = () =>
-  import('./admin/accounts/accounts.module').then((x) => x.AccountsModule);
-const scheduleModule = () => import('./schedule/schedule.module').then((x) => x.ScheduleModule);
 export const routes: Routes = [
   // empty-path (or default)
   {
@@ -17,20 +13,11 @@ export const routes: Routes = [
   // Referencing the account feature router:
   {
     path: 'account',
-    loadChildren: () => import('./account.controls/account.routes').then((m) => m.ACCOUNT_ROUTES),
-  },
-  {
-    path: 'profile',
-    loadChildren: profileModule,
-    canActivate: [AuthGuard],
+    loadChildren: () => import('./account.access/account.routes').then((m) => m.ACCOUNT_ROUTES),
   },
   {
     path: 'accounts',
-    loadChildren: accountsModule,
-  },
-  {
-    path: 'schedule',
-    loadChildren: scheduleModule,
+    loadChildren:() => import('./accounts.management/accounts.module').then((x) => x.AccountsModule),
   },
   {
     path: 'floating',

@@ -1,11 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Component } from '@angular/core';
 
 import { ScheduleComponent } from './schedule.component';
 import { ScheduleModule } from './schedule.module';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import * as signalR from '@microsoft/signalr';
+
+@Component({ template: '' })
+class LoginStubComponent {}
 
 describe('ScheduleComponent', () => {
   let component: ScheduleComponent;
@@ -15,7 +19,7 @@ describe('ScheduleComponent', () => {
     vi.spyOn(signalR.HubConnection.prototype, 'start').mockResolvedValue();
     await TestBed.configureTestingModule({
       imports: [ScheduleModule],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([{ path: 'account/login', component: LoginStubComponent }]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
   });
 
@@ -29,7 +33,9 @@ describe('ScheduleComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
+  it('creates and redirects to login when there is no account', async () => {
     expect(component).toBeTruthy();
+    await fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/account/login');
   });
 });

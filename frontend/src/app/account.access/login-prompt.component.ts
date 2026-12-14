@@ -5,7 +5,7 @@ import { EventEmitter, Input, OnDestroy, OnInit, Output } from '@angular/core';
 import { finalize, Subscription } from 'rxjs';
 import { MAT_LUXON_DATE_FORMATS, provideLuxonDateAdapter } from '@angular/material-luxon-adapter';
 
-import { AccountModalService } from '../account.controls/account-modal.service';
+import { AccountModalService } from './account-modal.service';
 import { LoginRequest } from '../dto/requests/login-request';
 import { MfaResponse } from '../dto/responses/mfa-response';
 import { AuthenticateResponse } from '../shared/openapi-api-client/model/authenticateResponse';
@@ -197,7 +197,7 @@ export class LoginPromptComponent implements OnInit, OnDestroy {
     this.showMfa = false;
     this.mfaEmail = '';
     this.modalService.hideLogin();
-    this.router.navigate(['/profile']);
+    this.router.navigate(['/accounts/tree']);
   }
 
   onMfaCancelled(): void {

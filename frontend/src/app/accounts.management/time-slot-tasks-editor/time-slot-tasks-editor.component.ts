@@ -22,7 +22,7 @@ import {
   MatRow,
 } from '@angular/material/table';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
-import { toDateTime } from '../../../core/helpers/date-time';
+import { toDateTime } from '../../core/helpers/date-time';
 
 import { first } from 'rxjs';
 import { TimeHandler } from 'src/app/core/helpers/time.handler';
@@ -33,7 +33,7 @@ import { AccountService, AlertService } from 'src/app/services';
 import { Constants } from 'src/app/core/helpers/constants';
 import { NgbdModalConfirmComponent } from '../ngbd-modal-confirm/ngbd-modal-confirm.component';
 import { ThemePalette } from '@angular/material/core';
-import { ScheduleDateTimeComponent } from '../../../core/controls/schedule-date-time/schedule-date-time.component';
+import { ScheduleDateTimeComponent } from '../../core/controls/schedule-date-time/schedule-date-time.component';
 import { MatInput } from '@angular/material/input';
 import { NgClass } from '@angular/common';
 import { RouterLink } from '@angular/router';

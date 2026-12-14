@@ -5,14 +5,15 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { BehaviorSubject, of } from 'rxjs';
 import { vi } from 'vitest';
 import { By } from '@angular/platform-browser';
-import { Account } from '../../entities';
-import { AccountService, AlertService } from '../../services';
-import { IgniteCreateAccountComponent } from '../../ui/ignite-create-account-component/ignite-create-account.component';
-import { IgniteImportComponent } from '../../ui/ignite-import-component/ignite-import.component';
-import { IgniteTasksComponent } from '../../ui/ignite-tasks-component/ignite-tasks.component';
-import { IgniteTimeSlotsComponent } from '../../ui/ignite-time-slots-component/ignite-time-slots.component';
-import { MainTreeComponent } from '../../ui/main-tree-component/main-tree-component';
+import { Account } from '../entities';
+import { AccountService, AlertService } from '../services';
+import { IgniteCreateAccountComponent } from '../ui/ignite-create-account-component/ignite-create-account.component';
+import { IgniteImportComponent } from '../ui/ignite-import-component/ignite-import.component';
+import { IgniteTasksComponent } from '../ui/ignite-tasks-component/ignite-tasks.component';
+import { IgniteTimeSlotsComponent } from '../ui/ignite-time-slots-component/ignite-time-slots.component';
+import { MainTreeComponent } from '../ui/main-tree-component/main-tree-component';
 import { AccountsTabsComponent } from './accounts-tabs.component';
+import { AccountsNavigationService } from './accounts-navigation.service';
 
 describe('Accounts tree routing', () => {
   beforeEach(() => {
@@ -53,38 +54,37 @@ describe('Accounts tree routing', () => {
   it('displays the administration navigation across the account and workflow pages', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/accounts/tree', AccountsTabsComponent);
-    const buttons = () => Array.from(harness.fixture.nativeElement.querySelectorAll('nav[aria-label="Account administration"] button')) as HTMLButtonElement[];
-    expect(buttons().map((button) => button.textContent?.trim())).toEqual([
+    const navigation = TestBed.inject(AccountsNavigationService);
+    expect(navigation.tabs.map((tab) => tab.label)).toEqual([
       'Accounts', 'Define Tasks', 'Define Time Slot', 'Import Accounts', 'Import Time Slots',
     ]);
-    expect(buttons().every((button) => getComputedStyle(button).borderRadius.includes('8px'))).toBe(true);
-    expect(buttons()[0].getAttribute('aria-current')).toBe('page');
+    expect(navigation.activePath()).toBe('');
     await harness.navigateByUrl('/accounts/tree/tasks', AccountsTabsComponent);
-    expect(buttons()[1].getAttribute('aria-current')).toBe('page');
+    expect(navigation.activePath()).toBe('tasks');
     await harness.navigateByUrl('/accounts/tree/import-time-slots', AccountsTabsComponent);
-    expect(buttons()[4].getAttribute('aria-current')).toBe('page');
+    expect(navigation.activePath()).toBe('import-time-slots');
     await harness.navigateByUrl('/accounts/tree', AccountsTabsComponent);
-    expect(buttons()[0].getAttribute('aria-current')).toBe('page');
+    expect(navigation.activePath()).toBe('');
   });
 
   it('guards tab navigation while the account editor is dirty or a workflow is busy', async () => {
     const account = { ...new Account(), id: '1', firstName: 'Ada' };
     vi.spyOn(TestBed.inject(AccountService), 'getAll').mockReturnValue(of([account]));
     const harness = await RouterTestingHarness.create();
-    const tabs = await harness.navigateByUrl('/accounts/tree', AccountsTabsComponent);
+    await harness.navigateByUrl('/accounts/tree', AccountsTabsComponent);
+    const navigation = TestBed.inject(AccountsNavigationService);
     const tree = harness.fixture.debugElement.query(By.directive(MainTreeComponent)).componentInstance as MainTreeComponent;
     tree.selectAccount(account);
     harness.detectChanges();
     tree.editor()!.form.markAsDirty();
-    tabs.select('tasks');
+    navigation.select('tasks');
     expect(TestBed.inject(Router).url).toBe('/accounts/tree');
     expect(tree.error()).toContain('Save or discard');
     tree.editor()!.form.markAsPristine();
     tree.editor()!.saving.set(true);
     harness.detectChanges();
-    const buttons = Array.from(harness.fixture.nativeElement.querySelectorAll('nav[aria-label="Account administration"] button')) as HTMLButtonElement[];
-    expect(buttons.every((button) => button.disabled)).toBe(true);
-    tabs.select('tasks');
+    expect(navigation.busy()).toBe(true);
+    navigation.select('tasks');
     expect(TestBed.inject(Router).url).toBe('/accounts/tree');
   });
 

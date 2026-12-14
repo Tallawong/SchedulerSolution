@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.VisualStudio.JavaScript.Sdk/1.0.1635611">
+<Project Sdk="Microsoft.VisualStudio.JavaScript.Sdk/1.0.1635611">
   <PropertyGroup>
     <JavaScriptTestFramework>Vitest</JavaScriptTestFramework>
     <JavaScriptTestRoot>src\</JavaScriptTestRoot>

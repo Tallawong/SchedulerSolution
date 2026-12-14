@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Account, Role } from '../../../entities';
-import { AccountService, AlertService } from '../../../services';
+import { Account, Role } from '../../entities';
+import { AccountService, AlertService } from '../../services';
 import { ManualRegistrationComponent } from './manual-registration.component';
 
 describe('ManualRegistrationComponent', () => {

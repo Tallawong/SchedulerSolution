@@ -237,7 +237,7 @@ describe('LoginPromptComponent', () => {
     component.onSubmit();
 
     expect(modalService.hideLogin).toHaveBeenCalledOnce();
-    expect(navigate).toHaveBeenCalledWith(['/profile']);
+    expect(navigate).toHaveBeenCalledWith(['/accounts/tree']);
     expect(component.showMfa).toBe(false);
     expect(component.loading()).toBe(false);
   });
@@ -261,7 +261,7 @@ describe('LoginPromptComponent', () => {
     component.onSubmit();
 
     expect(modalService.hideLogin).toHaveBeenCalledOnce();
-    expect(navigate).toHaveBeenCalledWith(['/profile']);
+    expect(navigate).toHaveBeenCalledWith(['/accounts/tree']);
     expect(component.showMfa).toBe(false);
   });
 
@@ -315,7 +315,7 @@ describe('LoginPromptComponent', () => {
     expect(component.showMfa).toBe(false);
     expect(component.mfaEmail).toBe('');
     expect(modalService.hideLogin).toHaveBeenCalledOnce();
-    expect(navigate).toHaveBeenCalledWith(['/profile']);
+    expect(navigate).toHaveBeenCalledWith(['/accounts/tree']);
     expect(component.loading()).toBe(false);
   });
 

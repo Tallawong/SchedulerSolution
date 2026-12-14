@@ -26,7 +26,7 @@
       "program": "${workspaceFolder}/node_modules/vitest/vitest.mjs",
       "args": [
         "run",
-        "src/app/account.controls/login-prompt.component.spec.ts"
+        "src/app/account.access/login-prompt.component.spec.ts"
       ],
       "console": "integratedTerminal",
       "skipFiles": [

@@ -4,12 +4,15 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, Subject } from 'rxjs';
-import { Account, Role } from '../../entities';
-import { AccountService, AlertService } from '../../services';
-import { ManualRegistrationComponent } from './manual-registration/manual-registration.component';
-import { FunctionComponent } from '../../ui/function-component/function.component';
+import { Account, Role } from '../entities';
+import { AccountService, AlertService } from '../services';
+import { FunctionComponent } from '../ui/function-component/function.component';
 
 describe('Account task navigation', () => {
+  beforeAll(async () => {
+    await import('./accounts.module');
+  });
+
   beforeEach(() => {
     Object.defineProperty(document, 'adoptedStyleSheets', { configurable: true, writable: true, value: [] });
     vi.stubGlobal('ResizeObserver', class { observe(): void {} unobserve(): void {} disconnect(): void {} });
@@ -157,13 +160,7 @@ describe('Account task navigation', () => {
     }).compileComponents();
 
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/accounts/add-edit/edit/account-1', ManualRegistrationComponent);
-    const button = Array.from(harness.routeNativeElement!.querySelectorAll('button')).find(
-      (item) => item.textContent?.trim() === 'Tasks',
-    )!;
-    button.click();
-    await harness.fixture.whenStable();
-    harness.detectChanges();
+    await harness.navigateByUrl('/accounts/function/account-1', FunctionComponent);
     expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(FunctionComponent);
     expect(harness.routeNativeElement?.textContent).toContain('Choose Task for Mary');
     const time: HTMLInputElement = harness.routeNativeElement!.querySelector('input[type="time"]')!;

@@ -1,6 +1,6 @@
 import { NgModule } from '@angular/core';
 import { CommonModule, UpperCasePipe } from '@angular/common';
-import { ScheduleDateTimeComponent } from '../../core/controls/schedule-date-time/schedule-date-time.component';
+import { ScheduleDateTimeComponent } from '../core/controls/schedule-date-time/schedule-date-time.component';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatNativeDateModule } from '@angular/material/core';
@@ -17,11 +17,9 @@ import { DOBModule } from 'src/app/dob/dob.module';
 
 import { ScheduleModule } from 'src/app/schedule/schedule.module';
 import { AccountsRoutingModule } from './accounts-routing.module';
-import { CustomDateFormatDirective } from './custom-date-format.directive';
 import { FunctionScheduleComponent } from './function-schedule/function-schedule.component';
 import { GenerateSchedulesComponent } from './generate-schedules/generate-schedules.component';
 import { MainSchedulerComponent } from './main-scheduler/main-scheduler.component';
-import { UploadAccountsComponent } from './upload-accounts/upload-accounts.component';
 import { OrderByDateOrFunctionPipe } from 'src/app/application-pipes-module/order-by-date-or-function.pipe';
 import { TimeSlotTasksEditorComponent } from './time-slot-tasks-editor/time-slot-tasks-editor.component';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -58,8 +56,6 @@ import { NgxMaterialTimepickerModule } from 'ngx-material-timepicker';
     TextFieldModule,
     NgbModule,
     NgxMaterialTimepickerModule,
-    UploadAccountsComponent,
-    CustomDateFormatDirective,
     FunctionScheduleComponent,
     GenerateSchedulesComponent,
     MainSchedulerComponent,

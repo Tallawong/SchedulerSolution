@@ -5,7 +5,7 @@ import { RegisterRequest } from '../../../dto/requests/register-request';
 //import { UserService } from '../../../services/user.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AccountService } from '../../../services/account/account.service';
-import { AccountModalService } from '../../../account.controls/account-modal.service';
+import { AccountModalService } from '../../../account.access/account-modal.service';
 //import { AccountModalService } from '../../account/account-modal.service';
 
 @Component({
