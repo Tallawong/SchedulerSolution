@@ -57,7 +57,7 @@ public class EmailServiceTests
 
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, context.Response.StatusCode);
         context.Response.Body.Position = 0;
-        using var json = await JsonDocument.ParseAsync(context.Response.Body);
+        using var json = await JsonDocument.ParseAsync(context.Response.Body, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("EMAIL_PROVIDER_ERROR", json.RootElement.GetProperty("errorCode").GetString());
         Assert.DoesNotContain("private provider details", json.RootElement.ToString());
     }
