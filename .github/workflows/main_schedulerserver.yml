@@ -17,8 +17,10 @@ on:
       - 'main'
     paths:
       - 'backend/**'
+      - 'backend.Tests/**'
       - '.github/workflows/main_schedulerserver.yml'
       - 'Solution.slnx'
+      - 'global.json'
   workflow_dispatch:
 
 jobs:
@@ -48,7 +50,7 @@ jobs:
         run: dotnet format --verify-no-changes
 
       - name: Test with dotnet
-        run: dotnet test --configuration Release --no-build
+        run: dotnet test --project backend.Tests/backend.Tests.csproj --configuration Release --no-build
 
   build:
     if: github.event_name == 'push' || 
