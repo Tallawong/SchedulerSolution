@@ -1,5 +1,4 @@
-import { NgModule } from '@angular/core';
-import { Route, RouterModule, Routes } from '@angular/router';
+import { Route, Routes } from '@angular/router';
 
 import { AgentTaskDefinitionComponent } from './agent-task-definition/agent-task-definition.component';
 import { MainSchedulerComponent } from './main-scheduler/main-scheduler.component';
