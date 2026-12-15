@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { NgbdModalOptionsComponent } from './ngbd-modal-options.component';
-import { AccountsModule } from '../accounts.module';
 
 describe('NgbdModalOptionsComponent', () => {
   let component: NgbdModalOptionsComponent;
@@ -9,7 +8,7 @@ describe('NgbdModalOptionsComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [AccountsModule],
+      imports: [NgbdModalOptionsComponent],
     }).compileComponents();
 
     fixture = TestBed.createComponent(NgbdModalOptionsComponent);

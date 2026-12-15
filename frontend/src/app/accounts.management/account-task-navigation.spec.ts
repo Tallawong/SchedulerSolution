@@ -10,7 +10,7 @@ import { FunctionComponent } from '../ui/function-component/function.component';
 
 describe('Account task navigation', () => {
   beforeAll(async () => {
-    await import('./accounts.module');
+    await import('./navigation.routes');
   });
 
   beforeEach(() => {
@@ -35,7 +35,7 @@ describe('Account task navigation', () => {
         provideRouter([
           {
             path: 'accounts',
-            loadChildren: () => import('./accounts.module').then((m) => m.AccountsModule),
+            loadChildren: () => import('./navigation.routes').then((m) => m.routes),
           },
         ]),
         {
@@ -77,7 +77,7 @@ describe('Account task navigation', () => {
         provideRouter([
           {
             path: 'accounts',
-            loadChildren: () => import('./accounts.module').then((m) => m.AccountsModule),
+            loadChildren: () => import('./navigation.routes').then((m) => m.routes),
           },
         ]),
         {
@@ -140,7 +140,7 @@ describe('Account task navigation', () => {
         provideRouter([
           {
             path: 'accounts',
-            loadChildren: () => import('./accounts.module').then((m) => m.AccountsModule),
+            loadChildren: () => import('./navigation.routes').then((m) => m.routes),
           },
         ]),
         {

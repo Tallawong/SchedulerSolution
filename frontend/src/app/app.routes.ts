@@ -13,11 +13,11 @@ export const routes: Routes = [
   // Referencing the account feature router:
   {
     path: 'account',
-    loadChildren: () => import('./account.access/account.routes').then((m) => m.ACCOUNT_ROUTES),
+    loadChildren: () => import('./account.access/account.routes').then((m) => m.routes),
   },
   {
     path: 'accounts',
-    loadChildren:() => import('./accounts.management/accounts.module').then((x) => x.AccountsModule),
+    loadChildren: () => import('./accounts.management/navigation.routes').then((x) => x.routes),
   },
   {
     path: 'floating',

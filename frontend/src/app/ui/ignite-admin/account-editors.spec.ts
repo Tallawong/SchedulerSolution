@@ -28,7 +28,7 @@ describe('Account Ignite editors', () => {
     vi.stubGlobal('ResizeObserver', class { observe(): void {} unobserve(): void {} disconnect(): void {} });
     service = { getById: vi.fn(() => of(account)), getAllAgentTaskConfigs: vi.fn(() => of([{ agentTaskStr: 'Greeter', isGroup: false }])), isAdmin: vi.fn(() => true), testAddFunction: vi.fn(() => of([])), addFunction: vi.fn(() => of(account)), addSchedule: vi.fn(() => of(account)), deleteSchedule: vi.fn(() => of(account)) };
     vi.spyOn(signalR.HubConnectionBuilder.prototype, 'build').mockReturnValue(connection as unknown as signalR.HubConnection);
-    TestBed.configureTestingModule({ providers: [provideAnimations(), provideRouter([{ path: 'accounts', loadChildren: () => import('../../accounts.management/accounts.module').then((m) => m.AccountsModule) }]), { provide: AccountService, useValue: service }, { provide: AlertService, useValue: { clear: vi.fn(), error: vi.fn() } }] });
+    TestBed.configureTestingModule({ providers: [provideAnimations(), provideRouter([{ path: 'accounts', loadChildren: () => import('../../accounts.management/navigation.routes').then((m) => m.routes) }]), { provide: AccountService, useValue: service }, { provide: AlertService, useValue: { clear: vi.fn(), error: vi.fn() } }] });
   });
 
   it('applies shared centered, rounded action-button rules to Functions buttons', async () => {

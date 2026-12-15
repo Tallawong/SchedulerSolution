@@ -16,7 +16,7 @@ const loadImport = () =>
   import('../ui/ignite-import-component/ignite-import.component').then((x) => x.IgniteImportComponent);
 const treeLanding = (): Route => ({ path: '', pathMatch: 'full', loadComponent: loadTree });
 
-const routes: Routes = [
+export const routes: Routes = [
   { path: '', loadComponent: loadAccountPageHost, children: [treeLanding()] },
   { path: 'tree/:id/functions', loadComponent: loadFunctions },
   { path: 'tree/:id/schedules', loadComponent: loadSchedules },
@@ -60,9 +60,3 @@ const routes: Routes = [
   { path: 'timeslotstasks-edit', component: TimeSlotTasksEditorComponent },
   { path: 'agenttaskdefinition-edit', component: AgentTaskDefinitionComponent },
 ];
-
-@NgModule({
-  imports: [RouterModule.forChild(routes)],
-  exports: [RouterModule],
-})
-export class AccountsRoutingModule {}

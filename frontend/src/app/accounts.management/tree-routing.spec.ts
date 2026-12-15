@@ -27,7 +27,7 @@ describe('Accounts tree routing', () => {
     TestBed.configureTestingModule({
       providers: [
         provideAnimations(),
-        provideRouter([{ path: 'accounts', loadChildren: () => import('./accounts.module').then((m) => m.AccountsModule) }]),
+        provideRouter([{ path: 'accounts', loadChildren: () => import('./navigation.routes').then((m) => m.routes) }]),
         { provide: AccountService, useValue: {
           account: new BehaviorSubject<Account | null>(null),
           getAll: () => of([]),

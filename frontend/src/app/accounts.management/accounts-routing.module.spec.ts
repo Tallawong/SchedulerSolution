@@ -1,21 +1,13 @@
-import { TestBed } from '@angular/core/testing';
-import { ROUTES } from '@angular/router';
 import { MainTreeComponent } from '../ui/main-tree-component/main-tree-component';
 import { FunctionComponent } from '../ui/function-component/function.component';
 import { IgniteImportComponent } from '../ui/ignite-import-component/ignite-import.component';
 import { ScheduleAllocatorComponent } from '../ui/schedule-allocator-component/schedule.allocator.component';
 import { AccountsTabsComponent } from './accounts-tabs.component';
-import { AccountsRoutingModule } from './accounts-routing.module';
+import { routes } from './navigation.routes';
 import { MainSchedulerComponent as ScheduleEditorComponent } from './main-scheduler/main-scheduler.component';
 
-describe('AccountsRoutingModule', () => {
-  beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [AccountsRoutingModule] });
-  });
-
+describe('account navigation routes', () => {
   it('routes the accounts landing page to the main tree', async () => {
-    const routes = TestBed.inject(ROUTES).flat();
-
     const landing = routes.find((route) => route.path === '');
     const tree = routes.find((route) => route.path === 'tree');
     expect(await landing?.loadComponent?.()).toBe(AccountsTabsComponent);
@@ -25,7 +17,6 @@ describe('AccountsRoutingModule', () => {
   });
 
   it('groups the tree workflows and keeps import route data on each leaf', async () => {
-    const routes = TestBed.inject(ROUTES).flat();
     const children = routes.find((route) => route.path === 'tree')?.children ?? [];
 
     expect(children.map((route) => route.path)).toEqual([
@@ -38,7 +29,6 @@ describe('AccountsRoutingModule', () => {
   });
 
   it('preserves account paths and direct editor aliases', async () => {
-    const routes = TestBed.inject(ROUTES).flat();
     expect(routes.map((route) => route.path)).toEqual([
       '', 'tree/:id/functions', 'tree/:id/schedules', 'tree',
       'function/:id', 'schedule/:id', 'schedule-modify',
@@ -53,8 +43,6 @@ describe('AccountsRoutingModule', () => {
   });
 
   it('keeps schedule modification routed to the existing editor', () => {
-    const routes = TestBed.inject(ROUTES).flat();
-
     expect(routes.find((route) => route.path === 'schedule-modify')?.component).toBe(
       ScheduleEditorComponent,
     );

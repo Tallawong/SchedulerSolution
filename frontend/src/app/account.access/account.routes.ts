@@ -5,7 +5,7 @@ import { VerifyEmailComponent } from './verify-email.component';
 import { ForgotPasswordComponent } from './forgot-password.component';
 import { ResetPasswordComponent } from './reset-password.component';
 
-export const ACCOUNT_ROUTES: Routes = [
+export const routes: Routes = [
   {
     path: 'login',
     component: LoginPromptComponent,
