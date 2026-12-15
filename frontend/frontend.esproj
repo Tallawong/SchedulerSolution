@@ -18,4 +18,7 @@
   <ItemGroup>
     <None Include=".vscode\tasks.json" />
   </ItemGroup>
+  <ItemGroup>
+    <Folder Include="src\app\profile\" />
+  </ItemGroup>
 </Project>
