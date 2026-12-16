@@ -31,10 +31,11 @@ describe('Accounts tree routing', () => {
         { provide: AccountService, useValue: {
           account: new BehaviorSubject<Account | null>(null),
           getAll: () => of([]),
+          getAllDates: () => of({ id: '', scheduleDateTimes: [] }),
           getAllAgentTaskConfigs: () => of([]),
           getTimeSlotsTasks: () => of([]),
         } },
-        { provide: AlertService, useValue: { clear: vi.fn(), info: vi.fn() } },
+        { provide: AlertService, useValue: { clear: vi.fn(), error: vi.fn(), info: vi.fn() } },
       ],
     });
   });

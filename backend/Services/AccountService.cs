@@ -1691,6 +1691,7 @@ namespace WebApi.Services
 
                 string inputfullPath = System.IO.Path.Combine(newPath, A2T_INPUT);
                 string outputfullResultPath = System.IO.Path.Combine(newPath, A2T_OUTPUT);
+                // Delete previous files if they exist
                 System.IO.File.Delete(inputfullPath);
                 System.IO.File.Delete(outputfullResultPath);
                 using (var resultStream = new StreamWriter(inputfullPath))
