@@ -205,23 +205,23 @@
         </div>
       </div>
       <div class="row-layout group">
-          <igx-grid #grid [data]="filteredAccounts()" primaryKey="id" [isLoading]="false" [allowFiltering]="true" filterMode="excelStyleFilter" rowSelection="single" cellSelection="single" (selected)="onCellSelected($event)" (cellClick)="onCellSelected($event); cellDetailsDialog.open()" (doubleClick)="onRowDoubleClick($event)" class="grid" [rowHeight]="40">
-            <igx-column field="fullName" dataType="string" header="Name" [filterable]="true" [sortable]="true" [resizable]="true" [selectable]="false"></igx-column>
-            <igx-column field="email" dataType="string" header="E-mail" [filterable]="true" [sortable]="true" [resizable]="true" [selectable]="false"></igx-column>
-            <igx-column field="dob" dataType="string" header="DOB" [filterable]="true" [sortable]="true" [resizable]="true" [selectable]="false"></igx-column>
-            <igx-column field="role" dataType="string" header="Role" [filterable]="true" [sortable]="true" [resizable]="true" [selectable]="false"></igx-column>
-            <igx-column field="action" dataType="string" header="Action" [filterable]="true" [sortable]="true" [resizable]="true" [selectable]="false"></igx-column>
-            <ng-template igxGridLoading></ng-template>
-            <igx-paginator [perPage]="25" [selectOptions]="pageSizes" (pageChange)="clearSelectedCell()" (perPageChange)="clearSelectedCell()"></igx-paginator>
-          </igx-grid>
+        <igx-grid #grid [data]="filteredAccounts()" primaryKey="id" [isLoading]="false" [allowFiltering]="true" filterMode="excelStyleFilter" rowSelection="single" cellSelection="single" (selected)="onCellSelected($event)" (cellClick)="onCellSelected($event); cellDetailsDialog.open()" (doubleClick)="onRowDoubleClick($event)" class="grid" [rowHeight]="40">
+          <igx-column field="fullName" dataType="string" header="Name" [filterable]="true" [sortable]="true" [resizable]="true" [selectable]="false"></igx-column>
+          <igx-column field="email" dataType="string" header="E-mail" [filterable]="true" [sortable]="true" [resizable]="true" [selectable]="false"></igx-column>
+          <igx-column field="dob" dataType="string" header="DOB" [filterable]="true" [sortable]="true" [resizable]="true" [selectable]="false"></igx-column>
+          <igx-column field="role" dataType="string" header="Role" [filterable]="true" [sortable]="true" [resizable]="true" [selectable]="false"></igx-column>
+          <igx-column field="action" dataType="string" header="Action" [filterable]="true" [sortable]="true" [resizable]="true" [selectable]="false"></igx-column>
+          <ng-template igxGridLoading></ng-template>
+          <igx-paginator [perPage]="25" [selectOptions]="pageSizes" (pageChange)="clearSelectedCell()" (perPageChange)="clearSelectedCell()"></igx-paginator>
+        </igx-grid>
       </div>
       <app-cell-details-dialog #cellDetailsDialog [details]="selectedCell()"></app-cell-details-dialog>
       <igx-dialog #rowDetailsDialog title="Selected row details" leftButtonLabel="Close" (leftButtonSelect)="rowDetailsDialog.close()">
         @if (selectedRow(); as row) {
-          <p><strong>Name:</strong> {{ row.firstName }} {{ row.lastName }}</p>
-          <p><strong>E-mail:</strong> {{ row.email || '(empty)' }}</p>
-          <p><strong>DOB:</strong> {{ row.dob || '(empty)' }}</p>
-          <p><strong>Role:</strong> {{ row.role || '(empty)' }}</p>
+        <p><strong>Name:</strong> {{ row.firstName }} {{ row.lastName }}</p>
+        <p><strong>E-mail:</strong> {{ row.email || '(empty)' }}</p>
+        <p><strong>DOB:</strong> {{ row.dob || '(empty)' }}</p>
+        <p><strong>Role:</strong> {{ row.role || '(empty)' }}</p>
         }
       </igx-dialog>
       <igx-dialog #configureColumnVisibility title="Column visibility" leftButtonLabel="Close" (leftButtonSelect)="configureColumnVisibility.close()">

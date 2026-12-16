@@ -3,6 +3,7 @@ import { By } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
 import * as signalR from '@microsoft/signalr';
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { IgxLabelDirective, IgxSelectComponent, IgxTreeNodeComponent } from 'igniteui-angular';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -20,20 +21,136 @@ describe('MainTreeComponent', () => {
     { id: '1', firstName: 'Ada', lastName: 'Smith', email: 'ada@example.com', title: 'Ms', role: Role.User, dob: '12-02-1990', phoneNumber: '123' },
     { id: '2', firstName: 'Sam', lastName: 'Jones', email: 'sam@example.com', title: 'Mr', role: Role.Admin, dob: '01-01-1980', phoneNumber: '' },
   ] as Account[];
-  let service: { getAll: ReturnType<typeof vi.fn>; getById: ReturnType<typeof vi.fn>; getAllAgentTaskConfigs: ReturnType<typeof vi.fn>; isAdmin: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn>; account: BehaviorSubject<Account | null> };
+  let service: { getAll: ReturnType<typeof vi.fn>; getAllDates: ReturnType<typeof vi.fn>; generateSchedules: ReturnType<typeof vi.fn>; downloadSchedulesFile: ReturnType<typeof vi.fn>; getById: ReturnType<typeof vi.fn>; getAllAgentTaskConfigs: ReturnType<typeof vi.fn>; isAdmin: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn>; account: BehaviorSubject<Account | null> };
+  let modalClose: ReturnType<typeof vi.fn>;
+  let modalOpen: ReturnType<typeof vi.fn>;
+  let alerts: { clear: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     Object.defineProperty(document, 'adoptedStyleSheets', { configurable: true, writable: true, value: [] });
     vi.stubGlobal('ResizeObserver', class { observe(): void {} unobserve(): void {} disconnect(): void {} });
     vi.spyOn(signalR.HubConnectionBuilder.prototype, 'build').mockReturnValue({ on: vi.fn(), start: vi.fn(() => Promise.resolve()), stop: vi.fn(() => Promise.resolve()) } as unknown as signalR.HubConnection);
-    service = { getAll: vi.fn(() => of(accounts)), getById: vi.fn((id: string) => of({ ...new Account(), ...accounts.find((account) => account.id === id) })), getAllAgentTaskConfigs: vi.fn(() => of([])), isAdmin: vi.fn(() => true), update: vi.fn(() => of(accounts[0])), create: vi.fn(() => of({})), delete: vi.fn(() => of({})), account: new BehaviorSubject<Account | null>(accounts[1]) };
+    service = { getAll: vi.fn(() => of(accounts)), getAllDates: vi.fn(() => of({ scheduleDateTimes: [] })), generateSchedules: vi.fn(() => of(true)), downloadSchedulesFile: vi.fn(() => of(new Blob())), getById: vi.fn((id: string) => of({ ...new Account(), ...accounts.find((account) => account.id === id) })), getAllAgentTaskConfigs: vi.fn(() => of([])), isAdmin: vi.fn(() => true), update: vi.fn(() => of(accounts[0])), create: vi.fn(() => of({})), delete: vi.fn(() => of({})), account: new BehaviorSubject<Account | null>(accounts[1]) };
+    modalClose = vi.fn();
+    modalOpen = vi.fn(() => ({ close: modalClose }));
+    alerts = { clear: vi.fn(), error: vi.fn() };
     await TestBed.configureTestingModule({
       imports: [MainTreeComponent],
-      providers: [provideAnimations(), provideRouter([]), { provide: AccountService, useValue: service }, { provide: AlertService, useValue: { clear: vi.fn(), error: vi.fn() } }],
+      providers: [provideAnimations(), provideRouter([]), { provide: AccountService, useValue: service }, { provide: AlertService, useValue: alerts }, { provide: NgbModal, useValue: { open: modalOpen } }],
     }).compileComponents();
   });
 
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it('enables schedule actions after generation and blocks actions while it is running', () => {
+    const generation = new Subject<boolean>();
+    service.generateSchedules.mockReturnValue(generation);
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    const group = fixture.nativeElement.querySelector('fieldset.scheduler-group') as HTMLFieldSetElement;
+    expect(group.querySelector('legend')?.textContent).toBe('Scheduler');
+    expect(group.closest('.tree-panel')).toBeNull();
+    const buttons = group.querySelectorAll<HTMLButtonElement>('.schedule-actions button');
+    expect(Array.from(buttons, button => button.textContent?.trim())).toEqual(['Gen. Schedules', 'Mod. Schedules', 'View Schedules']);
+    expect(Array.from(buttons, button => button.disabled)).toEqual([false, true, true]);
+    buttons[0].click();
+    fixture.detectChanges();
+    expect(service.generateSchedules).toHaveBeenCalledOnce();
+    expect(modalOpen).toHaveBeenCalledOnce();
+    expect(modalClose).not.toHaveBeenCalled();
+    expect(Array.from(buttons, button => button.disabled)).toEqual([true, true, true]);
+    expect(fixture.nativeElement.textContent).toContain('Generating schedules...');
+    service.getAllDates.mockReturnValue(of({ scheduleDateTimes: [{}] }));
+    generation.next(true);
+    fixture.detectChanges();
+    expect(modalClose).toHaveBeenCalledOnce();
+    expect(Array.from(buttons, button => button.disabled)).toEqual([false, false, false]);
+  });
+
+  it('protects unsaved changes before opening the schedule editor', () => {
+    service.getAllDates.mockReturnValue(of({ scheduleDateTimes: [{}] }));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    fixture.componentInstance.editor()!.form.markAsDirty();
+    const button = fixture.nativeElement.querySelectorAll('.schedule-actions button')[1] as HTMLButtonElement;
+    button.click();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.error()).toContain('Save or discard');
+    fixture.componentInstance.editor()!.form.markAsPristine();
+    button.click();
+    expect(navigate).toHaveBeenCalledWith(['/accounts/schedule-modify']);
+  });
+
+  it('reports schedule generation and availability failures', () => {
+    service.getAllDates.mockReturnValue(throwError(() => new Error('unavailable')));
+    service.generateSchedules.mockReturnValue(throwError(() => new Error('failed')));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Unable to check schedule availability.');
+    (fixture.nativeElement.querySelector('.schedule-actions button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Unable to generate schedules.');
+    expect(fixture.nativeElement.textContent).toContain('Unable to check schedule availability.');
+    expect(alerts.error).toHaveBeenCalledWith(expect.objectContaining({ message: 'failed' }));
+    expect(modalClose).toHaveBeenCalledOnce();
+    expect(fixture.componentInstance.generatingSchedules()).toBe(false);
+  });
+
+  it('reports an unsuccessful generation response and refreshes availability', () => {
+    service.generateSchedules.mockReturnValue(of(false));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.schedule-actions button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.scheduleError()).toBe('Unable to generate schedules.');
+    expect(service.getAllDates).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.generatingSchedules()).toBe(false);
+  });
+
+  it('downloads and opens the schedules PDF and releases the temporary URL', () => {
+    service.getAllDates.mockReturnValue(of({ scheduleDateTimes: [{}] }));
+    const request = new Subject<Blob>();
+    service.downloadSchedulesFile.mockReturnValue(request);
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    const createUrl = vi.fn(() => 'blob:schedules');
+    const revokeUrl = vi.fn();
+    vi.stubGlobal('URL', class extends URL { static override createObjectURL = createUrl; static override revokeObjectURL = revokeUrl; });
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    vi.useFakeTimers();
+    const buttons = fixture.nativeElement.querySelectorAll('.schedule-actions button') as NodeListOf<HTMLButtonElement>;
+    buttons[2].click();
+    fixture.detectChanges();
+    expect(modalOpen).toHaveBeenCalledOnce();
+    expect(modalClose).not.toHaveBeenCalled();
+    expect(Array.from(buttons, button => button.disabled)).toEqual([true, true, true]);
+    request.next(new Blob(['pdf'], { type: 'application/pdf' }));
+    fixture.detectChanges();
+    expect(modalClose).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledWith('blob:schedules', '_blank');
+    expect(click).toHaveBeenCalledOnce();
+    expect(Array.from(buttons, button => button.disabled)).toEqual([false, false, false]);
+    vi.advanceTimersByTime(60_000);
+    expect(revokeUrl).toHaveBeenCalledWith('blob:schedules');
+    vi.useRealTimers();
+  });
+
+  it('reports PDF download failures and restores the buttons', () => {
+    service.getAllDates.mockReturnValue(of({ scheduleDateTimes: [{}] }));
+    service.downloadSchedulesFile.mockReturnValue(throwError(() => new Error('failed')));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelectorAll('.schedule-actions button')[2] as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.scheduleError()).toBe('Unable to download schedules.');
+    expect(alerts.error).toHaveBeenCalledWith(expect.objectContaining({ message: 'failed' }));
+    expect(modalClose).toHaveBeenCalledOnce();
+    expect(fixture.componentInstance.downloadingSchedules()).toBe(false);
+  });
 
   it('filters accounts by name or email and restores the tree without discarding the editor', async () => {
     const fixture = TestBed.createComponent(MainTreeComponent);

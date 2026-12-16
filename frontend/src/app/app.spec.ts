@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideAnimations } from '@angular/platform-browser/animations';
 import { Router, RouterModule } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { vi } from 'vitest';
@@ -17,11 +18,13 @@ describe('App', () => {
   let account: BehaviorSubject<Account | null>;
 
   beforeEach(async () => {
+    vi.stubGlobal('ResizeObserver', class { observe(): void {} unobserve(): void {} disconnect(): void {} });
     logoutCalls = 0;
     account = new BehaviorSubject<Account | null>(null);
     await TestBed.configureTestingModule({
       imports: [CommonModule, RouterModule.forRoot([]), AlertStubComponent, App],
       providers: [
+        provideAnimations(),
         {
           provide: AccountService,
           useValue: {
@@ -38,6 +41,8 @@ describe('App', () => {
       ],
     }).compileComponents();
   });
+
+  afterEach(() => vi.unstubAllGlobals());
 
   it('should create the app', () => {
     const fixture = TestBed.createComponent(App);
@@ -80,10 +85,10 @@ describe('App', () => {
     const nav = fixture.nativeElement.querySelector('nav') as HTMLElement;
     expect(Array.from(nav.querySelectorAll('a')).map((link) => link.textContent?.trim())).toEqual(expectedLinks);
     expect(nav.querySelector('a[href="/profile"]')).toBeNull();
-    const tabs = Array.from(nav.querySelectorAll<HTMLButtonElement>('.admin-tab'));
-    expect(tabs.map((button) => button.textContent?.trim())).toEqual(role === Role.Admin
-      ? ['Accounts', 'Define Tasks', 'Define Time Slot', 'Import Accounts', 'Import Time Slots'] : []);
-    expect(Array.from(nav.querySelectorAll('button')).at(-1)?.textContent?.trim()).toBe('Logout');
+    const tabs = Array.from(nav.querySelectorAll<HTMLElement>('[role="tab"]'));
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(role === Role.Admin
+      ? ['Accounts', 'Define Tasks', 'Define Time Slot', 'Import Accounts', 'Import Time Slots', 'Logout'] : []);
+    if (role === Role.User) expect(nav.querySelector('.logout-action')?.textContent?.trim()).toBe('Logout');
   });
 
   it('uses shared guarded navigation for administrator tabs', async () => {
@@ -94,27 +99,40 @@ describe('App', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const navigation = TestBed.inject(AccountsNavigationService);
+    navigation.activePath.set('');
+    fixture.detectChanges();
+    await fixture.whenStable();
     const select = vi.spyOn(navigation, 'select').mockImplementation(() => {});
-    const tabs = fixture.nativeElement.querySelectorAll('.admin-tab') as NodeListOf<HTMLButtonElement>;
+    const tabs = fixture.nativeElement.querySelectorAll('[role="tab"]') as NodeListOf<HTMLElement>;
     tabs[1].click();
     expect(select).toHaveBeenCalledWith('tasks');
+    fixture.detectChanges();
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    expect(tabs[1].getAttribute('aria-selected')).toBe('false');
+    navigation.activePath.set('tasks');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
     navigation.setPage(fixture, { busy: () => true });
     fixture.detectChanges();
-    expect(Array.from(tabs).every((button) => button.disabled)).toBe(true);
+    expect(Array.from(tabs).slice(0, -1).every((tab) => tab.getAttribute('aria-disabled') === 'true')).toBe(true);
+    expect(tabs[tabs.length - 1].getAttribute('aria-disabled')).toBe('false');
   });
 
-  it('logs out from the navigation button without issuing a competing route change', async () => {
+  it.each([Role.Admin, Role.User])('logs out role %s from the navigation without issuing a competing route change', async (role) => {
     const signedIn = new Account();
-    signedIn.role = Role.User;
+    signedIn.role = role;
     account.next(signedIn);
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await fixture.whenStable();
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
-    const button: HTMLButtonElement = fixture.nativeElement.querySelector('nav button');
+    const button: HTMLElement = role === Role.Admin
+      ? Array.from(fixture.nativeElement.querySelectorAll('[role="tab"]') as NodeListOf<HTMLElement>).at(-1)!
+      : fixture.nativeElement.querySelector('nav .logout-action');
 
     expect(button).not.toBeNull();
-    expect(button.type).toBe('button');
     expect(button.textContent).toContain('Logout');
     button.click();
     fixture.detectChanges();

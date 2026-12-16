@@ -3,28 +3,27 @@ import { Component, EventEmitter, inject, input, Output, signal } from '@angular
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
-//import { UserService } from '../services/user.service';
-import { RegisterRequest } from '../dto/requests/register-request';
-import { AccountModalService } from './account-modal.service';
+import { AcceptTermsComponent } from '../core/controls/accept-terms/accept-terms.component';
+import { AcceptTerms } from '../core/controls/accept-terms/accept-terms.model';
 import { EmailAndDobComponent } from '../core/controls/email-dob/email-dob.component';
+import { EmailAndDob } from '../core/controls/email-dob/email-dob.model';
 import { FirstLastComponent } from '../core/controls/first-last/first-last.component';
+import { FirstLast } from '../core/controls/first-last/first-last.model';
 import {
   HonorificsComponent,
   HonorificsData,
 } from '../core/controls/honorifics/honorifics.component';
-import { PasswordComponent } from '../core/controls/password/password.component';
 import { MobileNumberComponent } from '../core/controls/mobile-number/mobile-number.component';
-import { AcceptTermsComponent } from '../core/controls/accept-terms/accept-terms.component';
-import { FirstLast } from '../core/controls/first-last/first-last.model';
-import { EmailAndDob } from '../core/controls/email-dob/email-dob.model';
-import { PasswordConfirm } from '../core/controls/password/password.model';
 import { MobileNumber } from '../core/controls/mobile-number/mobile-number.model';
-import { AcceptTerms } from '../core/controls/accept-terms/accept-terms.model';
-import { AccountService } from '../services';
+import { PasswordComponent } from '../core/controls/password/password.component';
+import { PasswordConfirm } from '../core/controls/password/password.model';
 import { RegistrationSkeletonComponent } from '../core/controls/registration-skeleton/registration-skeleton.component';
 import { Constants } from '../core/helpers/constants';
 import { toDateTime } from '../core/helpers/date-time';
 import { getErrorMessage } from '../core/helpers/error-message';
+import { RegisterRequest } from '../dto/requests/register-request';
+import { AccountService } from '../services';
+import { AccountModalService } from './account-modal.service';
 
 export interface RegisterPayload
   extends HonorificsData, FirstLast, EmailAndDob, PasswordConfirm, MobileNumber, AcceptTerms {}

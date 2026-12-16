@@ -1,7 +1,18 @@
 {
-  "singleQuote": true,
-  "semi": true,
-  "tabWidth": 2,
   "printWidth": 100,
-  "trailingComma": "all"
+  "tabWidth": 2,
+  "useTabs": false,
+  "semi": true,
+  "singleQuote": true,
+  "trailingComma": "all",
+  "bracketSpacing": true,
+  "arrowParens": "avoid",
+  "overrides": [
+    {
+      "files": "*.html",
+      "options": {
+        "parser": "angular"
+      }
+    }
+  ]
 }

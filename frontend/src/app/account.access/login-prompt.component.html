@@ -9,10 +9,24 @@
       <!--form [formGroup]="myForm"-->
       <form (submit)="onSubmit($event)" class="lp-form">
         <label for="email">Email</label>
-        <input id="email" type="email" autocomplete="username" class="lp-input" [formField]="loginForm.email" />
+        <input
+          id="email"
+          type="email"
+          autocomplete="username"
+          class="lp-input"
+          [formField]="loginForm.email"
+        />
 
         <label for="password">Password</label>
-        <input #password id="password" type="password" autocomplete="off" class="lp-input" (focus)="password.readOnly = false; passwordEditable.set(true)" [formField]="loginForm.password" />
+        <input
+          #password
+          id="password"
+          type="password"
+          autocomplete="off"
+          class="lp-input"
+          (focus)="password.readOnly = false; passwordEditable.set(true)"
+          [formField]="loginForm.password"
+        />
 
         <label for="dob">Date of birth</label>
         <input id="dob" type="date" class="lp-input" [formField]="loginForm.dob" />

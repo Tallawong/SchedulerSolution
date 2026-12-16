@@ -1,24 +1,17 @@
-﻿using Aspose.Pdf.Operators;
+﻿using AutoMapper;
 using Backend.Interfaces;
-using AutoMapper;
-using iText.Kernel.Pdf;
-using iText.Layout;
-using iText.Layout.Element;
-using iText.Layout.Properties;
-using Microsoft.Extensions.Logging;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net.Http.Headers;
-using System.Security.Claims;
 using System.Threading.Tasks;
 using WebApi.Entities;
 using WebApi.Helpers;
 using WebApi.Models.Accounts;
-using static Google.Apis.Requests.BatchRequest;
 
 namespace WebApi.Controllers
 {

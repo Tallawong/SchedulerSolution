@@ -1,90 +1,392 @@
 <section class="accounts-view" aria-labelledby="accounts-heading">
   <div class="panels">
     <div class="panel accounts-panel">
-  <header>
-    <h1 id="accounts-heading">Accounts</h1>
-    <p>Select an account to edit its properties.</p>
-  </header>
+      <header>
+        <h1 id="accounts-heading">Accounts</h1>
+        <p>Select an account to edit its properties.</p>
+      </header>
 
-  @if (error()) {
-    <p class="error" role="alert">{{ error() }}</p>
-  }
-    <section class="panel tree-panel" aria-labelledby="tree-heading">
-      <h2 id="tree-heading">Accounts by e-mail(name)</h2>
-      <div class="tree-actions">
-        <button type="button" class="account-choice new-account" [class.selected]="panel() === 'create'" [attr.aria-current]="panel() === 'create' ? 'true' : null" [disabled]="panelBusy()" (click)="openCreateAccount()">New Account</button>
-        <button type="button" class="account-choice tree-delete" [disabled]="!selectedAccount() || panel() === 'create' || pendingAccountSelected() || panelBusy()" (click)="confirmDelete()">Delete</button>
-      </div>
-      <div class="tree-filter">
-        <igx-input-group type="border">
-          <label igxLabel for="account-filter">Filter accounts by name or email</label>
-          <input igxInput id="account-filter" type="search" [value]="filter()" (input)="setFilter($any($event.target).value)" />
-        </igx-input-group>
-        <button type="button" class="account-choice" [disabled]="!filter()" (click)="setFilter('')">Clear</button>
-      </div>
-      <div #treePanel class="tree-scroll">
-      @if (loading()) { <p role="status">Loading accounts...</p> }
-      @if (!loading() && groups().length === 0) {
-        <p>No accounts available.</p>
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
       }
-      @if (!loading() && filterTerm() && groups().length > 0 && !hasMatchingAccounts()) {
-        <p role="status">No matching accounts.</p>
-      }
-      @if (filteredGroups().length > 0) {
-        <igx-tree aria-label="Accounts by role" (activeNodeChanged)="accountNodeActivated($event)">
-          @for (group of filteredGroups(); track group.role) {
-            <igx-tree-node #roleNode [expanded]="filterTerm() ? true : filterExpandedRoles() ? filterExpandedRoles()!.includes(group.role) : restoredState() ? restoredState()!.expandedRoles.includes(group.role) : true">
-              {{ group.role }}
-              @if (panel() === 'create' && group.role === draftRole()) {
-                <igx-tree-node [expanded]="true">
-                  <button type="button" class="account-choice selected" aria-current="true" [disabled]="panelBusy()" (click)="$event.stopPropagation()">New</button>
-                  <igx-tree-node><button type="button" class="account-choice" disabled>Tasks I can do</button></igx-tree-node>
-                  <igx-tree-node><button type="button" class="account-choice" disabled>Schedules</button></igx-tree-node>
-                </igx-tree-node>
-              }
-              @if (pendingAccount(); as pending) {
-                @if (group.role === pending.role) {
-                  <igx-tree-node #pendingAccountNode [expanded]="true">
-                    <span class="account-choice" [class.selected]="pendingAccountSelected()" [attr.aria-current]="pendingAccountSelected() ? 'true' : null">{{ pending.email }} ({{ pending.firstName }} {{ pending.lastName }})</span>
-                    <igx-tree-node><button type="button" class="account-choice" disabled>Tasks I can do</button></igx-tree-node>
-                    <igx-tree-node><button type="button" class="account-choice" disabled>Schedules</button></igx-tree-node>
-                  </igx-tree-node>
-                }
-              }
-              @for (account of group.accounts; track account.id) {
-                <igx-tree-node #accountNode [data]="account" [active]="selectedAccount()?.id === account.id" [expanded]="restoredState()?.expandedAccounts?.includes(account.id) ?? false">
-                  <button type="button" class="account-choice" [class.selected]="selectedAccount()?.id === account.id && panel() === 'account'"
-                    [attr.aria-current]="selectedAccount()?.id === account.id && panel() === 'account' ? 'true' : null"
-                    [disabled]="panelBusy()" (click)="selectAccount(account)">
-                    {{ accountLabel(account) }}
-                  </button>
-                  <igx-tree-node (keydown.enter)="activateWorkflowKey($event, account, 'functions')" (keydown.space)="activateWorkflowKey($event, account, 'functions')">
-                    <button type="button" class="account-choice" [class.selected]="selectedAccount()?.id === account.id && panel() === 'functions'" [attr.aria-current]="selectedAccount()?.id === account.id && panel() === 'functions' ? 'true' : null" [disabled]="panelBusy()" (click)="$event.stopPropagation(); openAccountWorkflow(account, 'functions')">Tasks I can do</button>
-                  </igx-tree-node>
-                  <igx-tree-node (keydown.enter)="activateWorkflowKey($event, account, 'schedules')" (keydown.space)="activateWorkflowKey($event, account, 'schedules')">
-                    <button type="button" class="account-choice" [class.selected]="selectedAccount()?.id === account.id && panel() === 'schedules'" [attr.aria-current]="selectedAccount()?.id === account.id && panel() === 'schedules' ? 'true' : null" [disabled]="panelBusy()" (click)="$event.stopPropagation(); openAccountWorkflow(account, 'schedules')">Schedules</button>
-                  </igx-tree-node>
-                </igx-tree-node>
-              }
-            </igx-tree-node>
+      <section class="panel tree-panel" aria-labelledby="tree-heading">
+        <h2 id="tree-heading">Accounts by e-mail(name)</h2>
+        <div class="tree-actions">
+          <button
+            type="button"
+            class="account-choice new-account"
+            [class.selected]="panel() === 'create'"
+            [attr.aria-current]="panel() === 'create' ? 'true' : null"
+            [disabled]="panelBusy()"
+            (click)="openCreateAccount()"
+          >
+            New Account
+          </button>
+          <button
+            type="button"
+            class="account-choice tree-delete"
+            [disabled]="
+              !selectedAccount() || panel() === 'create' || pendingAccountSelected() || panelBusy()
+            "
+            (click)="confirmDelete()"
+          >
+            Delete
+          </button>
+        </div>
+        <div class="tree-filter">
+          <igx-input-group type="border">
+            <label igxLabel for="account-filter">Filter accounts by name or email</label>
+            <input
+              igxInput
+              id="account-filter"
+              type="search"
+              [value]="filter()"
+              (input)="setFilter($any($event.target).value)"
+            />
+          </igx-input-group>
+          <button
+            type="button"
+            class="account-choice"
+            [disabled]="!filter()"
+            (click)="setFilter('')"
+          >
+            Clear
+          </button>
+        </div>
+        <div #treePanel class="tree-scroll">
+          @if (loading()) {
+            <p role="status">Loading accounts...</p>
           }
-        </igx-tree>
-      }
-      </div>
-  <igx-dialog title="Account Deletion" leftButtonLabel="Cancel" rightButtonLabel="Delete" (leftButtonSelect)="cancelDelete()" (rightButtonSelect)="deleteAccount()">
-    <p>Delete {{ pendingDelete() ? accountLabel(pendingDelete()!) : 'this account' }}? This action cannot be undone.</p>
-  </igx-dialog>
-    </section>
+          @if (!loading() && groups().length === 0) {
+            <p>No accounts available.</p>
+          }
+          @if (!loading() && filterTerm() && groups().length > 0 && !hasMatchingAccounts()) {
+            <p role="status">No matching accounts.</p>
+          }
+          @if (filteredGroups().length > 0) {
+            <igx-tree
+              aria-label="Accounts by role"
+              (activeNodeChanged)="accountNodeActivated($event)"
+            >
+              @for (group of filteredGroups(); track group.role) {
+                <igx-tree-node
+                  #roleNode
+                  [expanded]="
+                    filterTerm()
+                      ? true
+                      : filterExpandedRoles()
+                        ? filterExpandedRoles()!.includes(group.role)
+                        : restoredState()
+                          ? restoredState()!.expandedRoles.includes(group.role)
+                          : true
+                  "
+                >
+                  {{ group.role }}
+                  @if (panel() === 'create' && group.role === draftRole()) {
+                    <igx-tree-node [expanded]="true">
+                      <button
+                        type="button"
+                        class="account-choice selected"
+                        aria-current="true"
+                        [disabled]="panelBusy()"
+                        (click)="$event.stopPropagation()"
+                      >
+                        New
+                      </button>
+                      <igx-tree-node
+                        ><button type="button" class="account-choice" disabled>
+                          Tasks I can do
+                        </button></igx-tree-node
+                      >
+                      <igx-tree-node
+                        ><button type="button" class="account-choice" disabled>
+                          Schedules
+                        </button></igx-tree-node
+                      >
+                    </igx-tree-node>
+                  }
+                  @if (pendingAccount(); as pending) {
+                    @if (group.role === pending.role) {
+                      <igx-tree-node #pendingAccountNode [expanded]="true">
+                        <span
+                          class="account-choice"
+                          [class.selected]="pendingAccountSelected()"
+                          [attr.aria-current]="pendingAccountSelected() ? 'true' : null"
+                          >{{ pending.email }} ({{ pending.firstName }}
+                          {{ pending.lastName }})</span
+                        >
+                        <igx-tree-node
+                          ><button type="button" class="account-choice" disabled>
+                            Tasks I can do
+                          </button></igx-tree-node
+                        >
+                        <igx-tree-node
+                          ><button type="button" class="account-choice" disabled>
+                            Schedules
+                          </button></igx-tree-node
+                        >
+                      </igx-tree-node>
+                    }
+                  }
+                  @for (account of group.accounts; track account.id) {
+                    <igx-tree-node
+                      #accountNode
+                      [data]="account"
+                      [active]="selectedAccount()?.id === account.id"
+                      [expanded]="restoredState()?.expandedAccounts?.includes(account.id) ?? false"
+                    >
+                      <button
+                        type="button"
+                        class="account-choice"
+                        [class.selected]="
+                          selectedAccount()?.id === account.id && panel() === 'account'
+                        "
+                        [attr.aria-current]="
+                          selectedAccount()?.id === account.id && panel() === 'account'
+                            ? 'true'
+                            : null
+                        "
+                        [disabled]="panelBusy()"
+                        (click)="selectAccount(account)"
+                      >
+                        {{ accountLabel(account) }}
+                      </button>
+                      <igx-tree-node
+                        (keydown.enter)="activateWorkflowKey($event, account, 'functions')"
+                        (keydown.space)="activateWorkflowKey($event, account, 'functions')"
+                      >
+                        <button
+                          type="button"
+                          class="account-choice"
+                          [class.selected]="
+                            selectedAccount()?.id === account.id && panel() === 'functions'
+                          "
+                          [attr.aria-current]="
+                            selectedAccount()?.id === account.id && panel() === 'functions'
+                              ? 'true'
+                              : null
+                          "
+                          [disabled]="panelBusy()"
+                          (click)="
+                            $event.stopPropagation(); openAccountWorkflow(account, 'functions')
+                          "
+                        >
+                          Tasks I can do
+                        </button>
+                      </igx-tree-node>
+                      <igx-tree-node
+                        (keydown.enter)="activateWorkflowKey($event, account, 'schedules')"
+                        (keydown.space)="activateWorkflowKey($event, account, 'schedules')"
+                      >
+                        <button
+                          type="button"
+                          class="account-choice"
+                          [class.selected]="
+                            selectedAccount()?.id === account.id && panel() === 'schedules'
+                          "
+                          [attr.aria-current]="
+                            selectedAccount()?.id === account.id && panel() === 'schedules'
+                              ? 'true'
+                              : null
+                          "
+                          [disabled]="panelBusy()"
+                          (click)="
+                            $event.stopPropagation(); openAccountWorkflow(account, 'schedules')
+                          "
+                        >
+                          Schedules
+                        </button>
+                      </igx-tree-node>
+                    </igx-tree-node>
+                  }
+                </igx-tree-node>
+              }
+            </igx-tree>
+          }
+        </div>
+        <igx-dialog
+          title="Account Deletion"
+          leftButtonLabel="Cancel"
+          rightButtonLabel="Delete"
+          (leftButtonSelect)="cancelDelete()"
+          (rightButtonSelect)="deleteAccount()"
+        >
+          <p>
+            Delete {{ pendingDelete() ? accountLabel(pendingDelete()!) : 'this account' }}? This
+            action cannot be undone.
+          </p>
+        </igx-dialog>
+        <div><!-- Marker --></div>
+      </section>
+      <fieldset class="scheduler-group">
+        <legend>Scheduler</legend>
+        <div class="schedule-actions">
+          <button
+            type="button"
+            class="schedule-action"
+            title="Generate Schedules"
+            [disabled]="panelBusy()"
+            (click)="generateSchedules()"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="18"
+              height="18"
+              fill="currentColor"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+            >
+              <path
+                d="M5 0h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2 2 2 0 0 1-2 2H3a2 2 0 0 1-2-2h1a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1H1a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v9a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1H3a2 2 0 0 1 2-2"
+              />
+              <path
+                d="M1 6v-.5a.5.5 0 0 1 1 0V6h.5a.5.5 0 0 1 0 1h-2a.5.5 0 0 1 0-1zm0 3v-.5a.5.5 0 0 1 1 0V9h.5a.5.5 0 0 1 0 1h-2a.5.5 0 0 1 0-1zm0 2.5v.5H.5a.5.5 0 0 0 0 1h2a.5.5 0 0 0 0-1H2v-.5a.5.5 0 0 0-1 0"
+              />
+            </svg>
+            Gen. Schedules
+          </button>
+          <button
+            type="button"
+            class="schedule-action"
+            title="View or edit schedules"
+            [disabled]="panelBusy() || !hasSchedules()"
+            (click)="openScheduleModifier()"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="18"
+              height="18"
+              fill="currentColor"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+            >
+              <path
+                fill-rule="evenodd"
+                d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2z"
+              />
+              <path
+                d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466"
+              />
+            </svg>
+            Mod. Schedules
+          </button>
+          <button
+            type="button"
+            class="schedule-action"
+            title="View schedules in PDF format"
+            [disabled]="panelBusy() || !hasSchedules()"
+            (click)="downloadSchedules()"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              xmlns:xlink="http://www.w3.org/1999/xlink"
+              version="1.1"
+              width="256"
+              height="256"
+              viewBox="0 0 256 256"
+              xml:space="preserve"
+            >
+              <g
+                style="
+                  stroke: none;
+                  stroke-width: 0;
+                  stroke-dasharray: none;
+                  stroke-linecap: butt;
+                  stroke-linejoin: miter;
+                  stroke-miterlimit: 10;
+                  fill: none;
+                  fill-rule: nonzero;
+                  opacity: 1;
+                "
+                transform="translate(1.4065934065934016 1.4065934065934016) scale(2.81 2.81)"
+              >
+                <path
+                  d="M 45 66.739 c -11.987 0 -21.74 -9.752 -21.74 -21.739 S 33.013 23.26 45 23.26 S 66.739 33.013 66.739 45 S 56.987 66.739 45 66.739 z M 45 29.26 c -8.679 0 -15.74 7.061 -15.74 15.74 S 36.321 60.739 45 60.739 S 60.739 53.679 60.739 45 S 53.679 29.26 45 29.26 z"
+                  style="
+                    stroke: none;
+                    stroke-width: 1;
+                    stroke-dasharray: none;
+                    stroke-linecap: butt;
+                    stroke-linejoin: miter;
+                    stroke-miterlimit: 10;
+                    fill: rgb(0, 0, 0);
+                    fill-rule: nonzero;
+                    opacity: 1;
+                  "
+                  transform=" matrix(1 0 0 1 0 0) "
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M 45 66.763 c -14.477 0 -28.953 -6.054 -43.328 -18.16 C 0.609 47.708 0 46.395 0 45 s 0.609 -2.708 1.672 -3.603 c 28.751 -24.214 57.906 -24.214 86.656 0 l 0 0 C 89.391 42.293 90 43.605 90 45 s -0.609 2.707 -1.672 3.602 C 73.953 60.709 59.477 66.763 45 66.763 z M 6.726 45 c 25.74 21.046 50.809 21.048 76.547 0 C 57.536 23.954 32.467 23.952 6.726 45 z M 84.459 45.984 c 0.001 0.001 0.003 0.002 0.004 0.003 C 84.461 45.986 84.461 45.985 84.459 45.984 z"
+                  style="
+                    stroke: none;
+                    stroke-width: 1;
+                    stroke-dasharray: none;
+                    stroke-linecap: butt;
+                    stroke-linejoin: miter;
+                    stroke-miterlimit: 10;
+                    fill: rgb(0, 0, 0);
+                    fill-rule: nonzero;
+                    opacity: 1;
+                  "
+                  transform=" matrix(1 0 0 1 0 0) "
+                  stroke-linecap="round"
+                />
+                <circle
+                  cx="45"
+                  cy="45"
+                  r="7"
+                  style="
+                    stroke: none;
+                    stroke-width: 1;
+                    stroke-dasharray: none;
+                    stroke-linecap: butt;
+                    stroke-linejoin: miter;
+                    stroke-miterlimit: 10;
+                    fill: rgb(0, 0, 0);
+                    fill-rule: nonzero;
+                    opacity: 1;
+                  "
+                  transform="  matrix(1 0 0 1 0 0) "
+                />
+              </g>
+            </svg>
+            View Schedules
+          </button>
+        </div>
+        @if (generatingSchedules() || downloadingSchedules()) {
+          <p role="status">
+            {{ generatingSchedules() ? 'Generating schedules...' : 'Preparing schedules PDF...' }}
+          </p>
+        }
+        @if (scheduleError()) {
+          <p class="error" role="alert">{{ scheduleError() }}</p>
+        }
+      </fieldset>
     </div>
 
     <section class="panel editor-panel" aria-label="Account details">
       @if (panel() === 'create') {
-        <app-ignite-create-account [embedded]="true" (created)="accountCreated($event)" (cancelled)="discardCreateAccount()" />
+        <app-ignite-create-account
+          [embedded]="true"
+          (created)="accountCreated($event)"
+          (cancelled)="discardCreateAccount()"
+        />
       } @else if (selectedAccount(); as account) {
         @switch (panel()) {
-          @case ('account') { <app-ignite-account-edit [account]="account" (saved)="accountSaved($event)" /> }
-          @case ('functions') { @for (item of [account]; track item.id) { <app-account-functions [accountId]="item.id" /> } }
-          @case ('schedules') { @for (item of [account]; track item.id) { <app-account-schedules [accountId]="item.id" /> } }
+          @case ('account') {
+            <app-ignite-account-edit [account]="account" (saved)="accountSaved($event)" />
+          }
+          @case ('functions') {
+            @for (item of [account]; track item.id) {
+              <app-account-functions [accountId]="item.id" />
+            }
+          }
+          @case ('schedules') {
+            @for (item of [account]; track item.id) {
+              <app-account-schedules [accountId]="item.id" />
+            }
+          }
         }
       } @else {
         <h2 id="details-heading">Account properties</h2>

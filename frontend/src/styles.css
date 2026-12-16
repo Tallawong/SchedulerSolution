@@ -18,6 +18,11 @@
   );
 }
 
+.app-main-nav .admin-tabs igx-tab-header { color: #334155; background: #edf2f7; border-radius: 999px; margin: 4px; }
+.app-main-nav .admin-tabs igx-tab-header[aria-selected='true'] { color: #fff; background: #0756a3; font-weight: 700; }
+.app-main-nav igx-tab-header[aria-disabled='true'] { color: #555; background: #d3d3d3; cursor: not-allowed; }
+.app-main-nav igx-tab-header:focus-visible { outline: 2px solid #0756a3; outline-offset: -2px; }
+
 body :is(input:not([type]), input[type='text'], input[type='email'], input[type='password'], input[type='tel'], input[type='number'], input[type='url'], input[type='search'], input[type='date'], input[type='time'], input[type='datetime-local'], select:not([multiple]):not([size]), select[size='1']:not([multiple])):not(:where(igx-input-group *, .mat-mdc-form-field *, .form-floating *, ngxsmk-datepicker-content *, mat-calendar *, igx-grid *)) {
   line-height: var(--app-control-line-height);
   padding-block: var(--app-control-padding-y);

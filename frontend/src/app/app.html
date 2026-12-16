@@ -5,20 +5,27 @@
     <nav class="navbar navbar-expand navbar-dark app-main-nav">
       <div class="navbar-nav nav-underline">
         @if (account.role === Role.Admin) {
-          @for (tab of accountsNavigation.tabs; track tab.path) {
-            <button type="button" class="nav-item nav-link admin-tab"
-              [class.active]="accountsNavigation.activePath() === tab.path"
-              [attr.aria-current]="accountsNavigation.activePath() === tab.path ? 'page' : null"
-              [disabled]="accountsNavigation.busy()" (click)="accountsNavigation.select(tab.path)">{{ tab.label }}</button>
-          }
+          <igx-tabs class="admin-tabs" aria-label="Account administration" activation="manual"
+            [selectedIndex]="selectedTabIndex()" (selectedIndexChanging)="selectTab($event)">
+            @for (tab of accountsNavigation.tabs; track tab.path) {
+              <igx-tab-item [disabled]="accountsNavigation.busy()">
+                <igx-tab-header><span igxTabHeaderLabel>{{ tab.label }}</span></igx-tab-header>
+                <igx-tab-content />
+              </igx-tab-item>
+            }
+            <igx-tab-item>
+              <igx-tab-header><span igxTabHeaderLabel>Logout</span></igx-tab-header>
+              <igx-tab-content />
+            </igx-tab-item>
+          </igx-tabs>
         }
         @if (account.role === Role.User) {
           <a routerLink="/schedule" routerLinkActive="active" class="nav-item nav-link">User</a>
+          <button type="button" (click)="logout()" class="logout-action">Logout</button>
         }
         <!--@if (account.role === Role.Admin) {
       <a routerLink="/floating" routerLinkActive="active" class="nav-item nav-link">Unattended</a>
       }-->
-        <button type="button" (click)="logout()" class="nav-item nav-link">Logout</button>
       </div>
     </nav>
   }

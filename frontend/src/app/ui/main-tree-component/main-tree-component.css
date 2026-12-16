@@ -26,6 +26,13 @@ header p { margin: 0 0 8px; }
 .tree-actions .account-choice { --app-control-padding-y: 0px; display: inline-flex; align-items: center; justify-content: center; width: 8rem; max-width: 100%; padding-inline: 8px; border: 0; border-radius: var(--app-button-radius, 8px); }
 .tree-filter { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .tree-filter igx-input-group { flex: 1 1 0; min-width: 0; }
+.scheduler-group { min-width: 0; margin: 12px 16px 0; padding: 8px 12px 12px; border: 1px solid #d0d0d0; border-radius: 12px; }
+.scheduler-group legend { float: none; width: auto; margin: 0; padding: 0 6px; font-size: 1rem; font-weight: 600; }
+.schedule-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.schedule-action { gap: 6px; padding-inline: 12px; border: 0; color: var(--app-button-foreground, #fff); background: var(--app-button-background, linear-gradient(90deg, #6a11cb, #2575fc)); font-weight: 600; cursor: pointer; }
+.schedule-action svg { flex: 0 0 18px; }
+.schedule-action:disabled { color: var(--app-button-disabled-foreground, #606872); background: var(--app-button-disabled-background, #e2e5e9); cursor: not-allowed; box-shadow: none; }
+.schedule-action:focus-visible { outline: 2px solid #0756a3; outline-offset: 2px; }
 .account-choice.selected { color: #0756a3; font-weight: 700; }
 .account-choice:focus-visible { outline: 2px solid #0756a3; outline-offset: 2px; }
 .error { color: #a11b1b; }
