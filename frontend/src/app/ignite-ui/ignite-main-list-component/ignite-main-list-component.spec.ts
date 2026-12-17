@@ -8,11 +8,11 @@ import { vi } from 'vitest';
 import { Account } from '../../entities';
 import { AccountService, AlertService } from '../../services';
 import { CellDetailsDialogComponent } from './cell-details-dialog.component';
-import { MainListComponent } from './main-list-component';
+import { IgniteMainListComponent } from './ignite-main-list-component';
 
-describe('MainListComponent', () => {
-  let component: MainListComponent;
-  let fixture: ComponentFixture<MainListComponent>;
+describe('IgniteMainListComponent', () => {
+  let component: IgniteMainListComponent;
+  let fixture: ComponentFixture<IgniteMainListComponent>;
 
   beforeEach(async () => {
     Object.defineProperty(document, 'adoptedStyleSheets', { configurable: true, writable: true, value: [] });
@@ -22,7 +22,7 @@ describe('MainListComponent', () => {
       disconnect(): void { }
     });
     await TestBed.configureTestingModule({
-      imports: [MainListComponent],
+      imports: [IgniteMainListComponent],
       providers: [
         provideAnimations(),
         { provide: AccountService, useValue: { getAll: () => of(Array.from({ length: 30 }, (_, index) => ({ id: `${index}`, firstName: 'Test', lastName: `${index}` } as Account))) } },
@@ -31,7 +31,7 @@ describe('MainListComponent', () => {
       ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(MainListComponent);
+    fixture = TestBed.createComponent(IgniteMainListComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
     await fixture.whenStable();

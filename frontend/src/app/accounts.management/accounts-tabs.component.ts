@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, OnDestroy } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { MainTreeComponent } from '../ui/main-tree-component/main-tree-component';
+import { MainTreeComponent } from '../ignite-ui/ignite-main-tree-component/ignite-main-tree-component';
 import { AccountsNavigationService } from './accounts-navigation.service';
 
 @Component({

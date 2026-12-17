@@ -10,16 +10,16 @@ import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { IgxGridComponent, IgxPaginatorComponent, SortingDirection } from 'igniteui-angular';
 import { NEVER, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-import { IgniteAcceptTermsComponent, IgniteEmailAndDobComponent, IgniteFirstLastComponent, IgniteHonorificsComponent, IgniteMobileNumberComponent, IgnitePasswordComponent } from '../../core/ignite-controls';
-import { IgniteScheduleDateTimeComponent } from '../../core/ignite-controls/schedule-date-time/ignite-schedule-date-time.component';
-import { Role } from '../../entities';
-import { AccountService, AlertService } from '../../services';
-import { IgniteCreateAccountComponent } from '../ignite-create-account-component/ignite-create-account.component';
-import { IgniteImportComponent } from '../ignite-import-component/ignite-import.component';
-import { IgniteTasksComponent } from '../ignite-tasks-component/ignite-tasks.component';
-import { IgniteTimeSlotsComponent } from '../ignite-time-slots-component/ignite-time-slots.component';
+import { IgniteAcceptTermsComponent, IgniteEmailAndDobComponent, IgniteFirstLastComponent, IgniteHonorificsComponent, IgniteMobileNumberComponent, IgnitePasswordComponent } from '../core/ignite-controls';
+import { IgniteScheduleDateTimeComponent } from '../core/ignite-controls/schedule-date-time/ignite-schedule-date-time.component';
+import { Role } from '../entities';
+import { AccountService, AlertService } from '../services';
+import { IgniteCreateAccountComponent } from './ignite-create-account-component/ignite-create-account.component';
+import { IgniteImportComponent } from './ignite-import-component/ignite-import.component';
+import { IgniteTasksComponent } from './ignite-tasks-component/ignite-tasks.component';
+import { IgniteTimeSlotsComponent } from './ignite-time-slots-component/ignite-time-slots.component';
 
-describe('Ignite administration workflows', () => {
+describe('Ignite workflows', () => {
   const task = { agentTaskStr: 'Reader', isGroup: false, highlighted: false, isDeleting: false };
   const slot = { date: '17-09-2026 14:35', tasks: 'Reader Reader', highlighted: false, isDeleting: false };
   const hasBack = (element: HTMLElement) => Array.from(element.querySelectorAll('a, button'))
@@ -87,7 +87,7 @@ describe('Ignite administration workflows', () => {
     fixture.detectChanges();
     const workspace = fixture.nativeElement.querySelector('.task-workspace') as HTMLElement;
     const paginator = fixture.debugElement.query(By.directive(IgxPaginatorComponent)).componentInstance as IgxPaginatorComponent;
-    const styles = readFileSync(resolve('src/app/ui/ignite-admin/ignite-admin.css'), 'utf8');
+    const styles = readFileSync(resolve('src/app/core/styles/ignite-workflows.css'), 'utf8');
     expect(workspace.querySelectorAll(':scope > .task-panel')).toHaveLength(2);
     expect(styles).toMatch(/\.task-workspace\s*\{[^}]*grid-template-columns:\s*minmax\(0, 2fr\) minmax\(0, 3fr\)/);
     expect(styles).toMatch(/@media \(max-width: 900px\)\s*\{\s*\.task-workspace\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
@@ -146,7 +146,7 @@ describe('Ignite administration workflows', () => {
     const tasks = TestBed.createComponent(IgniteTasksComponent);
     timeSlots.detectChanges();
     tasks.detectChanges();
-    const styles = readFileSync(resolve('src/app/ui/ignite-admin/ignite-admin.css'), 'utf8');
+    const styles = readFileSync(resolve('src/app/core/styles/ignite-workflows.css'), 'utf8');
     expect(timeSlots.nativeElement.classList.contains('time-slots')).toBe(true);
     expect(styles).toMatch(/:host\s*\{[^}]*margin:\s*16px/);
     expect(styles).toMatch(/\.admin-page\s*\{[^}]*padding:\s*24px/);
@@ -155,7 +155,7 @@ describe('Ignite administration workflows', () => {
   });
 
   it('uses the same gap between the Time Slots and Define Tasks panels', () => {
-    const styles = readFileSync(resolve('src/app/ui/ignite-admin/ignite-admin.css'), 'utf8');
+    const styles = readFileSync(resolve('src/app/core/styles/ignite-workflows.css'), 'utf8');
     const slotFormRule = styles.match(/\.slot-page \.form-section\.slot-panel\s*\{([^}]*)\}/);
     expect(styles).toMatch(/\.form-section\s*\{\s*margin:\s*24px 0\s*;/);
     expect(slotFormRule).not.toBeNull();
@@ -166,7 +166,7 @@ describe('Ignite administration workflows', () => {
     const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
     fixture.detectChanges();
     const heading = fixture.nativeElement.querySelector('.time-slot-page .slot-form-heading') as HTMLElement;
-    const styles = readFileSync(resolve('src/app/ui/ignite-admin/ignite-admin.css'), 'utf8');
+    const styles = readFileSync(resolve('src/app/core/styles/ignite-workflows.css'), 'utf8');
     expect(heading.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Add/Update');
     expect(heading.nextElementSibling?.classList.contains('slot-layout')).toBe(true);
     expect(styles).toMatch(/\.time-slot-page\s+\.slot-form-heading\s*\{[^}]*margin-bottom:\s*8px/);
@@ -176,7 +176,7 @@ describe('Ignite administration workflows', () => {
     const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
     fixture.detectChanges();
     const page = fixture.nativeElement.querySelector('.time-slot-page') as HTMLElement;
-    const styles = readFileSync(resolve('src/app/ui/ignite-admin/ignite-admin.css'), 'utf8');
+    const styles = readFileSync(resolve('src/app/core/styles/ignite-workflows.css'), 'utf8');
     expect(page.querySelector('.slot-page-heading > button')?.textContent?.trim()).toBe('Back');
     expect(page.querySelector('.slot-form-heading > button')?.textContent?.trim()).toBe('Add/Update');
     expect(styles).toMatch(/\.time-slot-page\s+\.slot-page-heading\s*\{[^}]*max-width:\s*none/);
@@ -188,7 +188,7 @@ describe('Ignite administration workflows', () => {
     const timeSlots = TestBed.createComponent(IgniteTimeSlotsComponent);
     timeSlots.detectChanges();
     const grid = timeSlots.debugElement.query(By.directive(IgxGridComponent)).componentInstance as IgxGridComponent;
-    const styles = readFileSync(resolve('src/app/ui/ignite-admin/ignite-admin.css'), 'utf8');
+    const styles = readFileSync(resolve('src/app/core/styles/ignite-workflows.css'), 'utf8');
     const sharedStyles = readFileSync(resolve('src/styles.css'), 'utf8');
     expect(grid.rowHeight).toBe(40);
     expect(grid.rowSelection).toBe('single');

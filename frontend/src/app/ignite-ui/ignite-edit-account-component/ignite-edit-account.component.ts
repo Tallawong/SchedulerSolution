@@ -3,18 +3,18 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { IgxButtonDirective, IgxLabelDirective, IgxSelectComponent, IgxSelectItemComponent } from 'igniteui-angular';
 import { first } from 'rxjs';
-import { Constants } from '../helpers/constants';
-import { toDateTime } from '../helpers/date-time';
+import { Constants } from '../../core/helpers/constants';
+import { toDateTime } from '../../core/helpers/date-time';
 import { Account, Role } from '../../entities';
 import { AccountService } from '../../services';
-import { FirstLast } from '../controls/first-last/first-last.model';
-import { EmailAndDob } from '../controls/email-dob/email-dob.model';
-import { PasswordConfirm } from '../controls/password/password.model';
-import { TitlePhone } from '../controls/title-phone/title-phone.model';
-import { IgniteFirstLastComponent } from './first-last/ignite-first-last.component';
-import { IgniteEmailAndDobComponent } from './email-dob/ignite-email-dob.component';
-import { IgnitePasswordComponent } from './password/ignite-password.component';
-import { IgniteTitlePhone } from './title-phone/ignite-title-phone';
+import { FirstLast } from '../../core/controls/first-last/first-last.model';
+import { EmailAndDob } from '../../core/controls/email-dob/email-dob.model';
+import { PasswordConfirm } from '../../core/controls/password/password.model';
+import { TitlePhone } from '../../core/controls/title-phone/title-phone.model';
+import { IgniteFirstLastComponent } from '../../core/ignite-controls/first-last/ignite-first-last.component';
+import { IgniteEmailAndDobComponent } from '../../core/ignite-controls/email-dob/ignite-email-dob.component';
+import { IgnitePasswordComponent } from '../../core/ignite-controls/password/ignite-password.component';
+import { IgniteTitlePhone } from '../../core/ignite-controls/title-phone/ignite-title-phone';
 
 function passwordsMatch(control: AbstractControl): ValidationErrors | null {
   return control.get('password')?.value === control.get('confirmPassword')?.value ? null : { passwordMismatch: true };
@@ -23,8 +23,8 @@ function passwordsMatch(control: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-ignite-account-edit',
   imports: [ReactiveFormsModule, IgxButtonDirective, IgxLabelDirective, IgxSelectComponent, IgxSelectItemComponent, IgniteFirstLastComponent, IgniteEmailAndDobComponent, IgnitePasswordComponent, IgniteTitlePhone],
-  templateUrl: './ignite-account-edit.component.html',
-  styleUrl: './ignite-account-edit.component.css',
+  templateUrl: './ignite-edit-account.component.html',
+  styleUrl: './ignite-edit-account.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IgniteAccountEditComponent implements OnChanges {

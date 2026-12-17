@@ -35,5 +35,44 @@ header p { margin: 0 0 8px; }
 .schedule-action:focus-visible { outline: 2px solid #0756a3; outline-offset: 2px; }
 .account-choice.selected { color: #0756a3; font-weight: 700; }
 .account-choice:focus-visible { outline: 2px solid #0756a3; outline-offset: 2px; }
+.editor-tabs { display: block; min-width: 0; margin-bottom: 12px; }
+:host ::ng-deep .editor-tabs igx-tab-header {
+  min-height: 40px;
+  margin: 4px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: #334155;
+  background: #edf2f7;
+  transition: color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+:host ::ng-deep .editor-tabs igx-tab-header:hover:not(.igx-tab-header--disabled) {
+  background: #dce8f4;
+}
+:host ::ng-deep .editor-tabs .igx-tab-header--selected {
+  color: #fff;
+  background: linear-gradient(90deg, #6a11cb, #2575fc);
+  font-weight: 700;
+}
+:host ::ng-deep .editor-tabs .igx-tab-header--selected:hover {
+  color: #fff;
+  background: linear-gradient(90deg, #5b0fb0, #1d63df);
+}
+:host ::ng-deep .editor-tabs .igx-tab-header--disabled {
+  color: #606872;
+  background: #e2e5e9;
+}
+:host ::ng-deep .editor-tabs igx-tab-header:focus-visible {
+  outline: 2px solid #0756a3;
+  outline-offset: 2px;
+}
+:host ::ng-deep .editor-tabs .igx-tabs-header__active-indicator { display: none; }
+.editor-tab-panel {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #d0d0d0;
+  border-radius: 12px;
+  background: var(--ig-surface-50, #fff);
+  box-shadow: 0 2px 8px rgb(15 23 42 / 6%);
+}
 .error { color: #a11b1b; }
 @media (max-width: 700px) { .panels { grid-template-columns: 1fr; } }

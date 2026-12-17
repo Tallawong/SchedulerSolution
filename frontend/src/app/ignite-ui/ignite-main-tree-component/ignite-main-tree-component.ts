@@ -22,17 +22,25 @@ import {
   IgxTreeNode,
   IgxTreeNodeComponent,
 } from 'igniteui-angular';
+import {
+  IgxTabContentComponent,
+  IgxTabHeaderComponent,
+  IgxTabHeaderLabelDirective,
+  IgxTabItemComponent,
+  IgxTabsComponent,
+  ITabsSelectedIndexChangingEventArgs,
+} from 'igniteui-angular/tabs';
 import { Subscription, finalize, first } from 'rxjs';
 import { Account, Role } from '../../entities';
 import { AccountService, AlertService } from '../../services';
 import { NgbdModalOptionsComponent } from '../../accounts.management/ngbd-modal-options/ngbd-modal-options.component';
-import { IgniteAccountEditComponent } from '../../core/ignite-controls/ignite-account-edit.component';
-import { FunctionComponent } from '../function-component/function.component';
+import { IgniteAccountEditComponent } from '../ignite-edit-account-component/ignite-edit-account.component';
+import { IgniteFunctionComponent } from '../ignite-function-component/ignite-function.component';
 import {
   CreatedAccount,
   IgniteCreateAccountComponent,
 } from '../ignite-create-account-component/ignite-create-account.component';
-import { ScheduleAllocatorComponent } from '../schedule-allocator-component/schedule.allocator.component';
+import { IgniteScheduleAllocatorComponent } from '../ignite-schedule-allocator-component/ignite-schedule-allocator.component';
 import { TreeSelectionService, TreeViewState } from './tree-selection.service';
 
 @Component({
@@ -44,13 +52,18 @@ import { TreeSelectionService, TreeViewState } from './tree-selection.service';
     IgxLabelDirective,
     IgxTreeComponent,
     IgxTreeNodeComponent,
+    IgxTabsComponent,
+    IgxTabItemComponent,
+    IgxTabHeaderComponent,
+    IgxTabHeaderLabelDirective,
+    IgxTabContentComponent,
     IgniteAccountEditComponent,
     IgniteCreateAccountComponent,
-    FunctionComponent,
-    ScheduleAllocatorComponent,
+    IgniteFunctionComponent,
+    IgniteScheduleAllocatorComponent,
   ],
-  templateUrl: './main-tree-component.html',
-  styleUrl: './main-tree-component.css',
+  templateUrl: './ignite-main-tree-component.html',
+  styleUrl: './ignite-main-tree-component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MainTreeComponent {
@@ -63,8 +76,8 @@ export class MainTreeComponent {
   readonly editor = viewChild(IgniteAccountEditComponent);
   readonly deleteDialog = viewChild(IgxDialogComponent);
   private readonly createEditor = viewChild(IgniteCreateAccountComponent);
-  private readonly functionsEditor = viewChild(FunctionComponent);
-  private readonly schedulesEditor = viewChild(ScheduleAllocatorComponent);
+  private readonly functionsEditor = viewChild(IgniteFunctionComponent);
+  private readonly schedulesEditor = viewChild(IgniteScheduleAllocatorComponent);
   private readonly tree = viewChild(IgxTreeComponent);
   private readonly treePanel = viewChild<ElementRef<HTMLElement>>('treePanel');
   private readonly roleNodes = viewChildren<IgxTreeNodeComponent<undefined>>('roleNode');
@@ -86,6 +99,9 @@ export class MainTreeComponent {
   readonly accounts = signal<Account[]>([]);
   readonly selectedAccount = signal<Account | null>(null);
   readonly panel = signal<'account' | 'functions' | 'schedules' | 'create'>('account');
+  readonly editorTabIndex = computed(() =>
+    this.panel() === 'functions' ? 1 : this.panel() === 'schedules' ? 2 : 0,
+  );
   readonly pendingAccount = signal<CreatedAccount | null>(null);
   readonly pendingAccountSelected = signal(false);
   readonly pendingDelete = signal<Account | null>(null);
@@ -262,6 +278,19 @@ export class MainTreeComponent {
       )?.[0];
       if (selectedNode) selectedNode.active = true;
     }
+  }
+
+  selectEditorTab(event: ITabsSelectedIndexChangingEventArgs): void {
+    if (event.newIndex === this.editorTabIndex()) return;
+    const account = this.selectedAccount();
+    if (!account || this.panelBusy()) {
+      event.cancel = true;
+      return;
+    }
+    if (event.newIndex === 0) this.selectAccount(account);
+    else if (event.newIndex === 1) this.openAccountWorkflow(account, 'functions');
+    else if (event.newIndex === 2) this.openAccountWorkflow(account, 'schedules');
+    event.cancel = this.editorTabIndex() !== event.newIndex;
   }
 
   selectAccount(account: Account): void {
@@ -541,14 +570,4 @@ export class MainTreeComponent {
     this.error.set('');
   }
 
-  activateWorkflowKey(
-    event: KeyboardEvent,
-    account: Account,
-    path: 'functions' | 'schedules',
-  ): void {
-    event.stopPropagation();
-    if (event.target instanceof HTMLButtonElement) return;
-    event.preventDefault();
-    this.openAccountWorkflow(account, path);
-  }
 }

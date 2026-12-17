@@ -5,8 +5,8 @@ import { resolve } from 'node:path';
 import { inputStyles } from './app/core/ignite-controls/control-styles';
 
 const styles = readFileSync(resolve('src/styles.css'), 'utf8');
-const adminStyles = readFileSync(resolve('src/app/ui/ignite-admin/ignite-admin.css'), 'utf8');
-const editStyles = readFileSync(resolve('src/app/ui/edit-account-component/edit-account-component.css'), 'utf8');
+const workflowStyles = readFileSync(resolve('src/app/core/styles/ignite-workflows.css'), 'utf8');
+const editStyles = readFileSync(resolve('src/app/ignite-ui/ignite-edit-account-component/ignite-edit-account.component.css'), 'utf8');
 
 describe('shared input alignment', () => {
   it('does not apply native input sizing to Ignite text, date, and time inputs', () => {
@@ -32,8 +32,8 @@ describe('shared input alignment', () => {
   });
 
   it('does not add local top padding to outlined Ignite inputs', () => {
-    expect(adminStyles).not.toMatch(/padding-block:\s*18px\s+2px/);
-    expect(adminStyles).not.toContain('--_input-top-spacing');
+    expect(workflowStyles).not.toMatch(/padding-block:\s*18px\s+2px/);
+    expect(workflowStyles).not.toContain('--_input-top-spacing');
     expect(editStyles).not.toContain('--_input-top-spacing');
     expect(inputStyles).not.toContain('--_input-top-spacing');
   });

@@ -17,7 +17,7 @@ import { AccountService } from '../../services';
   imports: [ReactiveFormsModule, RouterLink, IgniteScheduleDateTimeComponent, IgxButtonDirective, IgxCellTemplateDirective, IgxColumnComponent, IgxDialogComponent, IgxGridComponent, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxPaginatorComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ignite-time-slots.component.html',
-  styleUrl: '../ignite-admin/ignite-admin.css',
+  styleUrl: '../../core/styles/ignite-workflows.css',
 })
 export class IgniteTimeSlotsComponent {
   private readonly service = inject(AccountService);

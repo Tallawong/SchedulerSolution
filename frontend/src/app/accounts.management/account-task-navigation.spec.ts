@@ -6,7 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { of, Subject } from 'rxjs';
 import { Account, Role } from '../entities';
 import { AccountService, AlertService } from '../services';
-import { FunctionComponent } from '../ui/function-component/function.component';
+import { IgniteFunctionComponent } from '../ignite-ui/ignite-function-component/ignite-function.component';
 
 describe('Account task navigation', () => {
   beforeAll(async () => {
@@ -53,7 +53,7 @@ describe('Account task navigation', () => {
     const harness = await RouterTestingHarness.create();
     const component = await harness.navigateByUrl(
       '/accounts/function/account-1',
-      FunctionComponent,
+      IgniteFunctionComponent,
     );
     expect(harness.routeNativeElement?.textContent).toContain('Loading account tasks...');
     accountResponse.next(account);
@@ -93,7 +93,7 @@ describe('Account task navigation', () => {
     }).compileComponents();
 
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/accounts/function/account-1', FunctionComponent);
+    await harness.navigateByUrl('/accounts/function/account-1', IgniteFunctionComponent);
     const error = new Error('Request failed');
     if (failure === 'account') {
       accountResponse.error(error);
@@ -160,11 +160,11 @@ describe('Account task navigation', () => {
     }).compileComponents();
 
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/accounts/function/account-1', FunctionComponent);
-    expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(FunctionComponent);
+    await harness.navigateByUrl('/accounts/function/account-1', IgniteFunctionComponent);
+    expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(IgniteFunctionComponent);
     expect(harness.routeNativeElement?.textContent).toContain('Choose Task for Mary');
     const time: HTMLInputElement = harness.routeNativeElement!.querySelector('input[type="time"]')!;
-    (harness.routeDebugElement!.componentInstance as FunctionComponent).select(task);
+    (harness.routeDebugElement!.componentInstance as IgniteFunctionComponent).select(task);
     harness.detectChanges();
     expect(time.value).toBe('08:30');
 

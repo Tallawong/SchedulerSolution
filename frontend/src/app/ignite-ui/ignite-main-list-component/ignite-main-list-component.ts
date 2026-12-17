@@ -9,11 +9,11 @@ import { CellDetails, CellDetailsDialogComponent } from './cell-details-dialog.c
 
 @Component({
   imports: [ReactiveFormsModule, IgxButtonDirective, IgxChipComponent, IgxDialogComponent, IgxIconComponent, IgxSnackbarComponent, IGX_CARD_DIRECTIVES, IGX_GRID_DIRECTIVES, IGX_INPUT_GROUP_DIRECTIVES, IGX_PAGINATOR_DIRECTIVES, IGX_SELECT_DIRECTIVES, IGX_TABS_DIRECTIVES, CellDetailsDialogComponent],
-  selector: 'app-main-list-component',
-  styleUrl: './main-list-component.css',
-  templateUrl: './main-list-component.html',
+  selector: 'app-ignite-main-list-component',
+  styleUrl: './ignite-main-list-component.css',
+  templateUrl: './ignite-main-list-component.html',
 })
-export class MainListComponent implements OnInit, OnDestroy {
+export class IgniteMainListComponent implements OnInit, OnDestroy {
   private readonly destroy$ = new Subject<void>();
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly paginator = viewChild(IgxPaginatorComponent);

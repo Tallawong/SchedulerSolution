@@ -12,7 +12,7 @@ import { getErrorMessage } from '../../core/helpers/error-message';
   imports: [RouterLink, IgxButtonDirective, IgxLinearProgressBarComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ignite-import.component.html',
-  styleUrl: '../ignite-admin/ignite-admin.css',
+  styleUrl: '../../core/styles/ignite-workflows.css',
 })
 export class IgniteImportComponent {
   private readonly route = inject(ActivatedRoute);

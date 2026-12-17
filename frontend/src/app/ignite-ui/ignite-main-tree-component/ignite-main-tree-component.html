@@ -93,16 +93,6 @@
                       >
                         New
                       </button>
-                      <igx-tree-node
-                        ><button type="button" class="account-choice" disabled>
-                          Tasks I can do
-                        </button></igx-tree-node
-                      >
-                      <igx-tree-node
-                        ><button type="button" class="account-choice" disabled>
-                          Schedules
-                        </button></igx-tree-node
-                      >
                     </igx-tree-node>
                   }
                   @if (pendingAccount(); as pending) {
@@ -114,16 +104,6 @@
                           [attr.aria-current]="pendingAccountSelected() ? 'true' : null"
                           >{{ pending.email }} ({{ pending.firstName }}
                           {{ pending.lastName }})</span
-                        >
-                        <igx-tree-node
-                          ><button type="button" class="account-choice" disabled>
-                            Tasks I can do
-                          </button></igx-tree-node
-                        >
-                        <igx-tree-node
-                          ><button type="button" class="account-choice" disabled>
-                            Schedules
-                          </button></igx-tree-node
                         >
                       </igx-tree-node>
                     }
@@ -151,52 +131,6 @@
                       >
                         {{ accountLabel(account) }}
                       </button>
-                      <igx-tree-node
-                        (keydown.enter)="activateWorkflowKey($event, account, 'functions')"
-                        (keydown.space)="activateWorkflowKey($event, account, 'functions')"
-                      >
-                        <button
-                          type="button"
-                          class="account-choice"
-                          [class.selected]="
-                            selectedAccount()?.id === account.id && panel() === 'functions'
-                          "
-                          [attr.aria-current]="
-                            selectedAccount()?.id === account.id && panel() === 'functions'
-                              ? 'true'
-                              : null
-                          "
-                          [disabled]="panelBusy()"
-                          (click)="
-                            $event.stopPropagation(); openAccountWorkflow(account, 'functions')
-                          "
-                        >
-                          Tasks I can do
-                        </button>
-                      </igx-tree-node>
-                      <igx-tree-node
-                        (keydown.enter)="activateWorkflowKey($event, account, 'schedules')"
-                        (keydown.space)="activateWorkflowKey($event, account, 'schedules')"
-                      >
-                        <button
-                          type="button"
-                          class="account-choice"
-                          [class.selected]="
-                            selectedAccount()?.id === account.id && panel() === 'schedules'
-                          "
-                          [attr.aria-current]="
-                            selectedAccount()?.id === account.id && panel() === 'schedules'
-                              ? 'true'
-                              : null
-                          "
-                          [disabled]="panelBusy()"
-                          (click)="
-                            $event.stopPropagation(); openAccountWorkflow(account, 'schedules')
-                          "
-                        >
-                          Schedules
-                        </button>
-                      </igx-tree-node>
                     </igx-tree-node>
                   }
                 </igx-tree-node>
@@ -372,21 +306,43 @@
           (cancelled)="discardCreateAccount()"
         />
       } @else if (selectedAccount(); as account) {
-        @switch (panel()) {
-          @case ('account') {
-            <app-ignite-account-edit [account]="account" (saved)="accountSaved($event)" />
-          }
-          @case ('functions') {
-            @for (item of [account]; track item.id) {
-              <app-account-functions [accountId]="item.id" />
+        <igx-tabs
+          class="editor-tabs"
+          aria-label="Account editor"
+          activation="manual"
+          [selectedIndex]="editorTabIndex()"
+          (selectedIndexChanging)="selectEditorTab($event)"
+        >
+          <igx-tab-item [disabled]="panelBusy()">
+            <igx-tab-header><span igxTabHeaderLabel>Edit account</span></igx-tab-header>
+            <igx-tab-content />
+          </igx-tab-item>
+          <igx-tab-item [disabled]="panelBusy()">
+            <igx-tab-header><span igxTabHeaderLabel>Tasks I can do</span></igx-tab-header>
+            <igx-tab-content />
+          </igx-tab-item>
+          <igx-tab-item [disabled]="panelBusy()">
+            <igx-tab-header><span igxTabHeaderLabel>Schedules</span></igx-tab-header>
+            <igx-tab-content />
+          </igx-tab-item>
+        </igx-tabs>
+        <div class="editor-tab-panel">
+          @switch (panel()) {
+            @case ('account') {
+              <app-ignite-account-edit [account]="account" (saved)="accountSaved($event)" />
+            }
+            @case ('functions') {
+              @for (item of [account]; track item.id) {
+                <app-account-functions [accountId]="item.id" />
+              }
+            }
+            @case ('schedules') {
+              @for (item of [account]; track item.id) {
+                <app-ignite-account-schedules [accountId]="item.id" />
+              }
             }
           }
-          @case ('schedules') {
-            @for (item of [account]; track item.id) {
-              <app-account-schedules [accountId]="item.id" />
-            }
-          }
-        }
+        </div>
       } @else {
         <h2 id="details-heading">Account properties</h2>
         <p>Select an account from the tree.</p>

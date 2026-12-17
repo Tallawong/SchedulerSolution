@@ -4,15 +4,15 @@ import { AgentTaskDefinitionComponent } from './agent-task-definition/agent-task
 import { MainSchedulerComponent } from './main-scheduler/main-scheduler.component';
 import { TimeSlotTasksEditorComponent } from './time-slot-tasks-editor/time-slot-tasks-editor.component';
 const loadTree = () =>
-  import('../ui/main-tree-component/main-tree-component').then((x) => x.MainTreeComponent);
+  import('../ignite-ui/ignite-main-tree-component/ignite-main-tree-component').then((x) => x.MainTreeComponent);
 const loadFunctions = () =>
-  import('../ui/function-component/function.component').then((x) => x.FunctionComponent);
+  import('../ignite-ui/ignite-function-component/ignite-function.component').then((x) => x.IgniteFunctionComponent);
 const loadSchedules = () =>
-  import('../ui/schedule-allocator-component/schedule.allocator.component').then((x) => x.ScheduleAllocatorComponent);
+  import('../ignite-ui/ignite-schedule-allocator-component/ignite-schedule-allocator.component').then((x) => x.IgniteScheduleAllocatorComponent);
 const loadAccountPageHost = () =>
   import('./accounts-tabs.component').then((x) => x.AccountsTabsComponent);
 const loadImport = () =>
-  import('../ui/ignite-import-component/ignite-import.component').then((x) => x.IgniteImportComponent);
+  import('../ignite-ui/ignite-import-component/ignite-import.component').then((x) => x.IgniteImportComponent);
 const treeLanding = (): Route => ({ path: '', pathMatch: 'full', loadComponent: loadTree });
 
 export const routes: Routes = [
@@ -27,17 +27,17 @@ export const routes: Routes = [
       {
         path: 'tasks',
         loadComponent: () =>
-          import('../ui/ignite-tasks-component/ignite-tasks.component').then((x) => x.IgniteTasksComponent),
+          import('../ignite-ui/ignite-tasks-component/ignite-tasks.component').then((x) => x.IgniteTasksComponent),
       },
       {
         path: 'time-slots',
         loadComponent: () =>
-          import('../ui/ignite-time-slots-component/ignite-time-slots.component').then((x) => x.IgniteTimeSlotsComponent),
+          import('../ignite-ui/ignite-time-slots-component/ignite-time-slots.component').then((x) => x.IgniteTimeSlotsComponent),
       },
       {
         path: 'create-account',
         loadComponent: () =>
-          import('../ui/ignite-create-account-component/ignite-create-account.component').then(
+          import('../ignite-ui/ignite-create-account-component/ignite-create-account.component').then(
             (x) => x.IgniteCreateAccountComponent,
           ),
       },

@@ -10,10 +10,10 @@ import { IgxDatePickerComponent, IgxGridComponent, IgxInputGroupComponent, IgxPa
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { of } from 'rxjs';
-import { Account, Role } from '../../entities';
-import { AccountService, AlertService } from '../../services';
-import { FunctionComponent } from '../function-component/function.component';
-import { ScheduleAllocatorComponent } from '../schedule-allocator-component/schedule.allocator.component';
+import { Account, Role } from '../entities';
+import { AccountService, AlertService } from '../services';
+import { IgniteFunctionComponent } from './ignite-function-component/ignite-function.component';
+import { IgniteScheduleAllocatorComponent } from './ignite-schedule-allocator-component/ignite-schedule-allocator.component';
 
 const sharedStyles = readFileSync(resolve('src/styles.css'), 'utf8');
 
@@ -28,11 +28,11 @@ describe('Account Ignite editors', () => {
     vi.stubGlobal('ResizeObserver', class { observe(): void {} unobserve(): void {} disconnect(): void {} });
     service = { getById: vi.fn(() => of(account)), getAllAgentTaskConfigs: vi.fn(() => of([{ agentTaskStr: 'Greeter', isGroup: false }])), isAdmin: vi.fn(() => true), testAddFunction: vi.fn(() => of([])), addFunction: vi.fn(() => of(account)), addSchedule: vi.fn(() => of(account)), deleteSchedule: vi.fn(() => of(account)) };
     vi.spyOn(signalR.HubConnectionBuilder.prototype, 'build').mockReturnValue(connection as unknown as signalR.HubConnection);
-    TestBed.configureTestingModule({ providers: [provideAnimations(), provideRouter([{ path: 'accounts', loadChildren: () => import('../../accounts.management/navigation.routes').then((m) => m.routes) }]), { provide: AccountService, useValue: service }, { provide: AlertService, useValue: { clear: vi.fn(), error: vi.fn() } }] });
+    TestBed.configureTestingModule({ providers: [provideAnimations(), provideRouter([{ path: 'accounts', loadChildren: () => import('../accounts.management/navigation.routes').then((m) => m.routes) }]), { provide: AccountService, useValue: service }, { provide: AlertService, useValue: { clear: vi.fn(), error: vi.fn() } }] });
   });
 
   it('applies shared centered, rounded action-button rules to Functions buttons', async () => {
-    const fixture = TestBed.createComponent(FunctionComponent);
+    const fixture = TestBed.createComponent(IgniteFunctionComponent);
     fixture.componentRef.setInput('accountId', 'account-2');
     fixture.detectChanges();
     await fixture.whenStable();
@@ -60,7 +60,7 @@ describe('Account Ignite editors', () => {
 
   it('loads the selected account for functions and submits its task', async () => {
     const harness = await RouterTestingHarness.create();
-    const component = await harness.navigateByUrl('/accounts/tree/account-2/functions', FunctionComponent);
+    const component = await harness.navigateByUrl('/accounts/tree/account-2/functions', IgniteFunctionComponent);
     expect(service.getById).toHaveBeenCalledWith('account-2');
     expect(component.account()?.firstName).toBe('Ada');
     const form = harness.fixture.debugElement.query(By.css('.function-fields'));
@@ -79,7 +79,7 @@ describe('Account Ignite editors', () => {
     const tasks = Array.from({ length: 11 }, (_, index) => ({ ...task, functionId: index + 1, userFunction: `Task ${index + 1}` }));
     service.getById.mockReturnValue(of({ ...account, userFunctions: tasks }));
     service.getAllAgentTaskConfigs.mockReturnValue(of([{ agentTaskStr: 'Group task', isGroup: true }]));
-    const fixture = TestBed.createComponent(FunctionComponent);
+    const fixture = TestBed.createComponent(IgniteFunctionComponent);
     fixture.componentRef.setInput('accountId', 'account-2');
     fixture.detectChanges();
     await fixture.whenStable();
@@ -107,7 +107,7 @@ describe('Account Ignite editors', () => {
     service.getById.mockReturnValue(of({ ...account, userFunctions: tasks }));
     service.getAllAgentTaskConfigs.mockReturnValue(of(tasks.map((item) => ({ agentTaskStr: item.userFunction, isGroup: item.isGroup }))));
     const harness = await RouterTestingHarness.create();
-    const component = await harness.navigateByUrl('/accounts/tree/account-2/functions', FunctionComponent);
+    const component = await harness.navigateByUrl('/accounts/tree/account-2/functions', IgniteFunctionComponent);
     await harness.fixture.whenStable();
     harness.detectChanges();
     const grid = harness.fixture.debugElement.query(By.directive(IgxGridComponent)).componentInstance as IgxGridComponent;
@@ -128,7 +128,7 @@ describe('Account Ignite editors', () => {
     service.getAllAgentTaskConfigs.mockReturnValue(of([{ agentTaskStr: 'Choir', isGroup: true }]));
     service.testAddFunction.mockReturnValue(of([{ ...account, id: 'other' }]));
     const harness = await RouterTestingHarness.create();
-    const component = await harness.navigateByUrl('/accounts/tree/account-2/functions', FunctionComponent);
+    const component = await harness.navigateByUrl('/accounts/tree/account-2/functions', IgniteFunctionComponent);
     component.form.patchValue({ function: 'Choir', groupTask: 'A', preferredTime: '10:00' });
     harness.detectChanges();
     const addButton = harness.routeNativeElement!.querySelector('.function-fields > button[type="submit"]')!;
@@ -142,7 +142,7 @@ describe('Account Ignite editors', () => {
 
   it('loads the selected account for schedules and cleans up its live connection', async () => {
     const harness = await RouterTestingHarness.create();
-    const component = await harness.navigateByUrl('/accounts/tree/account-2/schedules', ScheduleAllocatorComponent);
+    const component = await harness.navigateByUrl('/accounts/tree/account-2/schedules', IgniteScheduleAllocatorComponent);
     expect(service.getById).toHaveBeenCalledWith('account-2');
     expect(component.account()?.firstName).toBe('Ada');
     expect(Array.from(harness.routeNativeElement?.querySelectorAll('button, a') ?? [], (item) => item.textContent?.trim())).not.toContain('Back');
@@ -166,7 +166,7 @@ describe('Account Ignite editors', () => {
   it('uses outlined date, time, task and group controls in schedules', async () => {
     service.getAllAgentTaskConfigs.mockReturnValue(of([{ agentTaskStr: 'Choir', isGroup: true }]));
     const harness = await RouterTestingHarness.create();
-    const component = await harness.navigateByUrl('/accounts/tree/account-2/schedules', ScheduleAllocatorComponent);
+    const component = await harness.navigateByUrl('/accounts/tree/account-2/schedules', IgniteScheduleAllocatorComponent);
     component.form.patchValue({ function: 'Choir' });
     harness.detectChanges();
     expect(harness.fixture.debugElement.query(By.directive(IgxDatePickerComponent)).componentInstance.type).toBe('border');
@@ -178,10 +178,10 @@ describe('Account Ignite editors', () => {
   });
 
   it('paginates assigned schedules and submits a group schedule in the embedded editor', async () => {
-    const schedules = Array.from({ length: 11 }, (_, index) => ({ date: `${String(index + 1).padStart(2, '0')}-09-2026 10:30`, userFunction: 'Choir', scheduleGroup: 'A' } as import('../../entities/schedule').Schedule));
+    const schedules = Array.from({ length: 11 }, (_, index) => ({ date: `${String(index + 1).padStart(2, '0')}-09-2026 10:30`, userFunction: 'Choir', scheduleGroup: 'A' } as import('../entities/schedule').Schedule));
     service.getById.mockReturnValue(of({ ...account, userFunctions: [{ ...task, userFunction: 'Choir', group: 'A', isGroup: true }], schedules }));
     service.getAllAgentTaskConfigs.mockReturnValue(of([{ agentTaskStr: 'Choir', isGroup: true }]));
-    const fixture = TestBed.createComponent(ScheduleAllocatorComponent);
+    const fixture = TestBed.createComponent(IgniteScheduleAllocatorComponent);
     fixture.componentRef.setInput('accountId', 'account-2');
     fixture.detectChanges();
     await fixture.whenStable();
@@ -202,7 +202,7 @@ describe('Account Ignite editors', () => {
 
   it('uses the shared compact grid theme for assigned schedules', async () => {
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/accounts/tree/account-2/schedules', ScheduleAllocatorComponent);
+    await harness.navigateByUrl('/accounts/tree/account-2/schedules', IgniteScheduleAllocatorComponent);
     const grid = harness.routeNativeElement!.querySelector('section[aria-labelledby="schedules-list-heading"] igx-grid')!;
     const style = document.createElement('style');
     style.textContent = sharedStyles;
@@ -233,9 +233,9 @@ describe('Account Ignite editors', () => {
 
   it('sorts schedule dates chronologically and rejects duplicates', async () => {
     const harness = await RouterTestingHarness.create();
-    const component = await harness.navigateByUrl('/accounts/tree/account-2/schedules', ScheduleAllocatorComponent);
-    const first = { date: '02-01-2026 10:30', userFunction: 'Greeter', scheduleGroup: '' } as import('../../entities/schedule').Schedule;
-    const second = { date: '01-12-2026 10:30', userFunction: 'Greeter', scheduleGroup: '' } as import('../../entities/schedule').Schedule;
+    const component = await harness.navigateByUrl('/accounts/tree/account-2/schedules', IgniteScheduleAllocatorComponent);
+    const first = { date: '02-01-2026 10:30', userFunction: 'Greeter', scheduleGroup: '' } as import('../entities/schedule').Schedule;
+    const second = { date: '01-12-2026 10:30', userFunction: 'Greeter', scheduleGroup: '' } as import('../entities/schedule').Schedule;
     expect(component.dateSorting.sort([second, first], 'date', SortingDirection.Asc)).toEqual([first, second]);
     expect(component.dateSorting.sort([first, second], 'date', SortingDirection.Desc)).toEqual([second, first]);
     component.schedules.set([first]);

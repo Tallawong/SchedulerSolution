@@ -6,6 +6,5 @@ export * from './mobile-number/ignite-mobile-number.component';
 export * from './password/ignite-password.component';
 export * from './title-phone/ignite-title-phone';
 export * from './home/ignite-home.component';
-export * from './ignite-account-edit.component';
 export * from './registration-skeleton/ignite-registration-skeleton.component';
 export * from './schedule-date-time/ignite-schedule-date-time.component';

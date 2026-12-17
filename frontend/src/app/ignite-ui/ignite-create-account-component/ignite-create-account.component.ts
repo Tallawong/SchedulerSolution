@@ -31,7 +31,7 @@ export interface CreatedAccount {
   imports: [FormField, IgxButtonDirective, IgxLabelDirective, IgxSelectComponent, IgxSelectItemComponent, IgniteHonorificsComponent, IgniteMobileNumberComponent, IgniteFirstLastComponent, IgniteEmailAndDobComponent, IgnitePasswordComponent, IgniteAcceptTermsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ignite-create-account.component.html',
-  styleUrl: '../ignite-admin/ignite-admin.css',
+  styleUrl: '../../core/styles/ignite-workflows.css',
 })
 export class IgniteCreateAccountComponent {
   private readonly service = inject(AccountService);

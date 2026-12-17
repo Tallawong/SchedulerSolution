@@ -15,14 +15,14 @@ import { Schedule } from '../../entities/schedule';
 import { AccountService, AlertService } from '../../services';
 
 @Component({
-  selector: 'app-account-schedules',
+  selector: 'app-ignite-account-schedules',
   host: { '[class.embedded]': '!!accountId()' },
   imports: [ReactiveFormsModule, IgniteScheduleDateTimeComponent, IgxButtonDirective, IgxCellTemplateDirective, IgxColumnComponent, IgxDialogComponent, IgxGridComponent, IgxLabelDirective, IgxPaginatorComponent, IgxSelectComponent, IgxSelectItemComponent],
-  templateUrl: './schedule.allocator.component.html',
-  styleUrl: '../ignite-admin/ignite-admin.css',
+  templateUrl: './ignite-schedule-allocator.component.html',
+  styleUrl: '../../core/styles/ignite-workflows.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ScheduleAllocatorComponent implements OnInit {
+export class IgniteScheduleAllocatorComponent implements OnInit {
   private readonly service = inject(AccountService);
   private readonly alerts = inject(AlertService);
   private readonly route = inject(ActivatedRoute);

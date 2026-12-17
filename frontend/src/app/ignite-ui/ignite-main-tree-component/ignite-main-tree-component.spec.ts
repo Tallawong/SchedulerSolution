@@ -5,15 +5,16 @@ import { provideRouter, Router } from '@angular/router';
 import * as signalR from '@microsoft/signalr';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { IgxLabelDirective, IgxSelectComponent, IgxTreeNodeComponent } from 'igniteui-angular';
+import { IgxTabsComponent } from 'igniteui-angular/tabs';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { Account, Role } from '../../entities';
 import { AccountService, AlertService } from '../../services';
-import { IgniteAccountEditComponent } from '../../core/ignite-controls/ignite-account-edit.component';
-import { FunctionComponent } from '../function-component/function.component';
+import { IgniteAccountEditComponent } from '../ignite-edit-account-component/ignite-edit-account.component';
+import { IgniteFunctionComponent } from '../ignite-function-component/ignite-function.component';
 import { IgniteCreateAccountComponent } from '../ignite-create-account-component/ignite-create-account.component';
-import { ScheduleAllocatorComponent } from '../schedule-allocator-component/schedule.allocator.component';
-import { MainTreeComponent } from './main-tree-component';
+import { IgniteScheduleAllocatorComponent } from '../ignite-schedule-allocator-component/ignite-schedule-allocator.component';
+import { MainTreeComponent } from './ignite-main-tree-component';
 import { TreeSelectionService } from './tree-selection.service';
 
 describe('MainTreeComponent', () => {
@@ -367,8 +368,7 @@ describe('MainTreeComponent', () => {
       .find((node) => node.parentNode && node.nativeElement.querySelector('button')?.textContent?.trim() === 'New')!;
     expect(draft.parentNode?.nativeElement.textContent).toContain('User');
     const draftButtons = Array.from(draft.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
-    expect(draftButtons.map((item) => item.textContent?.trim())).toEqual(['New', 'Tasks I can do', 'Schedules']);
-    expect(draftButtons.slice(1).every((item) => item.disabled)).toBe(true);
+    expect(draftButtons.map((item) => item.textContent?.trim())).toEqual(['New']);
     create.model.update((value) => ({ ...value, firstName: 'New' }));
     component.selectAccount(accounts[1]);
     component.openAccountWorkflow(accounts[1], 'functions');
@@ -503,47 +503,45 @@ describe('MainTreeComponent', () => {
     expect(fixture.componentInstance.error()).toContain('could not be refreshed');
   });
 
-  it('opens account child panels without navigating and protects unsaved changes', async () => {
+  it('keeps task and schedule workflows out of account tree nodes', async () => {
     const fixture = TestBed.createComponent(MainTreeComponent);
     fixture.detectChanges();
     await fixture.whenStable();
-    fixture.detectChanges();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
       .map((item) => item.componentInstance as IgxTreeNodeComponent<Account | undefined>)
       .filter((node) => !!node.data).forEach((node) => node.expand());
     fixture.detectChanges();
     await fixture.whenStable();
+    const treeText = fixture.nativeElement.querySelector('.tree-scroll').textContent;
+    expect(treeText).not.toContain('Tasks I can do');
+    expect(treeText).not.toContain('Schedules');
+    expect(new Set(Array.from(fixture.nativeElement.querySelectorAll('.tree-scroll button.account-choice'), (button) => (button as HTMLButtonElement).textContent?.trim())))
+      .toEqual(new Set(['ada@example.com (Ada Smith)', 'sam@example.com (Sam Jones)']));
+  });
+
+  it('switches the editor panels from the Ignite tabs', async () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
     fixture.detectChanges();
-    const buttons = Array.from(fixture.nativeElement.querySelectorAll('button.account-choice')) as HTMLButtonElement[];
-    const functions = buttons.filter((button) => button.textContent?.trim() === 'Tasks I can do');
-    const schedules = buttons.filter((button) => button.textContent?.trim() === 'Schedules');
-    expect(functions).toHaveLength(2);
-    expect(schedules).toHaveLength(2);
-    const tree = fixture.nativeElement.querySelector('igx-tree');
-    const panel = fixture.nativeElement.querySelector('.tree-scroll') as HTMLElement;
-    panel.scrollTop = 137;
-    functions[0].click();
-    fixture.detectChanges();
-    const firstId = fixture.componentInstance.selectedAccount()?.id;
-    expect(fixture.componentInstance.panel()).toBe('functions');
-    expect(service.getById).toHaveBeenLastCalledWith(firstId);
-    schedules[1].click();
-    fixture.detectChanges();
-    const secondId = fixture.componentInstance.selectedAccount()?.id;
-    expect(fixture.componentInstance.panel()).toBe('schedules');
-    expect(service.getById).toHaveBeenLastCalledWith(secondId);
-    expect(new Set([firstId, secondId])).toEqual(new Set(['1', '2']));
-    expect(fixture.nativeElement.querySelector('igx-tree')).toBe(tree);
-    expect(panel.scrollTop).toBe(137);
-    expect(navigate).not.toHaveBeenCalled();
+    await fixture.whenStable();
     fixture.componentInstance.selectAccount(accounts[0]);
     fixture.detectChanges();
-    fixture.componentInstance.editor()!.form.markAsDirty();
-    navigate.mockClear();
-    fixture.componentInstance.openAccountWorkflow(accounts[1], 'functions');
-    expect(navigate).not.toHaveBeenCalled();
-    expect(fixture.componentInstance.error()).toContain('Save or discard');
+    await fixture.whenStable();
+    const tabs = fixture.debugElement.query(By.directive(IgxTabsComponent)).componentInstance as IgxTabsComponent;
+    expect(Array.from(fixture.nativeElement.querySelectorAll('igx-tab-header'), (header) => (header as HTMLElement).textContent?.trim())).toEqual([
+      'Edit account', 'Tasks I can do', 'Schedules',
+    ]);
+    tabs.selectedIndex = 1;
+    fixture.detectChanges();
+    expect(fixture.componentInstance.panel()).toBe('functions');
+    expect(fixture.debugElement.query(By.directive(IgniteFunctionComponent))).not.toBeNull();
+    tabs.selectedIndex = 2;
+    fixture.detectChanges();
+    expect(fixture.componentInstance.panel()).toBe('schedules');
+    expect(fixture.debugElement.query(By.directive(IgniteScheduleAllocatorComponent))).not.toBeNull();
+    tabs.selectedIndex = 0;
+    fixture.detectChanges();
+    expect(fixture.componentInstance.panel()).toBe('account');
+    expect(fixture.componentInstance.editor()).toBeDefined();
   });
 
   it('switches accounts within a workflow and returns to the account editor', () => {
@@ -552,11 +550,11 @@ describe('MainTreeComponent', () => {
     const tree = fixture.nativeElement.querySelector('igx-tree');
     fixture.componentInstance.openAccountWorkflow(accounts[0], 'functions');
     fixture.detectChanges();
-    const first = fixture.debugElement.query(By.directive(FunctionComponent)).componentInstance as FunctionComponent;
+    const first = fixture.debugElement.query(By.directive(IgniteFunctionComponent)).componentInstance as IgniteFunctionComponent;
     expect(first.id).toBe('1');
     fixture.componentInstance.openAccountWorkflow(accounts[1], 'functions');
     fixture.detectChanges();
-    const second = fixture.debugElement.query(By.directive(FunctionComponent)).componentInstance as FunctionComponent;
+    const second = fixture.debugElement.query(By.directive(IgniteFunctionComponent)).componentInstance as IgniteFunctionComponent;
     expect(second).not.toBe(first);
     expect(second.id).toBe('2');
     expect(service.getById).toHaveBeenLastCalledWith('2');
@@ -573,8 +571,8 @@ describe('MainTreeComponent', () => {
     fixture.detectChanges();
     fixture.componentInstance.openAccountWorkflow(accounts[0], 'schedules');
     fixture.detectChanges();
-    const schedules = fixture.debugElement.query(By.directive(ScheduleAllocatorComponent)).componentInstance as ScheduleAllocatorComponent;
-    expect(Array.from(fixture.nativeElement.querySelectorAll('app-account-schedules button, app-account-schedules a'), (item) => (item as HTMLElement).textContent?.trim())).not.toContain('Back');
+    const schedules = fixture.debugElement.query(By.directive(IgniteScheduleAllocatorComponent)).componentInstance as IgniteScheduleAllocatorComponent;
+    expect(Array.from(fixture.nativeElement.querySelectorAll('app-ignite-account-schedules button, app-ignite-account-schedules a'), (item) => (item as HTMLElement).textContent?.trim())).not.toContain('Back');
     const connection = vi.mocked(signalR.HubConnectionBuilder.prototype.build).mock.results[0].value as signalR.HubConnection;
     await fixture.whenStable();
     schedules.busy.set(true);
@@ -851,33 +849,17 @@ describe('MainTreeComponent', () => {
     expect(fixture.componentInstance.editor()!.form.controls.firstName.value).toBe('Ada');
   });
 
-  it('keeps workflow nodes active and opens the panel from the keyboard', async () => {
+  it('does not render workflow child nodes under accounts', async () => {
     const fixture = TestBed.createComponent(MainTreeComponent);
     fixture.detectChanges();
     await fixture.whenStable();
-    const accountNode = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
+    const accountNodes = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
       .map((item) => item.componentInstance as IgxTreeNodeComponent<Account | undefined>)
-      .find((node) => node.data?.id === '1')!;
-    fixture.componentInstance.selectAccount(accounts[0]);
-    fixture.detectChanges();
-    accountNode.expand();
-    fixture.detectChanges();
-    const header = accountNode.nativeElement.querySelector('.igx-tree-node__content') as HTMLElement;
-    header.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
-    header.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    fixture.detectChanges();
-    const button = Array.from(fixture.nativeElement.querySelectorAll('button.account-choice'))
-      .find((item) => (item as HTMLButtonElement).textContent?.trim() === 'Tasks I can do') as HTMLButtonElement;
-    const child = button.closest('igx-tree-node')!;
-    const childNode = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
-      .find((item) => item.nativeElement === child)!.componentInstance as IgxTreeNodeComponent<Account | undefined>;
-    expect(childNode.active).toBe(true);
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const childHeader = child.querySelector('.igx-tree-node__content') as HTMLElement;
-    childHeader.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    expect(navigate).not.toHaveBeenCalled();
-    expect(fixture.componentInstance.panel()).toBe('functions');
-    expect(fixture.componentInstance.selectedAccount()?.id).toBe('1');
+      .filter((node) => !!node.data);
+    expect(accountNodes).toHaveLength(2);
+    for (const node of accountNodes) {
+      expect(node.nativeElement.querySelector('igx-tree-node')).toBeNull();
+    }
   });
 
   it('restores the active account if an unsaved edit or save blocks tree activation', async () => {

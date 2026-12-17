@@ -12,7 +12,7 @@ import { AccountService } from '../../services';
   imports: [ReactiveFormsModule, RouterLink, IgxButtonDirective, IgxCheckboxComponent, IgxColumnComponent, IgxDialogComponent, IgxGridComponent, IgxCellTemplateDirective, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxPaginatorComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ignite-tasks.component.html',
-  styleUrl: '../ignite-admin/ignite-admin.css',
+  styleUrl: '../../core/styles/ignite-workflows.css',
 })
 export class IgniteTasksComponent {
   private readonly service = inject(AccountService);

@@ -1,7 +1,7 @@
-import { MainTreeComponent } from '../ui/main-tree-component/main-tree-component';
-import { FunctionComponent } from '../ui/function-component/function.component';
-import { IgniteImportComponent } from '../ui/ignite-import-component/ignite-import.component';
-import { ScheduleAllocatorComponent } from '../ui/schedule-allocator-component/schedule.allocator.component';
+import { MainTreeComponent } from '../ignite-ui/ignite-main-tree-component/ignite-main-tree-component';
+import { IgniteFunctionComponent } from '../ignite-ui/ignite-function-component/ignite-function.component';
+import { IgniteImportComponent } from '../ignite-ui/ignite-import-component/ignite-import.component';
+import { IgniteScheduleAllocatorComponent } from '../ignite-ui/ignite-schedule-allocator-component/ignite-schedule-allocator.component';
 import { AccountsTabsComponent } from './accounts-tabs.component';
 import { routes } from './navigation.routes';
 import { MainSchedulerComponent as ScheduleEditorComponent } from './main-scheduler/main-scheduler.component';
@@ -35,10 +35,10 @@ describe('account navigation routes', () => {
       'timeslotstasks-edit', 'agenttaskdefinition-edit',
     ]);
     for (const path of ['tree/:id/functions', 'function/:id']) {
-      expect(await routes.find((route) => route.path === path)?.loadComponent?.()).toBe(FunctionComponent);
+      expect(await routes.find((route) => route.path === path)?.loadComponent?.()).toBe(IgniteFunctionComponent);
     }
     for (const path of ['tree/:id/schedules', 'schedule/:id']) {
-      expect(await routes.find((route) => route.path === path)?.loadComponent?.()).toBe(ScheduleAllocatorComponent);
+      expect(await routes.find((route) => route.path === path)?.loadComponent?.()).toBe(IgniteScheduleAllocatorComponent);
     }
   });
 

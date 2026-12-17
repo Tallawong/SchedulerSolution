@@ -7,11 +7,11 @@ import { vi } from 'vitest';
 import { By } from '@angular/platform-browser';
 import { Account } from '../entities';
 import { AccountService, AlertService } from '../services';
-import { IgniteCreateAccountComponent } from '../ui/ignite-create-account-component/ignite-create-account.component';
-import { IgniteImportComponent } from '../ui/ignite-import-component/ignite-import.component';
-import { IgniteTasksComponent } from '../ui/ignite-tasks-component/ignite-tasks.component';
-import { IgniteTimeSlotsComponent } from '../ui/ignite-time-slots-component/ignite-time-slots.component';
-import { MainTreeComponent } from '../ui/main-tree-component/main-tree-component';
+import { IgniteCreateAccountComponent } from '../ignite-ui/ignite-create-account-component/ignite-create-account.component';
+import { IgniteImportComponent } from '../ignite-ui/ignite-import-component/ignite-import.component';
+import { IgniteTasksComponent } from '../ignite-ui/ignite-tasks-component/ignite-tasks.component';
+import { IgniteTimeSlotsComponent } from '../ignite-ui/ignite-time-slots-component/ignite-time-slots.component';
+import { MainTreeComponent } from '../ignite-ui/ignite-main-tree-component/ignite-main-tree-component';
 import { AccountsTabsComponent } from './accounts-tabs.component';
 import { AccountsNavigationService } from './accounts-navigation.service';
 

@@ -14,11 +14,11 @@ import { AccountService, AlertService } from '../../services';
   selector: 'app-account-functions',
   host: { '[class.embedded]': '!!accountId()' },
   imports: [ReactiveFormsModule, IgxButtonDirective, IgxCellTemplateDirective, IgxColumnComponent, IgxDialogComponent, IgxGridComponent, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxPaginatorComponent, IgxSelectComponent, IgxSelectItemComponent],
-  templateUrl: './function.component.html',
-  styleUrl: '../ignite-admin/ignite-admin.css',
+  templateUrl: './ignite-function.component.html',
+  styleUrl: '../../core/styles/ignite-workflows.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FunctionComponent implements OnInit {
+export class IgniteFunctionComponent implements OnInit {
   private readonly service = inject(AccountService);
   private readonly alerts = inject(AlertService);
   private readonly route = inject(ActivatedRoute);
