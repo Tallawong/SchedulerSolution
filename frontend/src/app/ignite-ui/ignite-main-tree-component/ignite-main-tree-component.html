@@ -15,12 +15,20 @@
           <button
             type="button"
             class="account-choice new-account"
-            [class.selected]="panel() === 'create'"
-            [attr.aria-current]="panel() === 'create' ? 'true' : null"
+            [class.selected]="panel() === 'create' && !createParent()"
+            [attr.aria-current]="panel() === 'create' && !createParent() ? 'true' : null"
             [disabled]="panelBusy()"
             (click)="openCreateAccount()"
           >
             New Account
+          </button>
+          <button
+            type="button"
+            class="account-choice tree-add-child"
+            [disabled]="!selectedAccount() || panel() === 'create' || pendingAccountSelected() || panelBusy()"
+            (click)="openCreateAccount(selectedAccount())"
+          >
+            Add Child...
           </button>
           <button
             type="button"
@@ -64,6 +72,11 @@
             <p role="status">No matching accounts.</p>
           }
           @if (filteredGroups().length > 0) {
+            <ng-template #treeAccountIcon let-parent="parent">
+              <svg class="tree-account-icon" [class.parent-icon]="parent" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path [attr.d]="parent ? 'M10 4H2v16h20V6H12l-2-2z' : 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 8v-1c0-3.1 3.1-5 7-5s7 1.9 7 5v1H5z'" />
+              </svg>
+            </ng-template>
             <igx-tree
               aria-label="Accounts by role"
               (activeNodeChanged)="accountNodeActivated($event)"
@@ -82,7 +95,42 @@
                   "
                 >
                   {{ group.role }}
-                  @if (panel() === 'create' && group.role === draftRole()) {
+                  <ng-template #accountTree let-account>
+                    <igx-tree-node
+                      #accountNode
+                      [data]="account"
+                      [active]="selectedAccount()?.id === account.id"
+                      [expanded]="filterTerm() ? true : filterExpandedAccounts ? filterExpandedAccounts.includes(account.id) : (restoredState()?.expandedAccounts?.includes(account.id) ?? false)"
+                    >
+                      <button
+                        type="button"
+                        class="account-choice"
+                        [class.selected]="selectedAccount()?.id === account.id && panel() === 'account'"
+                        [attr.aria-current]="selectedAccount()?.id === account.id && panel() === 'account' ? 'true' : null"
+                        [disabled]="panelBusy()"
+                        (click)="selectAccount(account)"
+                      >
+                        <ng-container [ngTemplateOutlet]="treeAccountIcon" [ngTemplateOutletContext]="{ parent: accountNode.level === 1 || childrenByParent().has(account.id) || createParent()?.id === account.id || pendingAccount()?.parentAccountId === account.id }" />
+                        {{ accountLabel(account) }}
+                      </button>
+                      @if (panel() === 'create' && createParent()?.id === account.id) {
+                        <igx-tree-node [expanded]="true">
+                          <button type="button" class="account-choice selected" aria-current="true" [disabled]="panelBusy()" (click)="$event.stopPropagation()"><ng-container [ngTemplateOutlet]="treeAccountIcon" />New</button>
+                        </igx-tree-node>
+                      }
+                      @if (pendingAccount(); as pending) {
+                        @if (pending.parentAccountId === account.id) {
+                          <igx-tree-node #pendingAccountNode [expanded]="true">
+                            <span class="account-choice" [class.selected]="pendingAccountSelected()" [attr.aria-current]="pendingAccountSelected() ? 'true' : null"><ng-container [ngTemplateOutlet]="treeAccountIcon" />{{ pending.email }} ({{ pending.firstName }} {{ pending.lastName }})</span>
+                          </igx-tree-node>
+                        }
+                      }
+                      @for (child of visibleChildren(account); track child.id) {
+                        <ng-container ngProjectAs="igx-tree-node" [ngTemplateOutlet]="accountTree" [ngTemplateOutletContext]="{ $implicit: child }" [ngTemplateOutletInjector]="'outlet'" />
+                      }
+                    </igx-tree-node>
+                  </ng-template>
+                  @if (panel() === 'create' && !createParent() && group.role === draftRole()) {
                     <igx-tree-node [expanded]="true">
                       <button
                         type="button"
@@ -91,47 +139,25 @@
                         [disabled]="panelBusy()"
                         (click)="$event.stopPropagation()"
                       >
-                        New
+                        <ng-container [ngTemplateOutlet]="treeAccountIcon" [ngTemplateOutletContext]="{ parent: true }" />New
                       </button>
                     </igx-tree-node>
                   }
                   @if (pendingAccount(); as pending) {
-                    @if (group.role === pending.role) {
+                    @if (!pending.parentAccountId && group.role === pending.role) {
                       <igx-tree-node #pendingAccountNode [expanded]="true">
                         <span
                           class="account-choice"
                           [class.selected]="pendingAccountSelected()"
                           [attr.aria-current]="pendingAccountSelected() ? 'true' : null"
-                          >{{ pending.email }} ({{ pending.firstName }}
+                          ><ng-container [ngTemplateOutlet]="treeAccountIcon" [ngTemplateOutletContext]="{ parent: true }" />{{ pending.email }} ({{ pending.firstName }}
                           {{ pending.lastName }})</span
                         >
                       </igx-tree-node>
                     }
                   }
                   @for (account of group.accounts; track account.id) {
-                    <igx-tree-node
-                      #accountNode
-                      [data]="account"
-                      [active]="selectedAccount()?.id === account.id"
-                      [expanded]="restoredState()?.expandedAccounts?.includes(account.id) ?? false"
-                    >
-                      <button
-                        type="button"
-                        class="account-choice"
-                        [class.selected]="
-                          selectedAccount()?.id === account.id && panel() === 'account'
-                        "
-                        [attr.aria-current]="
-                          selectedAccount()?.id === account.id && panel() === 'account'
-                            ? 'true'
-                            : null
-                        "
-                        [disabled]="panelBusy()"
-                        (click)="selectAccount(account)"
-                      >
-                        {{ accountLabel(account) }}
-                      </button>
-                    </igx-tree-node>
+                    <ng-container ngProjectAs="igx-tree-node" [ngTemplateOutlet]="accountTree" [ngTemplateOutletContext]="{ $implicit: account }" [ngTemplateOutletInjector]="'outlet'" />
                   }
                 </igx-tree-node>
               }
@@ -300,8 +326,12 @@
 
     <section class="panel editor-panel" aria-label="Account details">
       @if (panel() === 'create') {
+        @if (createParent(); as parent) {
+          <p>Adding a child to {{ accountLabel(parent) }}.</p>
+        }
         <app-ignite-create-account
           [embedded]="true"
+          [parentAccountId]="createParent()?.id ?? null"
           (created)="accountCreated($event)"
           (cancelled)="discardCreateAccount()"
         />

@@ -241,6 +241,15 @@ describe('AccountService generated API wrapper', () => {
     request.flush([account]);
   });
 
+  it('sends the parent account ID when creating a child', () => {
+    const requestBody = { title: 'Ms', firstName: 'Child', lastName: 'Example', role: 'User', email: 'child@example.test', dob: '01-01-2000', password: 'password', confirmPassword: 'password', parentAccountId: 'parent-id' };
+    service.create(requestBody).subscribe();
+    const request = http.expectOne(apiUrl);
+    expect(request.request.method).toBe('POST');
+    expect(JSON.parse(request.request.serializeBody() as string)).toEqual(requestBody);
+    request.flush({});
+  });
+
   it('preserves registration DOB and timestamp strings', () => {
     const dob = '01-01-2000';
     const ts = '2026-01-01T00:00:00.000Z';

@@ -11,12 +11,14 @@ interface AccountPageNavigation {
 @Injectable({ providedIn: 'root' })
 export class AccountsNavigationService {
   private readonly router = inject(Router);
-  private readonly currentPage = signal<{ owner: object; page: AccountPageNavigation } | null>(null);
+  private readonly currentPage = signal<{ owner: object; page: AccountPageNavigation } | null>(
+    null,
+  );
 
   readonly tabs = [
     { path: '', label: 'Accounts' },
     { path: 'tasks', label: 'Define Tasks' },
-    { path: 'time-slots', label: 'Define Time Slot' },
+    { path: 'time-slots', label: 'Define Time Slots' },
     { path: 'import-accounts', label: 'Import Accounts' },
     { path: 'import-time-slots', label: 'Import Time Slots' },
   ];
@@ -24,7 +26,11 @@ export class AccountsNavigationService {
   readonly busy = computed(() => this.currentPage()?.page.busy() ?? false);
 
   constructor() {
-    this.router.events.pipe(filter((event) => event instanceof NavigationEnd), takeUntilDestroyed())
+    this.router.events
+      .pipe(
+        filter(event => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
       .subscribe(() => this.activePath.set(this.currentPath()));
   }
 
@@ -47,10 +53,13 @@ export class AccountsNavigationService {
   }
 
   private currentPath(): string | null {
-    const segments = this.router.parseUrl(this.router.url).root.children['primary']?.segments.map((segment) => segment.path) ?? [];
+    const segments =
+      this.router
+        .parseUrl(this.router.url)
+        .root.children['primary']?.segments.map(segment => segment.path) ?? [];
     if (segments.length === 1 && segments[0] === 'accounts') return '';
     if (segments[0] !== 'accounts' || segments[1] !== 'tree' || segments.length > 3) return null;
     const path = segments[2] ?? '';
-    return this.tabs.some((tab) => tab.path === path) ? path : null;
+    return this.tabs.some(tab => tab.path === path) ? path : null;
   }
 }

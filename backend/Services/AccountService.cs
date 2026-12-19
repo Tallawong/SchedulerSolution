@@ -13,6 +13,7 @@ using iText.Layout.Properties;
 using Microsoft.Extensions.Logging;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
@@ -339,6 +340,8 @@ namespace WebApi.Services
                     // validate
                     if (_context.Accounts.Any(x => x.Email == model.Email && x.DOB == model.Dob))
                         throw new AppException($"User with Email '{model.Email}' DOB: '{model.Dob}' is already registered");
+                    if (model.ParentAccountId != null && !_context.Accounts.Any(x => x.Id == model.ParentAccountId))
+                        throw new AppException("Parent account does not exist");
 
                     // map model to new account object
                     var account = _mapper.Map<Account>(model);
@@ -352,7 +355,8 @@ namespace WebApi.Services
                     //_context.Accounts.Add(account);
                     //_context.SaveChanges();
                     var result = _userManager.CreateAsync(account).GetAwaiter().GetResult();
-                    Debug.Assert(result != null && IdentityResult.Success.Succeeded == result.Succeeded);
+                    if (!result.Succeeded)
+                        throw new AppException(string.Join("; ", result.Errors.Select(error => error.Description)));
 
                     AccountResponse response = _mapper.Map<AccountResponse>(account);
                     transaction.Commit();
@@ -1377,10 +1381,27 @@ namespace WebApi.Services
                 try
                 {
                     var account = getAccount(id);
+                    if (_context.Accounts.Any(x => x.ParentAccountId == id))
+                        throw new AppException("Cannot delete an account with child accounts");
 
                     _context.Accounts.Remove(account);
                     _context.SaveChanges();
                     transaction.Commit();
+                }
+                catch (DbUpdateException ex) when (IsForeignKeyViolation(ex))
+                {
+                    bool hasChildren;
+                    try
+                    {
+                        hasChildren = _context.Accounts.Any(x => x.ParentAccountId == id);
+                    }
+                    finally
+                    {
+                        transaction.Rollback();
+                    }
+                    if (hasChildren)
+                        throw new AppException("Cannot delete an account with child accounts");
+                    throw;
                 }
                 catch (Exception ex)
                 {
@@ -1396,6 +1417,9 @@ namespace WebApi.Services
                 }
             }
         }
+
+        private static bool IsForeignKeyViolation(DbUpdateException exception) =>
+            exception.InnerException is SqliteException sqlite && sqlite.SqliteExtendedErrorCode == 787;
 
         public Byte[] DownloadSchedules()
         {
@@ -1906,6 +1930,9 @@ namespace WebApi.Services
                 try
                 {
                     var foundAccounts = _context.Accounts.Include(x => x.RefreshTokens).Include(x => x.Schedules).Include(x => x.UserFunctions).Where(x => x.Role != Role.Admin).ToArray().ToList();
+                    if (_context.Accounts.Any(child => child.ParentAccountId != null &&
+                        _context.Accounts.Any(parent => parent.Id == child.ParentAccountId && parent.Role != Role.Admin)))
+                        throw new AppException("Cannot delete an account with child accounts");
                     _context.Accounts.RemoveRange(foundAccounts);
 
                     _context.SaveChanges();
@@ -1913,6 +1940,22 @@ namespace WebApi.Services
 
                     var accounts = _context.Accounts;
                     return _mapper.Map<IList<AccountResponse>>(accounts);
+                }
+                catch (DbUpdateException ex) when (IsForeignKeyViolation(ex))
+                {
+                    bool hasChildren;
+                    try
+                    {
+                        hasChildren = _context.Accounts.Any(child => child.ParentAccountId != null &&
+                            _context.Accounts.Any(parent => parent.Id == child.ParentAccountId && parent.Role != Role.Admin));
+                    }
+                    finally
+                    {
+                        transaction.Rollback();
+                    }
+                    if (hasChildren)
+                        throw new AppException("Cannot delete an account with child accounts");
+                    throw;
                 }
                 catch (Exception ex)
                 {

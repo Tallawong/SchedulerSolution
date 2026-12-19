@@ -57,7 +57,7 @@ describe('Accounts tree routing', () => {
     await harness.navigateByUrl('/accounts/tree', AccountsTabsComponent);
     const navigation = TestBed.inject(AccountsNavigationService);
     expect(navigation.tabs.map((tab) => tab.label)).toEqual([
-      'Accounts', 'Define Tasks', 'Define Time Slot', 'Import Accounts', 'Import Time Slots',
+      'Accounts', 'Define Tasks', 'Define Time Slots', 'Import Accounts', 'Import Time Slots',
     ]);
     expect(navigation.activePath()).toBe('');
     await harness.navigateByUrl('/accounts/tree/tasks', AccountsTabsComponent);

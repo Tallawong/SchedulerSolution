@@ -66,6 +66,33 @@ describe('Ignite control copies', () => {
     expect(fixture.debugElement.queryAll(By.directive(IgxInputGroupComponent))[1].componentInstance.type).toBe('border');
   });
 
+  it('keeps an empty date neutral until touched and clears its error after correction', async () => {
+    const fixture = TestBed.createComponent(IgniteEmailAndDobComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('input[type="date"]') as HTMLInputElement;
+    const group = input.closest('igx-input-group')!;
+    expect(fixture.componentInstance.form.dob().invalid()).toBe(true);
+    expect(fixture.componentInstance.form.dob().dirty()).toBe(false);
+    expect(fixture.componentInstance.form.dob().touched()).toBe(false);
+    expect(group.classList.contains('igx-input-group--invalid')).toBe(false);
+    input.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(group.classList.contains('igx-input-group--invalid')).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Date of birth is required');
+    input.value = '2000-01-02';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.model().dob).toBe('2000-01-02');
+    expect(group.classList.contains('igx-input-group--invalid')).toBe(false);
+    expect(fixture.nativeElement.textContent).not.toContain('Date of birth is required');
+  });
+
   it('renders the title selector and binds the selected value', async () => {
     const fixture = TestBed.createComponent(IgniteHonorificsComponent);
     fixture.detectChanges();

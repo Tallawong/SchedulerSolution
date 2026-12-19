@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { email, form, FormField, minLength, required, validate } from '@angular/forms/signals';
 import { Router } from '@angular/router';
@@ -6,6 +6,7 @@ import { IgxButtonDirective, IgxLabelDirective, IgxSelectComponent, IgxSelectIte
 import { first, finalize } from 'rxjs';
 import { Constants } from '../../core/helpers/constants';
 import { toDateTime } from '../../core/helpers/date-time';
+import { getErrorMessage } from '../../core/helpers/error-message';
 import { Role } from '../../entities';
 import { AccountService } from '../../services';
 import { IgniteAcceptTermsComponent, IgniteEmailAndDobComponent, IgniteFirstLastComponent, IgniteHonorificsComponent, IgniteMobileNumberComponent, IgnitePasswordComponent } from '../../core/ignite-controls';
@@ -17,6 +18,7 @@ import { PasswordConfirm } from '../../core/controls/password/password.model';
 
 export interface CreatedAccount {
   id: string | null;
+  parentAccountId?: string | null;
   title: string;
   firstName: string;
   lastName: string;
@@ -37,7 +39,9 @@ export class IgniteCreateAccountComponent {
   private readonly service = inject(AccountService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly emailDob = viewChild(IgniteEmailAndDobComponent);
   readonly embedded = input(false);
+  readonly parentAccountId = input<string | null>(null);
   readonly created = output<CreatedAccount>();
   readonly cancelled = output<void>();
   readonly roles = Object.values(Role);
@@ -66,18 +70,20 @@ export class IgniteCreateAccountComponent {
     if (this.busy()) return;
     if (this.form().invalid() || !this.termsAccepted()) {
       this.form().markAsTouched();
+      this.emailDob()?.form.dob().markAsTouched();
       this.error.set(!this.termsAccepted() ? 'Accept the terms before creating an account.' : 'Enter valid values for all required fields. Passwords must match and be at least 6 characters.');
       return;
     }
-    const values = this.model();
+    const parentAccountId = this.parentAccountId();
+    const values = { ...this.model(), ...(parentAccountId ? { role: Role.User } : {}) };
     this.error.set('');
     this.busy.set(true);
-    this.service.create({ ...values, dob: toDateTime(values.dob).toFormat(Constants.dateFormat) }).pipe(first(), finalize(() => this.busy.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.service.create({ ...values, dob: toDateTime(values.dob).toFormat(Constants.dateFormat), ...(parentAccountId ? { parentAccountId } : {}) }).pipe(first(), finalize(() => this.busy.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (account) => {
         if (this.embedded()) this.created.emit({ id: account.id ?? null, title: account.title ?? values.title, firstName: account.firstName ?? values.firstName, lastName: account.lastName ?? values.lastName, email: account.email ?? values.email, dob: account.dob ?? toDateTime(values.dob).toFormat(Constants.dateFormat), phoneNumber: account.phoneNumber ?? values.phoneNumber, role: values.role });
         else void this.router.navigate(['/accounts/tree']);
       },
-      error: () => this.error.set('Unable to create the account.'),
+      error: (error: unknown) => this.error.set(getErrorMessage(error, 'Unable to create the account.')),
     });
   }
 }

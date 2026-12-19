@@ -12,6 +12,10 @@ ng serve
 
 Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
 
+## Child accounts
+
+Select an account in the tree and click **Add Child...** above the tree to create an account underneath it. Children can have children of their own. Account details and sign-in fields use the same form as other new accounts. An account with children cannot be deleted until its children are removed. The backend database migration is applied on startup.
+
 ## Code scaffolding
 
 Angular CLI includes powerful code scaffolding tools. To generate a new component, run:

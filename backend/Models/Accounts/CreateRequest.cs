@@ -15,6 +15,8 @@ namespace WebApi.Models.Accounts
         [Required]
         public string LastName { get; set; }
 
+        public string ParentAccountId { get; set; }
+
         [Required]
         [EnumDataType(typeof(Role))]
         public string Role { get; set; }

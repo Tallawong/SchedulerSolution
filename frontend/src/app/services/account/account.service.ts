@@ -230,7 +230,7 @@ export class AccountService {
     return this.asLegacyResponse<Account>(this.api.accountsGetScheduleFromPoolIdPost(id, schedule));
   }
 
-  create(params: CreateRequest) {
+  create(params: CreateRequest & { parentAccountId?: string | null }) {
     return this.api.accountsPost(params);
   }
 

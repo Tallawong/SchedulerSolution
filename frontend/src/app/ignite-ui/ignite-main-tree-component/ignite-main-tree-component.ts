@@ -10,6 +10,8 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
@@ -46,6 +48,7 @@ import { TreeSelectionService, TreeViewState } from './tree-selection.service';
 @Component({
   selector: 'app-main-tree',
   imports: [
+    NgTemplateOutlet,
     IgxDialogComponent,
     IgxInputDirective,
     IgxInputGroupComponent,
@@ -88,6 +91,8 @@ export class MainTreeComponent {
   private pendingExpandedRole: string | null = null;
   private pendingCreatedScroll: { id: string | null } | null = null;
   private pendingFilterExpansion = false;
+  filterExpandedAccounts: string[] | null = null;
+  private pendingExpandedAccounts = new Set<string>();
   private lastDraftRole: Role | null = null;
   private scheduleAvailabilityRequest?: Subscription;
   readonly restoredState = signal<TreeViewState | null>(null);
@@ -98,6 +103,7 @@ export class MainTreeComponent {
   readonly scheduleError = signal('');
   readonly accounts = signal<Account[]>([]);
   readonly selectedAccount = signal<Account | null>(null);
+  readonly createParent = signal<Account | null>(null);
   readonly panel = signal<'account' | 'functions' | 'schedules' | 'create'>('account');
   readonly editorTabIndex = computed(() =>
     this.panel() === 'functions' ? 1 : this.panel() === 'schedules' ? 2 : 0,
@@ -122,17 +128,53 @@ export class MainTreeComponent {
   readonly filter = signal('');
   readonly filterTerm = computed(() => this.filter().trim().toLocaleLowerCase());
   readonly filterExpandedRoles = signal<string[] | null>(null);
+  readonly childrenByParent = computed(() => {
+    const children = new Map<string, Account[]>();
+    for (const account of this.accounts()) {
+      if (!account.parentAccountId) continue;
+      const siblings = children.get(account.parentAccountId) ?? [];
+      siblings.push(account);
+      children.set(account.parentAccountId, siblings);
+    }
+    for (const siblings of children.values()) {
+      siblings.sort((a, b) => this.accountName(a).localeCompare(this.accountName(b)));
+    }
+    return children;
+  });
+  readonly visibleAccountIds = computed(() => {
+    const term = this.filterTerm();
+    if (!term) return null;
+    const accounts = new Map(this.accounts().map(account => [account.id, account]));
+    const visible = new Set<string>();
+    for (const account of accounts.values()) {
+      if (!this.accountLabel(account).toLocaleLowerCase().includes(term)) continue;
+      let current: Account | undefined = account;
+      while (current && !visible.has(current.id)) {
+        visible.add(current.id);
+        current = current.parentAccountId ? accounts.get(current.parentAccountId) : undefined;
+      }
+    }
+    const parent = this.createParent();
+    let current = this.panel() === 'create' && parent ? parent : undefined;
+    while (current && !visible.has(current.id)) {
+      visible.add(current.id);
+      current = current.parentAccountId ? accounts.get(current.parentAccountId) : undefined;
+    }
+    return visible;
+  });
   readonly groups = computed(() => {
     const grouped = new Map<string, Account[]>();
+    const ids = new Set(this.accounts().map(account => account.id));
     for (const account of this.accounts()) {
+      if (account.parentAccountId && ids.has(account.parentAccountId)) continue;
       const role = account.role || 'Unassigned';
       const accounts = grouped.get(role) ?? [];
       accounts.push(account);
       grouped.set(role, accounts);
     }
-    const pendingRole = this.pendingAccount()?.role;
-    if (pendingRole && !grouped.has(pendingRole)) grouped.set(pendingRole, []);
-    const draftRole = this.panel() === 'create' ? this.draftRole() : null;
+    const pending = this.pendingAccount();
+    if (pending && !pending.parentAccountId && !grouped.has(pending.role)) grouped.set(pending.role, []);
+    const draftRole = this.panel() === 'create' && !this.createParent() ? this.draftRole() : null;
     if (draftRole && !grouped.has(draftRole)) grouped.set(draftRole, []);
     return [...grouped.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
@@ -142,25 +184,26 @@ export class MainTreeComponent {
       }));
   });
   readonly filteredGroups = computed(() => {
-    const term = this.filterTerm();
-    if (!term) return this.groups();
+    const visible = this.visibleAccountIds();
+    if (!visible) return this.groups();
     return this.groups()
-      .map(group => ({
-        ...group,
-        accounts: group.accounts.filter(account =>
-          this.accountLabel(account).toLocaleLowerCase().includes(term),
-        ),
-      }))
+      .map(group => ({ ...group, accounts: group.accounts.filter(account => visible.has(account.id)) }))
       .filter(
         group =>
           group.accounts.length > 0 ||
-          (this.panel() === 'create' && group.role === this.draftRole()) ||
-          group.role === this.pendingAccount()?.role,
+          (this.panel() === 'create' && !this.createParent() && group.role === this.draftRole()) ||
+          (!this.pendingAccount()?.parentAccountId && group.role === this.pendingAccount()?.role),
       );
   });
-  readonly hasMatchingAccounts = computed(() =>
-    this.filteredGroups().some(group => group.accounts.length > 0),
-  );
+  readonly hasMatchingAccounts = computed(() => {
+    const term = this.filterTerm();
+    return this.accounts().some(account => this.accountLabel(account).toLocaleLowerCase().includes(term));
+  });
+
+  visibleChildren(account: Account): Account[] {
+    const visible = this.visibleAccountIds();
+    return (this.childrenByParent().get(account.id) ?? []).filter(child => !visible || visible.has(child.id));
+  }
 
   setFilter(value: string): void {
     if (!this.filterTerm() && value.trim()) {
@@ -169,6 +212,9 @@ export class MainTreeComponent {
         this.roleNodes().flatMap((node, index) =>
           node.expanded && groups[index] ? [groups[index].role] : [],
         ),
+      );
+      this.filterExpandedAccounts = this.accountNodes().flatMap(node =>
+        node.expanded && node.data ? [node.data.id] : [],
       );
     }
     this.filter.set(value);
@@ -183,9 +229,18 @@ export class MainTreeComponent {
           node.expanded =
             !!this.filterTerm() || expandedRoles.includes(this.filteredGroups()[index]?.role);
         });
+        this.accountNodes().forEach(node => {
+          node.expanded = !!this.filterTerm() || !!(node.data && this.filterExpandedAccounts?.includes(node.data.id));
+        });
         this.pendingFilterExpansion = false;
       }
-      const draftRole = this.panel() === 'create' ? this.draftRole() : null;
+      for (const node of this.accountNodes()) {
+        if (node.data && this.pendingExpandedAccounts.has(node.data.id)) {
+          node.expanded = true;
+          this.pendingExpandedAccounts.delete(node.data.id);
+        }
+      }
+      const draftRole = this.panel() === 'create' && !this.createParent() ? this.draftRole() : null;
       if (draftRole && draftRole !== this.lastDraftRole) this.pendingExpandedRole = draftRole;
       this.lastDraftRole = draftRole;
       if (this.pendingExpandedRole) {
@@ -307,6 +362,7 @@ export class MainTreeComponent {
     this.selectedAccount.set(account);
     this.pendingAccountSelected.set(false);
     this.panel.set('account');
+    this.createParent.set(null);
     this.error.set('');
   }
 
@@ -316,6 +372,10 @@ export class MainTreeComponent {
       return;
     if (this.editor()?.form.dirty) {
       this.error.set('Save or discard your changes before deleting the account.');
+      return;
+    }
+    if (this.childrenByParent().has(account.id)) {
+      this.error.set('Delete the child accounts before deleting this account.');
       return;
     }
     this.error.set('');
@@ -342,6 +402,10 @@ export class MainTreeComponent {
       this.error.set('Save or discard your changes before deleting the account.');
       return;
     }
+    if (this.childrenByParent().has(account.id)) {
+      this.error.set('Delete the child accounts before deleting this account.');
+      return;
+    }
     this.deleting.set(true);
     this.error.set('');
     this.accountService
@@ -360,7 +424,13 @@ export class MainTreeComponent {
           }
           this.refreshScheduleAvailability();
         },
-        error: () => this.error.set('Unable to delete the account.'),
+        error: (error: unknown) => {
+          const hasChildren = error instanceof HttpErrorResponse && error.status === 400 &&
+            error.error?.message === 'Cannot delete an account with child accounts';
+          this.error.set(hasChildren
+            ? 'Delete the child accounts before deleting this account. Refresh the account list to see them.'
+            : 'Unable to delete the account.');
+        },
       });
   }
 
@@ -387,29 +457,58 @@ export class MainTreeComponent {
     this.error.set('');
   }
 
-  openCreateAccount(): void {
-    if (this.panelBusy() || this.panel() === 'create') return;
+  openCreateAccount(parent: Account | null = null): void {
+    if (this.panelBusy()) return;
+    if (this.panel() === 'create' && this.createEditor()?.hasChanges()) {
+      this.error.set('Create the account or discard your changes before leaving.');
+      return;
+    }
+    if (this.panel() === 'create' && this.createParent()?.id === parent?.id) return;
     if (this.editor()?.form.dirty) {
       this.error.set('Save or discard your changes before leaving the account editor.');
       return;
     }
+    this.createParent.set(parent);
+    if (parent) {
+      this.selectedAccount.set(parent);
+      this.revealAccount(parent);
+    }
     this.panel.set('create');
     this.pendingAccountSelected.set(false);
-    this.pendingExpandedRole = Role.User;
+    if (!parent) this.pendingExpandedRole = Role.User;
     this.error.set('');
+  }
+
+  private revealAccount(account: Account): void {
+    const accounts = new Map(this.accounts().map(item => [item.id, item]));
+    let current: Account | undefined = account;
+    const visited = new Set<string>();
+    while (current && !visited.has(current.id)) {
+      visited.add(current.id);
+      this.pendingExpandedAccounts.add(current.id);
+      if (!current.parentAccountId || !accounts.has(current.parentAccountId)) {
+        this.pendingExpandedRole = current.role || 'Unassigned';
+      }
+      current = current.parentAccountId ? accounts.get(current.parentAccountId) : undefined;
+    }
   }
 
   discardCreateAccount(): void {
     if (this.panelBusy()) return;
     this.panel.set('account');
+    this.createParent.set(null);
     this.error.set('');
   }
 
   accountCreated(created: CreatedAccount): void {
+    const parent = this.createParent();
+    created = { ...created, parentAccountId: parent?.id ?? null };
     this.setFilter('');
     this.panel.set('account');
+    this.createParent.set(null);
     this.error.set('');
-    this.pendingExpandedRole = created.role;
+    if (parent) this.revealAccount(parent);
+    else this.pendingExpandedRole = created.role;
     this.pendingCreatedScroll = { id: created.id };
     if (created.id) {
       this.pendingAccountSelected.set(false);

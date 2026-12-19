@@ -461,6 +461,33 @@ describe('Ignite workflows', () => {
     expect(buttons[0].disabled).toBe(true);
   });
 
+  it('shows the role for root accounts and hides it for children', () => {
+    const fixture = TestBed.createComponent(IgniteCreateAccountComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.create-role-row igx-select')).toBeTruthy();
+    fixture.componentRef.setInput('parentAccountId', 'parent-id');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.create-role-row')).toBeNull();
+    fixture.componentRef.setInput('parentAccountId', null);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.create-role-row igx-select')).toBeTruthy();
+  });
+
+  it('submits children with the User role even if the previous form role was Admin', () => {
+    const fixture = TestBed.createComponent(IgniteCreateAccountComponent);
+    fixture.componentRef.setInput('embedded', true);
+    fixture.componentRef.setInput('parentAccountId', 'parent-id');
+    const component = fixture.componentInstance;
+    component.model.set({ title: 'Ms', firstName: 'Ada', lastName: 'Smith', email: 'ada@example.com', dob: '1990-02-12', phoneNumber: '', role: Role.Admin, password: 'secret1', confirmPassword: 'secret1' });
+    component.termsAccepted.set(true);
+    const created = vi.fn();
+    component.created.subscribe(created);
+    fixture.detectChanges();
+    component.save();
+    expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ parentAccountId: 'parent-id', role: Role.User }));
+    expect(created).toHaveBeenCalledWith(expect.objectContaining({ role: Role.User }));
+  });
+
   it('validates account creation and sends the expected date format', async () => {
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(IgniteCreateAccountComponent);
@@ -469,6 +496,11 @@ describe('Ignite workflows', () => {
     const component = fixture.componentInstance;
     component.save();
     expect(service.create).not.toHaveBeenCalled();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-ignite-email-and-dob .date-field igx-input-group').classList.contains('igx-input-group--invalid')).toBe(true);
+    expect(fixture.nativeElement.querySelector('app-ignite-email-and-dob').textContent).toContain('Date of birth is required');
     fixture.debugElement.query(By.directive(IgniteHonorificsComponent)).componentInstance.model.set({ salutation: 'Ms' });
     fixture.debugElement.query(By.directive(IgniteMobileNumberComponent)).componentInstance.model.set({ phoneNumber: '123456789' });
     fixture.debugElement.query(By.directive(IgniteFirstLastComponent)).componentInstance.model.set({ first: 'Ada', last: 'Smith' });
@@ -482,6 +514,29 @@ describe('Ignite workflows', () => {
     fixture.detectChanges();
     component.save();
     expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ title: 'Ms', firstName: 'Ada', lastName: 'Smith', dob: '12-02-1990', email: 'ada@example.com', role: Role.User, phoneNumber: '123456789' }));
+  });
+
+  it.each([
+    [400, "User with this email and date of birth is already registered", "User with this email and date of birth is already registered"],
+    [400, { message: 'Parent account does not exist' }, 'Parent account does not exist'],
+    [400, { errors: { Email: ['Invalid email'] } }, 'Email: Invalid email'],
+    [400, {}, 'Unable to create the account.'],
+    [500, 'Internal database details', 'The server could not complete the request. Please try again later.'],
+    [0, null, 'Unable to connect to the server. Please check your connection and try again.'],
+  ])('shows account creation HTTP %s errors in the form', (status, body, expected) => {
+    service.create.mockReturnValue(throwError(() => new HttpErrorResponse({ status, error: body })));
+    const fixture = TestBed.createComponent(IgniteCreateAccountComponent);
+    fixture.componentRef.setInput('embedded', true);
+    fixture.componentRef.setInput('parentAccountId', 'parent-id');
+    const component = fixture.componentInstance;
+    component.model.set({ title: 'Ms', firstName: 'Ada', lastName: 'Smith', email: 'ada@example.com', dob: '1990-02-12', phoneNumber: '', role: Role.User, password: 'secret1', confirmPassword: 'secret1' });
+    component.termsAccepted.set(true);
+    fixture.detectChanges();
+    component.save();
+    fixture.detectChanges();
+    expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ parentAccountId: 'parent-id' }));
+    expect((fixture.nativeElement.querySelector('[role="alert"]') as HTMLElement).textContent?.trim()).toBe(expected);
+    expect(component.busy()).toBe(false);
   });
 
   it.each([['accounts', 'Choose file:'], ['time-slots', 'Choose file:']] as const)('provides an accessible file label for %s', (type, expectedLabel) => {

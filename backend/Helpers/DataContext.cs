@@ -47,6 +47,11 @@ namespace WebApi.Helpers
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            modelBuilder.Entity<Account>()
+                .HasOne<Account>()
+                .WithMany()
+                .HasForeignKey(a => a.ParentAccountId)
+                .OnDelete(DeleteBehavior.ClientNoAction);
             //modelBuilder.Entity<Account>().HasMany(e => e.RefreshTokens).WithOne(e => e.Account).IsRequired();
             modelBuilder.Entity<SystemInfo>().HasData(
             new SystemInfo

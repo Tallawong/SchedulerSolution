@@ -15,7 +15,7 @@ namespace WebApi.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.10");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
                 {
@@ -202,6 +202,9 @@ namespace WebApi.Migrations
                     b.Property<bool>("NotifyWeekBefore")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("ParentAccountId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("PasswordHash")
                         .HasColumnType("TEXT");
 
@@ -224,6 +227,9 @@ namespace WebApi.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("SecurityStamp")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SpouseAccountId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Title")
@@ -253,6 +259,8 @@ namespace WebApi.Migrations
                     b.HasIndex("NormalizedUserName")
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex");
+
+                    b.HasIndex("ParentAccountId");
 
                     b.ToTable("AspNetUsers", (string)null);
                 });
@@ -552,6 +560,14 @@ namespace WebApi.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("WebApi.Entities.Account", b =>
+                {
+                    b.HasOne("WebApi.Entities.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ParentAccountId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
                 });
 
             modelBuilder.Entity("WebApi.Entities.AgentTask", b =>

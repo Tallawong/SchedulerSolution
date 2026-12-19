@@ -1,9 +1,10 @@
-﻿import { Role } from './role';
+import { Role } from './role';
 import { Schedule } from './schedule';
 import { Task } from './task';
 
 export class Account {
   id!: string;
+  parentAccountId?: string | null;
   title!: string;
   firstName!: string;
   lastName!: string;

@@ -1,8 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
-using System.ComponentModel.DataAnnotations;
 
 namespace WebApi.Entities
 {
@@ -14,6 +12,8 @@ namespace WebApi.Entities
         public string Title { get; set; }
         public string FirstName { get; set; }
         public string LastName { get; set; }
+        public string ParentAccountId { get; set; }
+        public string SpouseAccountId { get; set; }
         /* Email and passwordHash ... are in IdentityUser  */
 
         public bool AcceptTerms { get; set; }

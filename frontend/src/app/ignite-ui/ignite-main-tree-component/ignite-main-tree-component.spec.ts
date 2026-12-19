@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { By } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
@@ -202,6 +203,28 @@ describe('MainTreeComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.tree-scroll').textContent).toContain('New');
     expect(fixture.nativeElement.querySelector('.tree-scroll').textContent).toContain('No matching accounts.');
+  });
+
+  it('offers a visible Add Child action for the selected account', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('.tree-add-child') as HTMLButtonElement;
+    expect(button.textContent?.trim()).toBe('Add Child...');
+    expect(button.disabled).toBe(true);
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+    fixture.componentInstance.editor()!.form.markAsDirty();
+    button.click();
+    expect(fixture.componentInstance.panel()).toBe('account');
+    expect(fixture.componentInstance.error()).toContain('Save or discard');
+    fixture.componentInstance.editor()!.form.markAsPristine();
+    button.click();
+    fixture.detectChanges();
+    expect(button.disabled).toBe(true);
+    expect(fixture.componentInstance.createParent()?.id).toBe('1');
+    expect(fixture.debugElement.query(By.directive(IgniteCreateAccountComponent)).componentInstance.parentAccountId()).toBe('1');
+    expect(fixture.nativeElement.querySelector('.editor-panel').textContent).toContain('Adding a child to ada@example.com');
   });
 
   it('confirms deletion of the selected account and keeps the tree unchanged on cancellation', () => {
@@ -474,7 +497,7 @@ describe('MainTreeComponent', () => {
     fixture.detectChanges();
     create.save();
     fixture.detectChanges();
-    expect(create.error()).toContain('Unable to create');
+    expect(create.error()).toBe('failed');
     expect(fixture.componentInstance.panel()).toBe('create');
     expect(fixture.nativeElement.querySelector('.tree-panel').textContent).toContain('New');
     const draft = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
@@ -501,6 +524,151 @@ describe('MainTreeComponent', () => {
     expect(fixture.nativeElement.querySelector('.tree-panel').textContent).toContain('new@example.com (Ada Smith)');
     expect(fixture.componentInstance.selectedAccount()?.id).toBe('3');
     expect(fixture.componentInstance.error()).toContain('could not be refreshed');
+  });
+
+  it('creates a child through the toolbar and keeps it under its parent', async () => {
+    const child = { ...accounts[0], id: '3', parentAccountId: '1', firstName: 'Child', email: 'child@example.com' };
+    service.create.mockReturnValue(of(child));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('.tree-scroll .account-actions')).toBeNull();
+    const accountButton = Array.from(fixture.nativeElement.querySelectorAll('.tree-scroll button.account-choice') as NodeListOf<HTMLButtonElement>)
+      .find(button => button.textContent?.includes('ada@example.com'))!;
+    accountButton.click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.tree-add-child') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.createParent()?.id).toBe('1');
+    expect(fixture.nativeElement.querySelector('.editor-panel').textContent).toContain('Adding a child to ada@example.com');
+    const create = fixture.debugElement.query(By.directive(IgniteCreateAccountComponent)).componentInstance as IgniteCreateAccountComponent;
+    create.model.set({ title: 'Ms', firstName: 'Child', lastName: 'Smith', email: child.email, dob: '1990-02-12', phoneNumber: '', role: Role.User, password: 'secret1', confirmPassword: 'secret1' });
+    create.termsAccepted.set(true);
+    service.getAll.mockReturnValue(of([...accounts, child]));
+    create.save();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ parentAccountId: '1' }));
+    const nodes = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent)).map(item => item.componentInstance as IgxTreeNodeComponent<Account>);
+    const childNode = nodes.find(node => node.data?.id === '3')!;
+    expect(childNode.parentNode?.data?.id).toBe('1');
+    expect(childNode.parentNode?.expanded).toBe(true);
+    const parentNode = nodes.find(node => node.data?.id === '1')!;
+    expect(childNode.nativeElement.closest('.igx-tree-node__group')?.parentElement).toBe(parentNode.nativeElement);
+    expect(fixture.componentInstance.selectedAccount()?.id).toBe('3');
+    const toggle = parentNode.nativeElement.querySelector('.igx-tree-node__toggle-button') as HTMLElement;
+    toggle.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.tree-scroll').textContent).not.toContain('child@example.com');
+    toggle.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.tree-scroll').textContent).toContain('child@example.com');
+  });
+
+  it('filters nested accounts with their ancestors and allows children at any depth', async () => {
+    const child = { ...accounts[0], id: '3', parentAccountId: '1', firstName: 'Child', email: 'child@example.com' };
+    const grandchild = { ...accounts[0], id: '4', parentAccountId: '3', firstName: 'Grandchild', email: 'grandchild@example.com' };
+    service.getAll.mockReturnValue(of([...accounts, child, grandchild]));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.componentInstance.setFilter('grandchild');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const nodes = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent)).map(item => item.componentInstance as IgxTreeNodeComponent<Account>);
+    const grandchildNode = nodes.find(node => node.data?.id === '4')!;
+    expect(grandchildNode.parentNode?.data?.id).toBe('3');
+    expect(grandchildNode.parentNode?.parentNode?.data?.id).toBe('1');
+    expect(grandchildNode.parentNode?.expanded).toBe(true);
+    expect(grandchildNode.nativeElement.querySelector(':scope > .igx-tree-node__wrapper .tree-account-icon')?.classList.contains('parent-icon')).toBe(false);
+    expect(grandchildNode.parentNode?.nativeElement.querySelector(':scope > .igx-tree-node__wrapper .tree-account-icon')?.classList.contains('parent-icon')).toBe(true);
+    expect(grandchildNode.parentNode?.parentNode?.nativeElement.querySelector(':scope > .igx-tree-node__wrapper .tree-account-icon')?.classList.contains('parent-icon')).toBe(true);
+    expect(fixture.componentInstance['tree']()!.nodes.map(node => node.data?.id ?? 'role')).toEqual(['role', '1', '3', '4']);
+    expect(fixture.componentInstance.filteredGroups().flatMap(group => group.accounts).map(account => account.id)).toEqual(['1']);
+    fixture.componentInstance.openCreateAccount(grandchild);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.createParent()?.id).toBe('4');
+    expect(fixture.debugElement.query(By.directive(IgniteCreateAccountComponent)).componentInstance.parentAccountId()).toBe('4');
+  });
+
+  it('keeps Ignite navigation in tree order across sibling branches', async () => {
+    const child = { ...accounts[0], id: '3', parentAccountId: '1', firstName: 'Child' };
+    const grandchild = { ...accounts[0], id: '4', parentAccountId: '3', firstName: 'Grandchild' };
+    const siblingRoot = { ...accounts[0], id: '5', firstName: 'Zoe' };
+    const siblingChild = { ...accounts[0], id: '6', parentAccountId: '1', firstName: 'Zara' };
+    service.getAll.mockReturnValue(of([...accounts, child, grandchild, siblingRoot, siblingChild]));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance['tree']()!.nodes.map(node => node.data?.id ?? 'role')).toEqual(['role', '2', 'role', '1', '3', '4', '6', '5']);
+    fixture.componentInstance.setFilter('example.com');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const nodes = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent)).map(item => item.componentInstance as IgxTreeNodeComponent<Account>);
+    const rootWithoutChildren = nodes.find(node => node.data?.id === '5')!;
+    const childWithoutChildren = nodes.find(node => node.data?.id === '6')!;
+    expect(rootWithoutChildren.nativeElement.querySelector(':scope > .igx-tree-node__wrapper .tree-account-icon')?.classList.contains('parent-icon')).toBe(true);
+    expect(childWithoutChildren.nativeElement.querySelector(':scope > .igx-tree-node__wrapper .tree-account-icon')?.classList.contains('parent-icon')).toBe(false);
+  });
+
+  it('blocks deleting an account with children', () => {
+    const child = { ...accounts[0], id: '3', parentAccountId: '1' };
+    service.getAll.mockReturnValue(of([...accounts, child]));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    fixture.componentInstance.confirmDelete();
+    expect(fixture.componentInstance.error()).toContain('child accounts');
+    expect(fixture.componentInstance.pendingDelete()).toBeNull();
+    expect(service.delete).not.toHaveBeenCalled();
+  });
+
+  it('explains a parent deletion conflict returned by the server', () => {
+    service.delete.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { message: 'Cannot delete an account with child accounts' } })));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    fixture.componentInstance.confirmDelete();
+    fixture.componentInstance.deleteAccount();
+    expect(fixture.componentInstance.error()).toContain('child accounts');
+    expect(fixture.componentInstance.accounts()).toEqual(accounts);
+  });
+
+  it('switches an untouched child draft to another parent but protects an edited draft', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.openCreateAccount(accounts[0]);
+    fixture.detectChanges();
+    fixture.componentInstance.openCreateAccount(accounts[1]);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.createParent()?.id).toBe('2');
+    expect(fixture.debugElement.query(By.directive(IgniteCreateAccountComponent)).componentInstance.parentAccountId()).toBe('2');
+    const create = fixture.debugElement.query(By.directive(IgniteCreateAccountComponent)).componentInstance as IgniteCreateAccountComponent;
+    create.model.update(value => ({ ...value, firstName: 'Draft' }));
+    fixture.componentInstance.openCreateAccount(accounts[0]);
+    expect(fixture.componentInstance.createParent()?.id).toBe('2');
+    expect(fixture.componentInstance.error()).toContain('discard');
+  });
+
+  it('protects unsaved changes when opening child creation', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    fixture.componentInstance.editor()!.form.markAsDirty();
+    fixture.componentInstance.openCreateAccount(accounts[1]);
+    expect(fixture.componentInstance.panel()).toBe('account');
+    expect(fixture.componentInstance.error()).toContain('Save or discard');
+    expect(fixture.componentInstance.createParent()).toBeNull();
   });
 
   it('keeps task and schedule workflows out of account tree nodes', async () => {
@@ -841,6 +1009,7 @@ describe('MainTreeComponent', () => {
     const buttons = Array.from(fixture.nativeElement.querySelectorAll('.account-choice')) as HTMLButtonElement[];
     const sam = buttons.find((button) => button.textContent?.includes('Sam'))!;
     const samHeader = sam.closest('igx-tree-node')!.querySelector('.igx-tree-node__content') as HTMLElement;
+    expect(fixture.componentInstance['tree']()!.nodes.map(node => node.data?.id ?? 'role')).toEqual(['role', '2', 'role', '1']);
     samHeader.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
     fixture.detectChanges();
     samHeader.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));

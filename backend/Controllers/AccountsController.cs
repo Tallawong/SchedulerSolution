@@ -183,9 +183,14 @@ namespace WebApi.Controllers
                 AccountResponse response = _accountService.Create(model);
                 return Ok(response);
             }
+            catch (AppException ex)
+            {
+                return BadRequest(ex.Message);
+            }
             catch (Exception ex)
             {
-                return BadRequest(ex.Message); ;
+                log.LogError(ex, "Unexpected error creating an account");
+                return StatusCode(StatusCodes.Status500InternalServerError, "Unable to create the account.");
             }
 
         }

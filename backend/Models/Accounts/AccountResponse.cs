@@ -8,6 +8,7 @@ namespace WebApi.Models.Accounts
     public class AccountResponse
     {
         public string Id { get; set; }
+        public string ParentAccountId { get; set; }
         public string Title { get; set; }
         public string FirstName { get; set; }
         public string LastName { get; set; }
