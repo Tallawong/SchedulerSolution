@@ -136,12 +136,12 @@ public class ChildAccountHttpTests
     {
         var payload = new Dictionary<string, object?>
         {
-            ["title"] = "Mx", 
-            ["firstName"] = name, 
-            ["lastName"] = "Example", 
+            ["title"] = "Mx",
+            ["firstName"] = name,
+            ["lastName"] = "Example",
             ["role"] = "User",
-            ["email"] = name + "@example.test", 
-            ["dob"] = "01-01-2000", 
+            ["email"] = name + "@example.test",
+            ["dob"] = "01-01-2000",
             ["password"] = "password",
             ["confirmPassword"] = "password"
         };
