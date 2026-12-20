@@ -52,6 +52,11 @@ namespace WebApi.Helpers
                 .WithMany()
                 .HasForeignKey(a => a.ParentAccountId)
                 .OnDelete(DeleteBehavior.ClientNoAction);
+            modelBuilder.Entity<Account>()
+                .HasOne<Account>()
+                .WithMany()
+                .HasForeignKey(a => a.SpouseAccountId)
+                .OnDelete(DeleteBehavior.ClientNoAction);
             //modelBuilder.Entity<Account>().HasMany(e => e.RefreshTokens).WithOne(e => e.Account).IsRequired();
             modelBuilder.Entity<SystemInfo>().HasData(
             new SystemInfo

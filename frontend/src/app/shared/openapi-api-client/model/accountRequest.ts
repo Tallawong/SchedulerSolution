@@ -14,6 +14,7 @@ export interface AccountRequest {
   title?: string | null;
   firstName?: string | null;
   lastName?: string | null;
+  spouseAccountId?: string | null;
   dob: string | null;
   schedules?: Array<UpdateScheduleRequest> | null;
   userFunctions?: Array<UpdateUserFunctionRequest> | null;

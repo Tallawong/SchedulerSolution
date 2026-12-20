@@ -230,12 +230,14 @@ export class AccountService {
     return this.asLegacyResponse<Account>(this.api.accountsGetScheduleFromPoolIdPost(id, schedule));
   }
 
-  create(params: CreateRequest & { parentAccountId?: string | null }) {
+  create(params: CreateRequest & { parentAccountId?: string | null; spouseAccountId?: string | null }) {
     return this.api.accountsPost(params);
   }
 
   update(id: string, params: Partial<Account>) {
     const { userFunctions, ...account } = params;
+    const spouseAccountId = params.spouseAccountId;
+    const spouseWasUpdated = spouseAccountId !== undefined;
     const request: AccountRequest = {
       ...account,
       dob: params.dob ?? null,
@@ -249,14 +251,16 @@ export class AccountService {
       })),
     };
     return this.asLegacyResponse<Account>(this.api.accountsIdPut(id, request)).pipe(
-      map((account) => {
+      map((response) => {
+        const updated = spouseWasUpdated ? { ...response, spouseAccountId } : response;
         // update the current account if it was updated
-        if (account.id === this.accountValue?.id) {
+        if (updated.id === this.accountValue?.id) {
           // publish updated account to subscribers
-          account = { ...this.accountValue, ...account };
-          this.accountSubject.next(account);
+          const current = { ...this.accountValue, ...updated };
+          this.accountSubject.next(current);
+          return current;
         }
-        return account;
+        return updated;
       }),
     );
   }

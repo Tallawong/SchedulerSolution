@@ -333,7 +333,10 @@ namespace WebApi.Services
             log.LogInformation("Create before locking");
             semaphoreObject.Wait();
 
-            using (IDbContextTransaction transaction = _context.Database.BeginTransaction())
+            IDbContextTransaction transaction;
+            try { transaction = _context.Database.BeginTransaction(); }
+            catch { semaphoreObject.Release(); throw; }
+            using (transaction)
             {
                 try
                 {
@@ -342,9 +345,12 @@ namespace WebApi.Services
                         throw new AppException($"User with Email '{model.Email}' DOB: '{model.Dob}' is already registered");
                     if (model.ParentAccountId != null && !_context.Accounts.Any(x => x.Id == model.ParentAccountId))
                         throw new AppException("Parent account does not exist");
+                    if (model.SpouseAccountId != null)
+                        ValidateSpouseAccount(model.SpouseAccountId);
 
                     // map model to new account object
                     var account = _mapper.Map<Account>(model);
+                    account.SpouseAccountId = null;
                     account.Created = DateTime.UtcNow;
                     account.Verified = DateTime.UtcNow;
 
@@ -357,6 +363,12 @@ namespace WebApi.Services
                     var result = _userManager.CreateAsync(account).GetAwaiter().GetResult();
                     if (!result.Succeeded)
                         throw new AppException(string.Join("; ", result.Errors.Select(error => error.Description)));
+
+                    if (model.SpouseAccountId != null)
+                    {
+                        SetSpouse(account, model.SpouseAccountId);
+                        _context.SaveChanges();
+                    }
 
                     AccountResponse response = _mapper.Map<AccountResponse>(account);
                     transaction.Commit();
@@ -384,12 +396,17 @@ namespace WebApi.Services
             log.LogInformation("Update before locking"); ;
             semaphoreObject.Wait();
 
-            using (IDbContextTransaction transaction = _context.Database.BeginTransaction())
+            IDbContextTransaction transaction;
+            try { transaction = _context.Database.BeginTransaction(); }
+            catch { semaphoreObject.Release(); throw; }
+            using (transaction)
             {
                 try
                 {
                     var account = getAccount(id);
                     // validate
+                    if (model.SpouseAccountIdSpecified && model.SpouseAccountId != null)
+                        ValidateSpouseAccount(model.SpouseAccountId, account.Id, account.SpouseAccountId);
                     if (account.Email != model.Email && _context.Accounts.Any(x => x.Email == model.Email && x.DOB == model.Dob))
                         throw new AppException($"Email '{model.Email}' is already taken");
 
@@ -398,12 +415,15 @@ namespace WebApi.Services
                         account.PasswordHash = BC.HashPassword(model.Password);
 
                     _mapper.Map(model, account);
+                    if (model.SpouseAccountIdSpecified)
+                        SetSpouse(account, model.SpouseAccountId);
 
                     account.Updated = DateTime.UtcNow;
                     //_context.Accounts.Update(account);
                     //_context.SaveChanges();
                     var result = _userManager.UpdateAsync(account).GetAwaiter().GetResult();
-                    Debug.Assert(result != null && IdentityResult.Success.Succeeded == result.Succeeded);
+                    if (!result.Succeeded)
+                        throw new AppException(string.Join("; ", result.Errors.Select(error => error.Description)));
 
                     AccountResponse response = _mapper.Map<AccountResponse>(account);
 
@@ -1383,6 +1403,8 @@ namespace WebApi.Services
                     var account = getAccount(id);
                     if (_context.Accounts.Any(x => x.ParentAccountId == id))
                         throw new AppException("Cannot delete an account with child accounts");
+                    if (_context.Accounts.Any(x => x.SpouseAccountId == id))
+                        throw new AppException("Cannot delete an account referenced as a spouse");
 
                     _context.Accounts.Remove(account);
                     _context.SaveChanges();
@@ -1391,9 +1413,11 @@ namespace WebApi.Services
                 catch (DbUpdateException ex) when (IsForeignKeyViolation(ex))
                 {
                     bool hasChildren;
+                    bool hasSpouseReferences;
                     try
                     {
                         hasChildren = _context.Accounts.Any(x => x.ParentAccountId == id);
+                        hasSpouseReferences = _context.Accounts.Any(x => x.SpouseAccountId == id);
                     }
                     finally
                     {
@@ -1401,6 +1425,8 @@ namespace WebApi.Services
                     }
                     if (hasChildren)
                         throw new AppException("Cannot delete an account with child accounts");
+                    if (hasSpouseReferences)
+                        throw new AppException("Cannot delete an account referenced as a spouse");
                     throw;
                 }
                 catch (Exception ex)
@@ -1415,6 +1441,39 @@ namespace WebApi.Services
                     semaphoreObject.Release();
                     log.LogInformation("Delete after locking");
                 }
+            }
+        }
+
+        private void ValidateSpouseAccount(string spouseId, string accountId = null, string existingSpouseId = null)
+        {
+            var spouse = _context.Accounts.SingleOrDefault(account => account.Id == spouseId);
+            if (spouse == null)
+                throw new AppException("Spouse account does not exist");
+            if (spouse.Id == accountId)
+                throw new AppException("An account cannot be its own spouse");
+            if (spouse.ParentAccountId != null && spouse.Id != existingSpouseId)
+                throw new AppException("Spouse account must be a top-level account");
+        }
+
+        private void SetSpouse(Account account, string spouseId)
+        {
+            // Clear incoming links to both endpoints, including legacy one-way links.
+            var incoming = _context.Accounts
+                .Where(a => a.SpouseAccountId == account.Id || (spouseId != null && a.SpouseAccountId == spouseId))
+                .ToList();
+            foreach (var other in incoming)
+            {
+                other.SpouseAccountId = null;
+                if (other.Id != account.Id)
+                    other.ConcurrencyStamp = Guid.NewGuid().ToString();
+            }
+
+            account.SpouseAccountId = spouseId;
+            if (spouseId != null)
+            {
+                var spouse = _context.Accounts.Single(a => a.Id == spouseId);
+                spouse.SpouseAccountId = account.Id;
+                spouse.ConcurrencyStamp = Guid.NewGuid().ToString();
             }
         }
 
@@ -1927,12 +1986,16 @@ namespace WebApi.Services
 
             using (IDbContextTransaction transaction = _context.Database.BeginTransaction())
             {
+                var deletingIds = Array.Empty<string>();
                 try
                 {
                     var foundAccounts = _context.Accounts.Include(x => x.RefreshTokens).Include(x => x.Schedules).Include(x => x.UserFunctions).Where(x => x.Role != Role.Admin).ToArray().ToList();
                     if (_context.Accounts.Any(child => child.ParentAccountId != null &&
                         _context.Accounts.Any(parent => parent.Id == child.ParentAccountId && parent.Role != Role.Admin)))
                         throw new AppException("Cannot delete an account with child accounts");
+                    deletingIds = foundAccounts.Select(account => account.Id).ToArray();
+                    if (_context.Accounts.Any(account => account.SpouseAccountId != null && deletingIds.Contains(account.SpouseAccountId)))
+                        throw new AppException("Cannot delete an account referenced as a spouse");
                     _context.Accounts.RemoveRange(foundAccounts);
 
                     _context.SaveChanges();
@@ -1944,10 +2007,12 @@ namespace WebApi.Services
                 catch (DbUpdateException ex) when (IsForeignKeyViolation(ex))
                 {
                     bool hasChildren;
+                    bool hasSpouseReferences;
                     try
                     {
                         hasChildren = _context.Accounts.Any(child => child.ParentAccountId != null &&
                             _context.Accounts.Any(parent => parent.Id == child.ParentAccountId && parent.Role != Role.Admin));
+                        hasSpouseReferences = _context.Accounts.Any(account => account.SpouseAccountId != null && deletingIds.Contains(account.SpouseAccountId));
                     }
                     finally
                     {
@@ -1955,6 +2020,8 @@ namespace WebApi.Services
                     }
                     if (hasChildren)
                         throw new AppException("Cannot delete an account with child accounts");
+                    if (hasSpouseReferences)
+                        throw new AppException("Cannot delete an account referenced as a spouse");
                     throw;
                 }
                 catch (Exception ex)

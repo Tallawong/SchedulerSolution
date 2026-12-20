@@ -12,6 +12,7 @@ import { Schedule } from './schedule';
 
 export interface AccountResponse {
   id?: string | null;
+  spouseAccountId?: string | null;
   title?: string | null;
   firstName?: string | null;
   lastName?: string | null;

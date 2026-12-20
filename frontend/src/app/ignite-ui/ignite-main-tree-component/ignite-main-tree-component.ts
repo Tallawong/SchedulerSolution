@@ -112,9 +112,11 @@ export class MainTreeComponent {
   readonly pendingAccountSelected = signal(false);
   readonly pendingDelete = signal<Account | null>(null);
   readonly deleting = signal(false);
+  readonly refreshingAccounts = signal(false);
   readonly draftRole = computed(() => this.createEditor()?.model().role ?? Role.User);
   readonly panelBusy = computed(
     () =>
+      this.refreshingAccounts() ||
       this.deleting() ||
       this.generatingSchedules() ||
       this.downloadingSchedules() ||
@@ -425,11 +427,14 @@ export class MainTreeComponent {
           this.refreshScheduleAvailability();
         },
         error: (error: unknown) => {
-          const hasChildren = error instanceof HttpErrorResponse && error.status === 400 &&
-            error.error?.message === 'Cannot delete an account with child accounts';
-          this.error.set(hasChildren
-            ? 'Delete the child accounts before deleting this account. Refresh the account list to see them.'
-            : 'Unable to delete the account.');
+          const message = error instanceof HttpErrorResponse && error.status === 400 ? error.error?.message : null;
+          if (message === 'Cannot delete an account with child accounts') {
+            this.error.set('Delete the child accounts before deleting this account. Refresh the account list to see them.');
+          } else if (message === 'Cannot delete an account referenced as a spouse') {
+            this.error.set('Remove this account from the Spouse field of other accounts before deleting it.');
+          } else {
+            this.error.set('Unable to delete the account.');
+          }
         },
       });
   }
@@ -450,11 +455,18 @@ export class MainTreeComponent {
   }
 
   accountSaved(account: Account): void {
+    const spouseChanged = (this.selectedAccount()?.spouseAccountId ?? null) !== (account.spouseAccountId ?? null);
     this.accounts.update(accounts =>
       accounts.map(item => (item.id === account.id ? account : item)),
     );
     this.selectedAccount.set(account);
     this.error.set('');
+    if (!spouseChanged) return;
+    this.refreshingAccounts.set(true);
+    this.accountService.getAll().pipe(first(), finalize(() => this.refreshingAccounts.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: accounts => this.accounts.set(accounts),
+      error: () => this.error.set('Account saved, but spouse relationships could not be refreshed. Reload the account list before making further changes.'),
+    });
   }
 
   openCreateAccount(parent: Account | null = null): void {

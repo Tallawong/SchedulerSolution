@@ -180,6 +180,9 @@ namespace WebApi.Controllers
         {
             try
             {
+                if (model.SpouseAccountId != null && Account.Role != Role.Admin)
+                    return Unauthorized(new { message = "Unauthorized" });
+
                 AccountResponse response = _accountService.Create(model);
                 return Ok(response);
             }
@@ -199,6 +202,9 @@ namespace WebApi.Controllers
         [HttpPut("{id}")]
         public ActionResult<AccountResponse> Update(string id, AccountRequest model)
         {
+            if (model.SpouseAccountIdSpecified && Account.Role != Role.Admin)
+                return Unauthorized(new { message = "Unauthorized" });
+
             // users can update their own account and admins can update any account
             if (id != Account.Id && Account.Role != Role.Admin)
                 return Unauthorized(new { message = "Unauthorized" });

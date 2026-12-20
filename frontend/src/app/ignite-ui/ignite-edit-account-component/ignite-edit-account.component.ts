@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnChanges, SimpleChanges, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnChanges, SimpleChanges, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { IgxButtonDirective, IgxLabelDirective, IgxSelectComponent, IgxSelectItemComponent } from 'igniteui-angular';
@@ -33,6 +33,10 @@ export class IgniteAccountEditComponent implements OnChanges {
   private readonly formBuilder = inject(FormBuilder).nonNullable;
 
   readonly account = input.required<Account>();
+  readonly accounts = input<Account[]>([]);
+  readonly spouseAccounts = computed(() => this.accounts().filter(account =>
+    account.id !== this.account().id && (!account.parentAccountId || account.id === this.account().spouseAccountId),
+  ));
   readonly saved = output<Account>();
   readonly saving = signal(false);
   readonly error = signal('');
@@ -50,6 +54,7 @@ export class IgniteAccountEditComponent implements OnChanges {
     phoneNumber: [''],
     role: [Role.User, Validators.required],
     dob: ['', Validators.required],
+    spouseAccountId: [''],
     password: ['', Validators.minLength(6)],
     confirmPassword: [''],
   }, { validators: passwordsMatch });
@@ -81,7 +86,7 @@ export class IgniteAccountEditComponent implements OnChanges {
 
   ngOnChanges(changes: SimpleChanges): void {
     const change = changes['account'];
-    if (change && !change.firstChange && change.previousValue?.id === change.currentValue?.id) return;
+    if (!change || (!change.firstChange && change.previousValue?.id === change.currentValue?.id)) return;
     this.resetForm(this.account());
     this.error.set('');
     this.message.set('');
@@ -105,18 +110,24 @@ export class IgniteAccountEditComponent implements OnChanges {
       this.error.set('Enter valid values for all required fields. Passwords must match and be at least 6 characters.');
       return;
     }
-    const { password, confirmPassword, ...properties } = values;
+    const { password, confirmPassword, spouseAccountId, ...properties } = values;
+    const account = this.account();
+    const spouseChanged = spouseAccountId !== (account.spouseAccountId ?? '');
     const request = {
       ...properties,
+      ...(spouseChanged ? { spouseAccountId: spouseAccountId || null } : {}),
       dob: dob.toFormat(Constants.dateFormat),
       ...(password ? { password, confirmPassword } : {}),
     };
-    const account = this.account();
     this.saving.set(true);
     this.form.disable();
     this.accountService.update(account.id, request).pipe(first(), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (updated) => {
-        const saved = { ...account, ...updated };
+        const saved = {
+          ...account,
+          ...updated,
+          ...(spouseChanged ? { spouseAccountId: spouseAccountId || null } : {}),
+        };
         this.form.enable();
         this.resetForm(saved);
         this.saving.set(false);
@@ -141,6 +152,7 @@ export class IgniteAccountEditComponent implements OnChanges {
       phoneNumber: account.phoneNumber ?? '',
       role: account.role ?? Role.User,
       dob: dob.isValid ? dob.toISODate() ?? '' : '',
+      spouseAccountId: account.spouseAccountId ?? '',
       password: '',
       confirmPassword: '',
     });

@@ -2173,6 +2173,12 @@
               "string"
             ]
           },
+          "spouseAccountId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "dob": {
             "type": [
               "null",
@@ -2237,6 +2243,12 @@
         "type": "object",
         "properties": {
           "id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "spouseAccountId": {
             "type": [
               "null",
               "string"

@@ -262,6 +262,8 @@ namespace WebApi.Migrations
 
                     b.HasIndex("ParentAccountId");
 
+                    b.HasIndex("SpouseAccountId");
+
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
@@ -567,6 +569,11 @@ namespace WebApi.Migrations
                     b.HasOne("WebApi.Entities.Account", null)
                         .WithMany()
                         .HasForeignKey("ParentAccountId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
+
+                    b.HasOne("WebApi.Entities.Account", null)
+                        .WithMany()
+                        .HasForeignKey("SpouseAccountId")
                         .OnDelete(DeleteBehavior.ClientNoAction);
                 });
 

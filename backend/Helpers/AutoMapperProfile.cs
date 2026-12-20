@@ -12,20 +12,9 @@ namespace WebApi.Helpers
         public AutoMapperProfile()
         {
             CreateMap<Account, User>();
-            //.ForMember(dest => dest.Id, opt => opt.MapFrom(src => src.AccountId));
-
-
-            //CreateMap<Schedule, SchedulePoolElement>()
-            //    /*.ForMember(dest => dest.Id, opt => opt.MapFrom(src => src.ScheduleId))*/;
-
-            // CreateMap<Schedule, SchedulePoolElement>();
-            // CreateMap<SchedulePoolElement, Schedule>();
-
             CreateMap<Account, AccountResponse>();
-            //.ForMember(dest => dest.Dob, opt => opt.MapFrom(src => src));
 
             CreateMap<Account, AuthenticateResponse>();
-            //.ForMember(dest => dest.Id, opt => opt.MapFrom(src => src.AccountId));
 
             CreateMap<Account, MfaResponse>()
                 .IncludeBase<Account, AuthenticateResponse>();
@@ -38,26 +27,18 @@ namespace WebApi.Helpers
                 ));
 
             CreateMap<UpdateScheduleRequest, Schedule>();
-            //.ForMember(dest => dest.Date, opt =>
-            //{
-            //    opt.MapFrom(src => DateTime.ParseExact(src.Date, ConstantsDefined.DateTimeFormat, System.Globalization.CultureInfo.InvariantCulture));
-            //    log.Info("ForMember called");
-            //});
 
             CreateMap<UpdateScheduleRequest, SchedulePoolElement>();
 
 
             CreateMap<UpdateUserFunctionRequest, AgentTask>();
-            //    .ForMember(dest => dest.UserFunction, opt => opt.MapFrom(src => src.Task.UserFunction))
-            //    .ForMember(dest => dest.IsGroup, opt => opt.MapFrom(src => src.Task.IsGroup));
 
 
             CreateMap<AccountRequest, Account>()
-            // .ForMember(d => d.Role, 
-            //     op => op.MapFrom(o=> MapGrade(o.Role)))
 
             .ForMember(d => d.Schedules, op => op.Ignore())
             .ForMember(d => d.UserFunctions, op => op.Ignore())
+            .ForMember(d => d.SpouseAccountId, op => op.Ignore())
             .ForAllMembers(x => x.Condition(
                 (src, dest, propSrc, propDst, resolutionContext) =>
                 {
@@ -71,8 +52,6 @@ namespace WebApi.Helpers
                     return true;
                 }
             ));
-
-            //CreateMap<Account, UpdateRequest>();
         }
     }
 

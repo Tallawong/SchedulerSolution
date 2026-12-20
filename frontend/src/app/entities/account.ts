@@ -5,6 +5,7 @@ import { Task } from './task';
 export class Account {
   id!: string;
   parentAccountId?: string | null;
+  spouseAccountId?: string | null;
   title!: string;
   firstName!: string;
   lastName!: string;

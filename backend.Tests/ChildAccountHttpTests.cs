@@ -86,6 +86,149 @@ public class ChildAccountHttpTests
     }
 
     [Fact]
+    public async Task SpouseEndpointsBindCreateAndPreserveOrClearPartialUpdates()
+    {
+        await using var host = await TestHost.StartAsync();
+        var spouse = await Create(host.Client, "spouse");
+        var createPayload = Payload("account", null, false);
+        createPayload["spouseAccountId"] = spouse;
+        using var create = await host.Client.PostAsJsonAsync("/accounts", createPayload, TestContext.Current.CancellationToken);
+        var createBody = await create.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, create.StatusCode);
+        using var createdJson = JsonDocument.Parse(createBody);
+        var accountId = createdJson.RootElement.GetProperty("id").GetString()!;
+        Assert.Equal(spouse, createdJson.RootElement.GetProperty("spouseAccountId").GetString());
+
+        using var omittedUpdate = await host.Client.PutAsJsonAsync($"/accounts/{accountId}", new { dob = "01-01-2000" }, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, omittedUpdate.StatusCode);
+        using var omittedJson = JsonDocument.Parse(await omittedUpdate.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(spouse, omittedJson.RootElement.GetProperty("spouseAccountId").GetString());
+
+        using var clearUpdate = await host.Client.PutAsJsonAsync($"/accounts/{accountId}", new { dob = "01-01-2000", spouseAccountId = (string?)null }, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, clearUpdate.StatusCode);
+        using var clearedJson = JsonDocument.Parse(await clearUpdate.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.False(clearedJson.RootElement.TryGetProperty("spouseAccountId", out _));
+
+        var invalidPayload = Payload("invalid-spouse", null, false);
+        invalidPayload["spouseAccountId"] = "missing";
+        using var invalid = await host.Client.PostAsJsonAsync("/accounts", invalidPayload, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Contains("Spouse account does not exist", await invalid.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task SpouseReassignmentAndChildReciprocalAreVisibleOverHttp()
+    {
+        await using var host = await TestHost.StartAsync();
+        var parent = await Create(host.Client, "parent");
+        var child = await Create(host.Client, "child", parent, true);
+        var root = await Create(host.Client, "root");
+        var former = await Create(host.Client, "former");
+        var cancellation = TestContext.Current.CancellationToken;
+
+        using var first = await host.Client.PutAsJsonAsync($"/accounts/{root}", new { dob = "01-01-2000", spouseAccountId = former }, cancellation);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        using var assign = await host.Client.PutAsJsonAsync($"/accounts/{child}", new { dob = "01-01-2000", spouseAccountId = root }, cancellation);
+        Assert.Equal(HttpStatusCode.OK, assign.StatusCode);
+        using var rootGet = await host.Client.GetAsync($"/accounts/{root}", cancellation);
+        using var rootJson = JsonDocument.Parse(await rootGet.Content.ReadAsStringAsync(cancellation));
+        Assert.Equal(child, rootJson.RootElement.GetProperty("spouseAccountId").GetString());
+        using var accountsGet = await host.Client.GetAsync("/accounts", cancellation);
+        Assert.Equal(HttpStatusCode.OK, accountsGet.StatusCode);
+        using var accountsJson = JsonDocument.Parse(await accountsGet.Content.ReadAsStringAsync(cancellation));
+        Assert.Contains(accountsJson.RootElement.EnumerateArray(), account =>
+            account.GetProperty("id").GetString() == root && account.GetProperty("spouseAccountId").GetString() == child);
+        Assert.Contains(accountsJson.RootElement.EnumerateArray(), account =>
+            account.GetProperty("id").GetString() == child && account.GetProperty("spouseAccountId").GetString() == root);
+        using var formerGet = await host.Client.GetAsync($"/accounts/{former}", cancellation);
+        using var formerJson = JsonDocument.Parse(await formerGet.Content.ReadAsStringAsync(cancellation));
+        Assert.False(formerJson.RootElement.TryGetProperty("spouseAccountId", out _));
+        using var repeat = await host.Client.PutAsJsonAsync($"/accounts/{root}", new { dob = "01-01-2000", spouseAccountId = child }, cancellation);
+        Assert.Equal(HttpStatusCode.OK, repeat.StatusCode);
+        using var omitted = await host.Client.PutAsJsonAsync($"/accounts/{root}", new { dob = "01-01-2000" }, cancellation);
+        Assert.Equal(HttpStatusCode.OK, omitted.StatusCode);
+        using var omittedJson = JsonDocument.Parse(await omitted.Content.ReadAsStringAsync(cancellation));
+        Assert.Equal(child, omittedJson.RootElement.GetProperty("spouseAccountId").GetString());
+        using var clear = await host.Client.PutAsJsonAsync($"/accounts/{root}", new { dob = "01-01-2000", spouseAccountId = (string?)null }, cancellation);
+        Assert.Equal(HttpStatusCode.OK, clear.StatusCode);
+        using var childGet = await host.Client.GetAsync($"/accounts/{child}", cancellation);
+        using var childJson = JsonDocument.Parse(await childGet.Content.ReadAsStringAsync(cancellation));
+        Assert.False(childJson.RootElement.TryGetProperty("spouseAccountId", out _));
+    }
+
+    [Fact]
+    public async Task NonAdminsCannotSetOrClearSpousesButCanOmitSpouseFields()
+    {
+        await using var host = await TestHost.StartAsync();
+        var spouse = await Create(host.Client, "spouse");
+        var createPayload = Payload("account", null, false);
+        createPayload["spouseAccountId"] = spouse;
+        using var createAsAdmin = await host.Client.PostAsJsonAsync("/accounts", createPayload, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, createAsAdmin.StatusCode);
+        using var createdJson = JsonDocument.Parse(await createAsAdmin.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var accountId = createdJson.RootElement.GetProperty("id").GetString()!;
+
+        host.SetIdentity(accountId);
+
+        using var createWithoutSpouse = await host.Client.PostAsJsonAsync("/accounts", Payload("user-create-without-spouse", null, false), TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, createWithoutSpouse.StatusCode);
+
+        var unauthorizedCreatePayload = Payload("user-create-with-spouse", null, false);
+        unauthorizedCreatePayload["spouseAccountId"] = spouse;
+        using var rejectedCreate = await host.Client.PostAsJsonAsync("/accounts", unauthorizedCreatePayload, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, rejectedCreate.StatusCode);
+        using var createError = JsonDocument.Parse(await rejectedCreate.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("Unauthorized", createError.RootElement.GetProperty("message").GetString());
+
+        using var omittedUpdate = await host.Client.PutAsJsonAsync($"/accounts/{accountId}", new { dob = "01-01-2000" }, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, omittedUpdate.StatusCode);
+        using var omittedJson = JsonDocument.Parse(await omittedUpdate.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(spouse, omittedJson.RootElement.GetProperty("spouseAccountId").GetString());
+
+        using var rejectedAssignment = await host.Client.PutAsJsonAsync($"/accounts/{accountId}", new { dob = "01-01-2000", spouseAccountId = "another-id" }, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, rejectedAssignment.StatusCode);
+        using var assignmentError = JsonDocument.Parse(await rejectedAssignment.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("Unauthorized", assignmentError.RootElement.GetProperty("message").GetString());
+
+        using var rejectedClear = await host.Client.PutAsJsonAsync($"/accounts/{accountId}", new { dob = "01-01-2000", spouseAccountId = (string?)null }, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, rejectedClear.StatusCode);
+        using var clearError = JsonDocument.Parse(await rejectedClear.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("Unauthorized", clearError.RootElement.GetProperty("message").GetString());
+        using var unchanged = await host.Client.GetAsync($"/accounts/{accountId}", TestContext.Current.CancellationToken);
+        using var unchangedJson = JsonDocument.Parse(await unchanged.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(spouse, unchangedJson.RootElement.GetProperty("spouseAccountId").GetString());
+
+        host.SetIdentity("test-admin");
+        var retryAsAdmin = Payload("user-create-with-spouse", null, false);
+        retryAsAdmin["spouseAccountId"] = spouse;
+        using var allowedCreate = await host.Client.PostAsJsonAsync("/accounts", retryAsAdmin, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, allowedCreate.StatusCode);
+
+
+        using var get = await host.Client.GetAsync($"/accounts/{accountId}", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, get.StatusCode);
+        using var finalJson = JsonDocument.Parse(await get.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.False(finalJson.RootElement.TryGetProperty("spouseAccountId", out _));
+    }
+
+    [Fact]
+    public async Task SpouseReferencesPreventDeletingTheirTarget()
+    {
+        await using var host = await TestHost.StartAsync();
+        var target = await Create(host.Client, "spouse-target");
+        var payload = Payload("spouse-holder", null, false);
+        payload["spouseAccountId"] = target;
+        using var create = await host.Client.PostAsJsonAsync("/accounts", payload, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, create.StatusCode);
+
+        using var delete = await host.Client.DeleteAsync($"/accounts/{target}", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, delete.StatusCode);
+        Assert.Contains("Cannot delete an account referenced as a spouse", await delete.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        using var get = await host.Client.GetAsync($"/accounts/{target}", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, get.StatusCode);
+    }
+
+    [Fact]
     public async Task CreationReportsValidationErrorsAndHidesUnexpectedFailures()
     {
         await using var host = await TestHost.StartAsync();
@@ -247,6 +390,14 @@ public class ChildAccountHttpTests
             var account = db.Accounts.Find(id)!;
             account.Role = Role.Admin;
             db.SaveChanges();
+        }
+
+        public void SetIdentity(string id)
+        {
+            var jwt = new JwtSecurityToken(claims: new[] { new Claim("id", id) },
+                expires: DateTime.UtcNow.AddMinutes(10),
+                signingCredentials: new SigningCredentials(new SymmetricSecurityKey(Encoding.ASCII.GetBytes(Secret)), SecurityAlgorithms.HmacSha256));
+            Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", new JwtSecurityTokenHandler().WriteToken(jwt));
         }
 
         public async ValueTask DisposeAsync()

@@ -7,7 +7,7 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
-import { IgxGridComponent, IgxPaginatorComponent, SortingDirection } from 'igniteui-angular';
+import { IgxGridComponent, IgxPaginatorComponent, IgxSelectComponent, SortingDirection } from 'igniteui-angular';
 import { NEVER, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { IgniteAcceptTermsComponent, IgniteEmailAndDobComponent, IgniteFirstLastComponent, IgniteHonorificsComponent, IgniteMobileNumberComponent, IgnitePasswordComponent } from '../core/ignite-controls';
@@ -34,6 +34,7 @@ describe('Ignite workflows', () => {
     setTimeSlotsTasks: ReturnType<typeof vi.fn>;
     deleteTimeSlotsTasks: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
+    getAll: ReturnType<typeof vi.fn>;
     uploadAccountsFile: ReturnType<typeof vi.fn>;
     uploadTimeSlotsFile: ReturnType<typeof vi.fn>;
   };
@@ -53,6 +54,7 @@ describe('Ignite workflows', () => {
       setTimeSlotsTasks: vi.fn(() => of([slot])),
       deleteTimeSlotsTasks: vi.fn(() => of(null)),
       create: vi.fn(() => of({})),
+      getAll: vi.fn(() => of([])),
       uploadAccountsFile: vi.fn(() => of({})),
       uploadTimeSlotsFile: vi.fn(() => of({})),
     };
@@ -471,6 +473,41 @@ describe('Ignite workflows', () => {
     fixture.componentRef.setInput('parentAccountId', null);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.create-role-row igx-select')).toBeTruthy();
+  });
+
+  it('selects a top-level spouse when creating an account', async () => {
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    service.getAll.mockReturnValue(of([
+      { id: 'root', firstName: 'Sam', lastName: 'Jones', email: 'sam@example.com' },
+      { id: 'child', parentAccountId: 'root', firstName: 'Child', lastName: 'Jones', email: 'child@example.com' },
+    ]));
+    const fixture = TestBed.createComponent(IgniteCreateAccountComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const select = fixture.debugElement.queryAll(By.directive(IgxSelectComponent))
+      .find(item => item.nativeElement.querySelector('label')?.textContent?.trim() === 'Spouse')!.componentInstance as IgxSelectComponent;
+    expect(select.items.map(item => item.value)).toEqual(['', 'root']);
+    select.selectItem(select.items.find(item => item.value === 'root')!);
+    fixture.detectChanges();
+    expect(component.hasChanges()).toBe(true);
+    component.model.set({ title: 'Ms', firstName: 'Ada', lastName: 'Smith', email: 'ada@example.com', dob: '1990-02-12', phoneNumber: '', role: Role.User, password: 'secret1', confirmPassword: 'secret1' });
+    component.termsAccepted.set(true);
+    component.save();
+    expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ spouseAccountId: 'root' }));
+  });
+
+  it('reports and retries failure to load spouse choices', () => {
+    service.getAll.mockReturnValueOnce(throwError(() => new Error('network'))).mockReturnValueOnce(of([]));
+    const fixture = TestBed.createComponent(IgniteCreateAccountComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Unable to load accounts for the spouse list.');
+    expect((fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
+    fixture.componentInstance.loadAccounts();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.accountsError()).toBe('');
+    expect((fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('submits children with the User role even if the previous form role was Admin', () => {

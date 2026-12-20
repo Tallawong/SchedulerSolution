@@ -17,7 +17,25 @@
           @for (role of roles; track role) { <igx-select-item [value]="role" [text]="role">{{ role }}</igx-select-item> }
         </ng-container>
       </igx-select>
+      <div class="spouse-select-wrap">
+        <div class="spouse-select-measure" aria-hidden="true">
+          <span>No spouse</span>
+          @for (candidate of spouseAccounts(); track candidate.id) {
+            <span>{{ candidate.firstName }} {{ candidate.lastName }} ({{ candidate.email }})</span>
+          }
+        </div>
+        <igx-select type="border" class="role-select" formControlName="spouseAccountId">
+          <label igxLabel>Spouse</label>
+          <ng-container ngProjectAs="igx-select-item">
+            <igx-select-item value="" text="No spouse">No spouse</igx-select-item>
+            @for (candidate of spouseAccounts(); track candidate.id) {
+              <igx-select-item [value]="candidate.id" [text]="candidate.firstName + ' ' + candidate.lastName + ' (' + candidate.email + ')'">{{ candidate.firstName }} {{ candidate.lastName }} ({{ candidate.email }})</igx-select-item>
+            }
+          </ng-container>
+        </igx-select>
+      </div>
     </div>
+    <p>Changing a spouse updates both accounts and removes any previous spouse links.</p>
   </section>
   <section aria-labelledby="security-heading">
     <h3 id="security-heading">Access and security</h3>

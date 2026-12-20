@@ -322,6 +322,18 @@ describe('AccountService generated API wrapper', () => {
     expect(service.accountValue?.jwtToken).toBe(account.jwtToken);
   });
 
+  it('preserves an explicitly cleared spouse when the API omits null response properties', () => {
+    const account = login();
+    service.accountValue!.spouseAccountId = 'spouse-1';
+    let result: Account | undefined;
+    service.update(account.id, { spouseAccountId: null }).subscribe(updated => (result = updated));
+    const request = http.expectOne(`${apiUrl}/${account.id}`);
+    expect(request.request.body.spouseAccountId).toBeNull();
+    request.flush({ id: account.id });
+    expect(result?.spouseAccountId).toBeNull();
+    expect(service.accountValue?.spouseAccountId).toBeNull();
+  });
+
   it('logs out when the current account is deleted', () => {
     const account = login();
     service.delete(account.id).subscribe();

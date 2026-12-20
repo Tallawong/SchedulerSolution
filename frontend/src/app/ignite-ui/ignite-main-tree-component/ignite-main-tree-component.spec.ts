@@ -643,6 +643,18 @@ describe('MainTreeComponent', () => {
     expect(fixture.componentInstance.accounts()).toEqual(accounts);
   });
 
+  it('explains a spouse deletion conflict returned by the server', () => {
+    service.delete.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { message: 'Cannot delete an account referenced as a spouse' } })));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    fixture.componentInstance.confirmDelete();
+    fixture.componentInstance.deleteAccount();
+    expect(fixture.componentInstance.error()).toContain('Spouse field');
+    expect(fixture.componentInstance.accounts()).toEqual(accounts);
+  });
+
   it('switches an untouched child draft to another parent but protects an edited draft', () => {
     const fixture = TestBed.createComponent(MainTreeComponent);
     fixture.detectChanges();
@@ -1146,6 +1158,93 @@ describe('MainTreeComponent', () => {
     fixture.detectChanges();
     expect(input.value).toBe(Role.Admin);
     expect(tree.editor()!.form.dirty).toBe(false);
+  });
+
+  it('edits, discards and clears a spouse using only other top-level accounts', async () => {
+    const child = { ...accounts[0], id: 'child', parentAccountId: '1' };
+    service.getAll.mockReturnValue(of([accounts[0], accounts[1], child]));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.componentInstance.selectAccount({ ...accounts[0], spouseAccountId: '2' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const editor = fixture.componentInstance.editor()!;
+    const select = fixture.debugElement.queryAll(By.directive(IgxSelectComponent))[1].componentInstance as IgxSelectComponent;
+    expect(select.items.map(item => item.value)).toEqual(['', '2']);
+    expect(editor.form.controls.spouseAccountId.value).toBe('2');
+    expect(select.value).toBe('2');
+    expect(select.selectedItem?.value).toBe('2');
+    select.selectItem(select.items.find(item => item.value === '')!);
+    fixture.detectChanges();
+    expect(editor.form.controls.spouseAccountId.value).toBe('');
+    expect(editor.form.dirty).toBe(true);
+    fixture.componentInstance.accounts.set([...fixture.componentInstance.accounts()]);
+    fixture.detectChanges();
+    expect(editor.form.controls.spouseAccountId.value).toBe('');
+    expect(editor.form.dirty).toBe(true);
+    editor.discardChanges();
+    expect(editor.form.controls.spouseAccountId.value).toBe('2');
+    select.selectItem(select.items.find(item => item.value === '')!);
+    service.update.mockReturnValue(of({ ...accounts[0] }));
+    editor.save();
+    expect(service.update).toHaveBeenCalledWith('1', expect.objectContaining({ spouseAccountId: null }));
+    expect(editor.form.controls.spouseAccountId.value).toBe('');
+    expect(fixture.componentInstance.selectedAccount()?.spouseAccountId).toBeNull();
+  });
+
+  it('refreshes both sides after changing a spouse and protects the refresh', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    const refreshed = new Subject<Account[]>();
+    service.getAll.mockReturnValue(refreshed);
+    service.update.mockReturnValue(of({ ...accounts[0], spouseAccountId: '2' }));
+    component.editor()!.form.controls.spouseAccountId.setValue('2');
+    component.editor()!.save();
+    expect(component.panelBusy()).toBe(true);
+    component.selectAccount(accounts[1]);
+    expect(component.selectedAccount()?.id).toBe('1');
+    refreshed.next([{ ...accounts[0], spouseAccountId: '2' }, { ...accounts[1], spouseAccountId: '1' }]);
+    fixture.detectChanges();
+    expect(component.panelBusy()).toBe(false);
+    component.selectAccount(component.accounts().find(account => account.id === '2')!);
+    fixture.detectChanges();
+    expect(component.editor()!.form.controls.spouseAccountId.value).toBe('1');
+  });
+
+  it('reports a failed refresh after a spouse is saved', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    service.getAll.mockReturnValue(throwError(() => new Error('network')));
+    service.update.mockReturnValue(of({ ...accounts[0], spouseAccountId: '2' }));
+    fixture.componentInstance.editor()!.form.controls.spouseAccountId.setValue('2');
+    fixture.componentInstance.editor()!.save();
+    expect(fixture.componentInstance.error()).toContain('spouse relationships could not be refreshed');
+    expect(fixture.componentInstance.selectedAccount()?.spouseAccountId).toBe('2');
+  });
+
+  it('shows a reciprocal child spouse and preserves it when editing another field', async () => {
+    const child = { ...accounts[0], id: 'child', parentAccountId: '2', firstName: 'Child', spouseAccountId: '1' };
+    const root = { ...accounts[0], spouseAccountId: 'child' };
+    service.getAll.mockReturnValue(of([root, accounts[1], child]));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.selectAccount(root);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const editor = fixture.componentInstance.editor()!;
+    const select = fixture.debugElement.queryAll(By.directive(IgxSelectComponent))[1].componentInstance as IgxSelectComponent;
+    expect(select.items.map(item => item.value)).toEqual(['', '2', 'child']);
+    expect(editor.form.controls.spouseAccountId.value).toBe('child');
+    editor.form.controls.firstName.setValue('Updated');
+    service.update.mockReturnValue(of({ ...root, firstName: 'Updated' }));
+    editor.save();
+    expect(service.update.mock.calls[0][1]).not.toHaveProperty('spouseAccountId');
   });
 
   it('protects unsaved changes and saves using the existing date format', () => {

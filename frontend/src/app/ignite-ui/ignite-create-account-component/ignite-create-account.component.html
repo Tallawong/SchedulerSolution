@@ -14,14 +14,26 @@
          <igx-select type="border" [formField]="form.role"><label igxLabel>Role</label>@for (role of roles; track role) { <igx-select-item [value]="role" [text]="role">{{ role }}</igx-select-item> }</igx-select>
        </div>
      }
+     <div class="fields">
+       <igx-select type="border" [formControl]="spouseControl">
+         <label igxLabel>Spouse</label>
+         <igx-select-item value="" text="No spouse">No spouse</igx-select-item>
+         @for (account of spouseAccounts(); track account.id) {
+           <igx-select-item [value]="account.id" [text]="account.firstName + ' ' + account.lastName + ' (' + account.email + ')'">{{ account.firstName }} {{ account.lastName }} ({{ account.email }})</igx-select-item>
+         }
+       </igx-select>
+     </div>
+     <p>Choosing a spouse updates both accounts and removes any previous spouse link.</p>
      <app-ignite-password [model]="{ password: model().password, confirmPassword: model().confirmPassword }" (modelChange)="updatePassword($event)" />
    </fieldset>
    <fieldset class="create-confirmation" [disabled]="busy()">
      <app-ignite-accept-terms [model]="{ acceptTerms: termsAccepted() }" (modelChange)="termsAccepted.set($event.acceptTerms)" />
      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+     @if (accountsLoading()) { <p role="status">Loading accounts...</p> }
+     @if (accountsError()) { <p class="error" role="alert">{{ accountsError() }} <button type="button" (click)="loadAccounts()">Retry</button></p> }
      @if (busy()) { <p role="status">Creating account...</p> }
      <div class="task-actions">
-       <button igxButton="contained" class="task-submit" type="submit" [disabled]="busy()">Save Changes</button>
+       <button igxButton="contained" class="task-submit" type="submit" [disabled]="busy() || accountsLoading() || !!accountsError()">Save Changes</button>
        @if (embedded()) { <button igxButton="flat" type="button" [disabled]="busy()" (click)="cancelled.emit()">Discard</button> }
      </div>
    </fieldset>

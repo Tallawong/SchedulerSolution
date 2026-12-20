@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using WebApi.Entities;
 using System.Collections.Generic;
 using System;
+using System.Text.Json.Serialization;
 
 namespace WebApi.Models.Accounts
 {
@@ -13,10 +14,25 @@ namespace WebApi.Models.Accounts
         private string _email;
         private string _phoneNumber;
 
+        private string _spouseAccountId;
+        private bool _spouseAccountIdSpecified;
+
         public string Title { get; set; }
         public string FirstName { get; set; }
         public string LastName { get; set; }
 
+        public string SpouseAccountId
+        {
+            get => _spouseAccountId;
+            set
+            {
+                _spouseAccountId = value;
+                _spouseAccountIdSpecified = true;
+            }
+        }
+
+        [JsonIgnore]
+        public bool SpouseAccountIdSpecified => _spouseAccountIdSpecified;
 
         [Required]
         public string Dob { get; set; }

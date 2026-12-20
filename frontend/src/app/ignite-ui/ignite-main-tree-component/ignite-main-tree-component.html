@@ -332,6 +332,7 @@
         <app-ignite-create-account
           [embedded]="true"
           [parentAccountId]="createParent()?.id ?? null"
+          [accounts]="accounts()"
           (created)="accountCreated($event)"
           (cancelled)="discardCreateAccount()"
         />
@@ -359,7 +360,7 @@
         <div class="editor-tab-panel">
           @switch (panel()) {
             @case ('account') {
-              <app-ignite-account-edit [account]="account" (saved)="accountSaved($event)" />
+              <app-ignite-account-edit [account]="account" [accounts]="accounts()" (saved)="accountSaved($event)" />
             }
             @case ('functions') {
               @for (item of [account]; track item.id) {
