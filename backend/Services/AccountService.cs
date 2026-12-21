@@ -242,8 +242,8 @@ namespace WebApi.Services
                 try
                 {
                     // validate
-                    Account user = _context.Accounts.Include(x => x.RefreshTokens).SingleOrDefault(x => x.Email == model.Email && x.DOB == model.Dob);
-                    if (user != null)
+                    Account user;
+                    if (EmailExists(model.Email))
                     {
                         // send already registered error in email to prevent account enumeration
                         SendAlreadyRegisteredEmail(model.Email, origin).GetAwaiter().GetResult();
@@ -341,12 +341,17 @@ namespace WebApi.Services
                 try
                 {
                     // validate
-                    if (_context.Accounts.Any(x => x.Email == model.Email && x.DOB == model.Dob))
-                        throw new AppException($"User with Email '{model.Email}' DOB: '{model.Dob}' is already registered");
                     if (model.ParentAccountId != null && !_context.Accounts.Any(x => x.Id == model.ParentAccountId))
                         throw new AppException("Parent account does not exist");
                     if (model.SpouseAccountId != null)
-                        ValidateSpouseAccount(model.SpouseAccountId);
+                    {
+                        var spouseError = ValidateSpouseAccount(model.SpouseAccountId);
+                        if (spouseError != null)
+                            throw new AppException(spouseError);
+                    }
+                    var duplicateError = ValidateAccountEmail(model.Email, model.Dob, parentId: model.ParentAccountId, spouseId: model.SpouseAccountId);
+                    if (duplicateError != null)
+                        throw new AppException(duplicateError);
 
                     // map model to new account object
                     var account = _mapper.Map<Account>(model);
@@ -391,7 +396,7 @@ namespace WebApi.Services
             }
         }
 
-        public AccountResponse Update(string id, AccountRequest model)
+        public AccountUpdateResult Update(string id, AccountRequest model)
         {
             log.LogInformation("Update before locking"); ;
             semaphoreObject.Wait();
@@ -403,12 +408,35 @@ namespace WebApi.Services
             {
                 try
                 {
-                    var account = getAccount(id);
-                    // validate
+                    var account = _context.Accounts.Include(x => x.RefreshTokens).Include(x => x.Schedules)
+                        .Include(x => x.UserFunctions).SingleOrDefault(x => x.Id == id);
+                    if (account == null)
+                    {
+                        transaction.Rollback();
+                        return AccountUpdateResult.NotFound("Account not found");
+                    }
                     if (model.SpouseAccountIdSpecified && model.SpouseAccountId != null)
-                        ValidateSpouseAccount(model.SpouseAccountId, account.Id, account.SpouseAccountId);
-                    if (account.Email != model.Email && _context.Accounts.Any(x => x.Email == model.Email && x.DOB == model.Dob))
-                        throw new AppException($"Email '{model.Email}' is already taken");
+                    {
+                        var spouseError = ValidateSpouseAccount(model.SpouseAccountId, account.Id, account.SpouseAccountId);
+                        if (spouseError != null)
+                        {
+                            transaction.Rollback();
+                            return AccountUpdateResult.ValidationError(spouseError);
+                        }
+                    }
+                    var email = model.Email ?? account.Email;
+                    var dob = model.Dob ?? account.DOB;
+                    if (account.Email != email || account.DOB != dob)
+                    {
+                        var spouseId = model.SpouseAccountIdSpecified ? model.SpouseAccountId : account.SpouseAccountId;
+                        var duplicateError = ValidateAccountEmail(email, dob, account.Id, account.ParentAccountId, spouseId,
+                            checkSharing: !string.Equals(account.Email, email, StringComparison.OrdinalIgnoreCase));
+                        if (duplicateError != null)
+                        {
+                            transaction.Rollback();
+                            return AccountUpdateResult.ValidationError(duplicateError);
+                        }
+                    }
 
                     // hash password if it was entered
                     if (!string.IsNullOrEmpty(model.Password))
@@ -419,23 +447,22 @@ namespace WebApi.Services
                         SetSpouse(account, model.SpouseAccountId);
 
                     account.Updated = DateTime.UtcNow;
-                    //_context.Accounts.Update(account);
-                    //_context.SaveChanges();
                     var result = _userManager.UpdateAsync(account).GetAwaiter().GetResult();
                     if (!result.Succeeded)
-                        throw new AppException(string.Join("; ", result.Errors.Select(error => error.Description)));
+                    {
+                        transaction.Rollback();
+                        _context.ChangeTracker.Clear();
+                        return AccountUpdateResult.ValidationError(string.Join("; ", result.Errors.Select(error => error.Description)));
+                    }
 
                     AccountResponse response = _mapper.Map<AccountResponse>(account);
 
                     transaction.Commit();
-                    return response;
+                    return AccountUpdateResult.Success(response);
                 }
-                catch (Exception ex)
+                catch
                 {
                     transaction.Rollback();
-                    Console.WriteLine(Thread.CurrentThread.Name + "Error occurred.");
-                    log.LogError(ex, Thread.CurrentThread.Name + "Error occurred in Update:");
-                    ExceptionDispatchInfo.Throw(ex);
                     throw;
                 }
                 finally
@@ -444,6 +471,27 @@ namespace WebApi.Services
                     log.LogInformation("Update after locking"); ;
                 }
             }
+        }
+
+        private bool EmailExists(string email, string excludedAccountId = null)
+        {
+            var normalizedEmail = email.ToUpperInvariant();
+            return _context.Accounts.Any(x => x.Id != excludedAccountId && x.Email != null && x.Email.ToUpper() == normalizedEmail);
+        }
+
+        private const string EmailSharingError = "This email is already in use. You may only share an email with your spouse or direct parent.";
+
+        private string ValidateAccountEmail(string email, string dob, string excludedAccountId = null,
+            string parentId = null, string spouseId = null, bool checkSharing = true)
+        {
+            if (string.IsNullOrEmpty(email)) return null;
+            var normalizedEmail = email.ToUpperInvariant();
+            var matches = _context.Accounts.Where(x => x.Id != excludedAccountId && x.Email != null && x.Email.ToUpper() == normalizedEmail);
+            if (matches.Any(x => x.DOB == dob))
+                return "Another account already uses this email and date of birth. Accounts sharing an email must have different dates of birth. Please check the date of birth entered.";
+            if (checkSharing && matches.Any() && !matches.Any(x => x.Id == parentId || x.Id == spouseId))
+                return EmailSharingError;
+            return null;
         }
 
         public void VerifyEmail(VerifyEmailRequest model)
@@ -1444,15 +1492,16 @@ namespace WebApi.Services
             }
         }
 
-        private void ValidateSpouseAccount(string spouseId, string accountId = null, string existingSpouseId = null)
+        private string ValidateSpouseAccount(string spouseId, string accountId = null, string existingSpouseId = null)
         {
             var spouse = _context.Accounts.SingleOrDefault(account => account.Id == spouseId);
             if (spouse == null)
-                throw new AppException("Spouse account does not exist");
+                return "Spouse account does not exist";
             if (spouse.Id == accountId)
-                throw new AppException("An account cannot be its own spouse");
+                return "An account cannot be its own spouse";
             if (spouse.ParentAccountId != null && spouse.Id != existingSpouseId)
-                throw new AppException("Spouse account must be a top-level account");
+                return "Spouse account must be a top-level account";
+            return null;
         }
 
         private void SetSpouse(Account account, string spouseId)
@@ -1733,6 +1782,7 @@ namespace WebApi.Services
         {
             try
             {
+                ValidateImportedEmails(path);
                 var accounts = _context.Accounts;
                 foreach (var account in accounts)
                 {
@@ -2333,7 +2383,7 @@ namespace WebApi.Services
                     {
                         var account = await _context.Accounts
                             .Include(x => x.RefreshTokens)
-                            .SingleOrDefaultAsync(x => x.Email == model.Email);
+                            .SingleOrDefaultAsync(x => x.Email == model.Email && x.DOB == model.Dob);
 
                         if (account == null)
                             throw new AppException("Account not found");
@@ -2864,6 +2914,43 @@ namespace WebApi.Services
             }
         }
 
+        private void ValidateImportedEmails(string path)
+        {
+            var worksheet = new Workbook(path).Worksheets[0];
+            var identities = _context.Accounts.Where(account => account.Role == Role.Admin && account.Email != null)
+                .Select(account => new { account.Email, account.DOB }).ToList()
+                .Select(account => (Email: account.Email, Dob: account.DOB)).ToList();
+
+            for (int row = 0; row <= worksheet.Cells.MaxDataRow; row++)
+            {
+                string email;
+                string dob;
+                try
+                {
+                    email = ((string)worksheet.Cells[row, 3].Value)?.Trim();
+                    _ = new MailAddress(email);
+                }
+                catch (Exception ex) when (ex is ArgumentException || ex is FormatException || ex is InvalidCastException)
+                {
+                    throw new AppException($"Email is in wrong format at row {row + 1}");
+                }
+                try
+                {
+                    dob = ((DateTime)worksheet.Cells[row, 5].Value).ToString(ConstantsDefined.DateFormat, System.Globalization.CultureInfo.InvariantCulture);
+                }
+                catch (Exception ex) when (ex is InvalidCastException || ex is NullReferenceException)
+                {
+                    throw new AppException($"DOB is in wrong format at row {row + 1}");
+                }
+
+                if (identities.Any(identity => identity.Email == email && identity.Dob == dob))
+                    continue;
+                if (identities.Any(identity => string.Equals(identity.Email, email, StringComparison.OrdinalIgnoreCase)))
+                    throw new AppException($"Row {row + 1}: {EmailSharingError}");
+                identities.Add((email, dob));
+            }
+        }
+
         private void PopulateUsers(string path)
         {
             //Creates workbook
@@ -2917,6 +3004,9 @@ namespace WebApi.Services
                         // Validate
                         if (account == null)
                         {
+                            var duplicateError = ValidateAccountEmail(request.Email, request.Dob);
+                            if (duplicateError != null)
+                                throw new AppException($"Row {row + 1}: {duplicateError}");
                             // Account does not exist yet - create one
                             // map model to new account object
                             account = _mapper.Map<Account>(request);

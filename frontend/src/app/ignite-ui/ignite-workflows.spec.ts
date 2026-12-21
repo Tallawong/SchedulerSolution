@@ -554,7 +554,7 @@ describe('Ignite workflows', () => {
   });
 
   it.each([
-    [400, "User with this email and date of birth is already registered", "User with this email and date of birth is already registered"],
+    [400, 'Another account already uses this email and date of birth. Accounts sharing an email must have different dates of birth. Please check the date of birth entered.', 'Another account already uses this email and date of birth. Accounts sharing an email must have different dates of birth. Please check the date of birth entered.'],
     [400, { message: 'Parent account does not exist' }, 'Parent account does not exist'],
     [400, { errors: { Email: ['Invalid email'] } }, 'Email: Invalid email'],
     [400, {}, 'Unable to create the account.'],

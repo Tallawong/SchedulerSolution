@@ -10,6 +10,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Backend.Interfaces;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -83,6 +84,223 @@ public class ChildAccountHttpTests
         Assert.Equal(HttpStatusCode.OK, rootStillPresent.StatusCode);
         using var unrelatedStillPresent = await host.Client.GetAsync($"/accounts/{nullRoot}", cancellation);
         Assert.Equal(HttpStatusCode.OK, unrelatedStillPresent.StatusCode);
+    }
+
+    [Fact]
+    public async Task FamilyMembersCanShareAnEmailWithDifferentDatesOfBirth()
+    {
+        await using var host = await TestHost.StartAsync();
+        var parent = await Create(host.Client, "family");
+        var cancellation = TestContext.Current.CancellationToken;
+        var spousePayload = Payload("spouse", null, false);
+        spousePayload["email"] = "family@example.test";
+        spousePayload["dob"] = "02-01-2000";
+        spousePayload["spouseAccountId"] = parent;
+        using var spouse = await host.Client.PostAsJsonAsync("/accounts", spousePayload, cancellation);
+        Assert.Equal(HttpStatusCode.OK, spouse.StatusCode);
+        using var spouseJson = JsonDocument.Parse(await spouse.Content.ReadAsStringAsync(cancellation));
+        Assert.Equal(parent, spouseJson.RootElement.GetProperty("spouseAccountId").GetString());
+
+        var childPayload = Payload("child", parent, true);
+        childPayload["email"] = "family@example.test";
+        childPayload["dob"] = "03-01-2000";
+        using var child = await host.Client.PostAsJsonAsync("/accounts", childPayload, cancellation);
+        Assert.Equal(HttpStatusCode.OK, child.StatusCode);
+        using var childJson = JsonDocument.Parse(await child.Content.ReadAsStringAsync(cancellation));
+        Assert.Equal(parent, childJson.RootElement.GetProperty("parentAccountId").GetString());
+        Assert.Equal("family@example.test", childJson.RootElement.GetProperty("email").GetString());
+
+        var siblingPayload = Payload("sibling", parent, true);
+        siblingPayload["email"] = "FAMILY@example.test";
+        siblingPayload["dob"] = "04-01-2000";
+        using var sibling = await host.Client.PostAsJsonAsync("/accounts", siblingPayload, cancellation);
+        Assert.Equal(HttpStatusCode.OK, sibling.StatusCode);
+
+        var unrelatedPayload = Payload("unrelated", null, false);
+        unrelatedPayload["email"] = "FAMILY@example.test";
+        unrelatedPayload["dob"] = "05-01-2000";
+        using var unrelated = await host.Client.PostAsJsonAsync("/accounts", unrelatedPayload, cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, unrelated.StatusCode);
+        Assert.Contains("spouse or direct parent", await unrelated.Content.ReadAsStringAsync(cancellation));
+
+        var other = await Create(host.Client, "other-family");
+        using var rejectedUpdate = await host.Client.PutAsJsonAsync($"/accounts/{other}", new { email = "family@example.test", dob = "05-01-2000" }, cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, rejectedUpdate.StatusCode);
+        using var linkedUpdate = await host.Client.PutAsJsonAsync($"/accounts/{other}", new { email = "family@example.test", dob = "05-01-2000", spouseAccountId = parent }, cancellation);
+        Assert.Equal(HttpStatusCode.OK, linkedUpdate.StatusCode);
+    }
+
+    [Fact]
+    public async Task EmailSharingUsesDirectParentAndProspectiveSpouseWithoutChangingRejectedUpdates()
+    {
+        await using var host = await TestHost.StartAsync();
+        var grandparent = await Create(host.Client, "grandparent");
+        var parent = await Create(host.Client, "direct-parent", grandparent, true);
+        var child = await Create(host.Client, "grandchild", parent, true);
+        var cancellation = TestContext.Current.CancellationToken;
+
+        using var rejectedGrandparent = await host.Client.PutAsJsonAsync($"/accounts/{child}",
+            new { email = "grandparent@example.test", dob = "02-01-2000" }, cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, rejectedGrandparent.StatusCode);
+        var grandchildPayload = Payload("another-grandchild", parent, true);
+        grandchildPayload["email"] = "grandparent@example.test";
+        grandchildPayload["dob"] = "03-01-2000";
+        using var rejectedGrandchild = await host.Client.PostAsJsonAsync("/accounts", grandchildPayload, cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, rejectedGrandchild.StatusCode);
+
+        using var duplicateParentDob = await host.Client.PutAsJsonAsync($"/accounts/{child}",
+            new { email = "direct-parent@example.test", dob = "01-01-2000" }, cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, duplicateParentDob.StatusCode);
+        using var duplicateParentError = JsonDocument.Parse(await duplicateParentDob.Content.ReadAsStringAsync(cancellation));
+        Assert.Equal("Another account already uses this email and date of birth. Accounts sharing an email must have different dates of birth. Please check the date of birth entered.", duplicateParentError.RootElement.GetProperty("message").GetString());
+        using var parentEmail = await host.Client.PutAsJsonAsync($"/accounts/{child}",
+            new { email = "direct-parent@example.test", dob = "02-01-2000" }, cancellation);
+        Assert.Equal(HttpStatusCode.OK, parentEmail.StatusCode);
+
+        var spouse = await Create(host.Client, "original-spouse");
+        var accountPayload = Payload("spouse-owner", null, false);
+        accountPayload["spouseAccountId"] = spouse;
+        using var created = await host.Client.PostAsJsonAsync("/accounts", accountPayload, cancellation);
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        using var createdJson = JsonDocument.Parse(await created.Content.ReadAsStringAsync(cancellation));
+        var account = createdJson.RootElement.GetProperty("id").GetString()!;
+        using var rejectedClear = await host.Client.PutAsJsonAsync($"/accounts/{account}",
+            new { email = "original-spouse@example.test", dob = "02-01-2000", spouseAccountId = (string?)null }, cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, rejectedClear.StatusCode);
+        using var after = await host.Client.GetAsync($"/accounts/{account}", cancellation);
+        using var afterJson = JsonDocument.Parse(await after.Content.ReadAsStringAsync(cancellation));
+        Assert.Equal("spouse-owner@example.test", afterJson.RootElement.GetProperty("email").GetString());
+        Assert.Equal(spouse, afterJson.RootElement.GetProperty("spouseAccountId").GetString());
+        using var spouseAfter = await host.Client.GetAsync($"/accounts/{spouse}", cancellation);
+        using var spouseJson = JsonDocument.Parse(await spouseAfter.Content.ReadAsStringAsync(cancellation));
+        Assert.Equal(account, spouseJson.RootElement.GetProperty("spouseAccountId").GetString());
+    }
+
+    [Fact]
+    public async Task LegacySharedOrMissingEmailsDoNotBlockUnrelatedUpdates()
+    {
+        await using var host = await TestHost.StartAsync();
+        await Create(host.Client, "legacy-owner");
+        var other = await Create(host.Client, "legacy-other");
+        host.SetEmail(other, "legacy-owner@example.test");
+        var cancellation = TestContext.Current.CancellationToken;
+        using var update = await host.Client.PutAsJsonAsync($"/accounts/{other}",
+            new { firstName = "Changed", dob = "02-01-2000" }, cancellation);
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        host.SetEmail(other, null);
+        using var missingEmailUpdate = await host.Client.PutAsJsonAsync($"/accounts/{other}",
+            new { firstName = "Changed again", dob = "03-01-2000" }, cancellation);
+        Assert.Equal(HttpStatusCode.OK, missingEmailUpdate.StatusCode);
+    }
+
+    [Fact]
+    public async Task DuplicateEmailAndDateOfBirthUpdateReturnsHelpfulErrorAndKeepsAccountUnchanged()
+    {
+        await using var host = await TestHost.StartAsync();
+        var existingId = await Create(host.Client, "existing");
+        var accountId = await Create(host.Client, "other");
+        var cancellation = TestContext.Current.CancellationToken;
+
+        using var duplicateCreate = await host.Client.PostAsJsonAsync("/accounts", Payload("existing", null, false), cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, duplicateCreate.StatusCode);
+        var expectedMessage = "Another account already uses this email and date of birth. Accounts sharing an email must have different dates of birth. Please check the date of birth entered.";
+        Assert.Contains(expectedMessage, await duplicateCreate.Content.ReadAsStringAsync(cancellation));
+
+        using var update = await host.Client.PutAsJsonAsync($"/accounts/{accountId}",
+            new { email = "existing@example.test", dob = "01-01-2000" }, cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
+        using var error = JsonDocument.Parse(await update.Content.ReadAsStringAsync(cancellation));
+        Assert.Equal(expectedMessage, error.RootElement.GetProperty("message").GetString());
+
+        using var get = await host.Client.GetAsync($"/accounts/{accountId}", cancellation);
+        Assert.Equal(HttpStatusCode.OK, get.StatusCode);
+        using var account = JsonDocument.Parse(await get.Content.ReadAsStringAsync(cancellation));
+        Assert.Equal("other@example.test", account.RootElement.GetProperty("email").GetString());
+
+        using var differentDob = await host.Client.PutAsJsonAsync($"/accounts/{accountId}",
+            new { email = "existing@example.test", dob = "02-01-2000", spouseAccountId = existingId }, cancellation);
+        Assert.Equal(HttpStatusCode.OK, differentDob.StatusCode);
+
+        using var unchanged = await host.Client.PutAsJsonAsync($"/accounts/{accountId}",
+            new { dob = "02-01-2000", firstName = "Changed" }, cancellation);
+        Assert.Equal(HttpStatusCode.OK, unchanged.StatusCode);
+
+        using var duplicateDob = await host.Client.PutAsJsonAsync($"/accounts/{accountId}",
+            new { dob = "01-01-2000" }, cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, duplicateDob.StatusCode);
+        using var dobError = JsonDocument.Parse(await duplicateDob.Content.ReadAsStringAsync(cancellation));
+        Assert.Equal(expectedMessage, dobError.RootElement.GetProperty("message").GetString());
+
+        using var after = await host.Client.GetAsync($"/accounts/{accountId}", cancellation);
+        using var afterJson = JsonDocument.Parse(await after.Content.ReadAsStringAsync(cancellation));
+        Assert.Equal("02-01-2000", afterJson.RootElement.GetProperty("dob").GetString());
+        Assert.Equal("existing@example.test", afterJson.RootElement.GetProperty("email").GetString());
+    }
+
+    [Fact]
+    public async Task UpdateReportsExpectedFailuresAndHidesUnexpectedFailures()
+    {
+        await using var host = await TestHost.StartAsync();
+        var account = await Create(host.Client, "update-account");
+        var spouse = await Create(host.Client, "update-spouse");
+        var cancellation = TestContext.Current.CancellationToken;
+
+        using var missing = await host.Client.PutAsJsonAsync("/accounts/missing", new { dob = "01-01-2000" }, cancellation);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        using var missingJson = JsonDocument.Parse(await missing.Content.ReadAsStringAsync(cancellation));
+        Assert.Equal("Account not found", missingJson.RootElement.GetProperty("message").GetString());
+
+        using var invalidSpouse = await host.Client.PutAsJsonAsync($"/accounts/{account}", new { dob = "01-01-2000", spouseAccountId = "missing" }, cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidSpouse.StatusCode);
+        using var spouseJson = JsonDocument.Parse(await invalidSpouse.Content.ReadAsStringAsync(cancellation));
+        Assert.Equal("Spouse account does not exist", spouseJson.RootElement.GetProperty("message").GetString());
+
+        host.InvalidateUserName(account);
+        using var identityFailure = await host.Client.PutAsJsonAsync($"/accounts/{account}", new { dob = "01-01-2000", spouseAccountId = spouse }, cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, identityFailure.StatusCode);
+        using var identityJson = JsonDocument.Parse(await identityFailure.Content.ReadAsStringAsync(cancellation));
+        Assert.Contains("username", identityJson.RootElement.GetProperty("message").GetString()!, StringComparison.OrdinalIgnoreCase);
+        using var spouseGet = await host.Client.GetAsync($"/accounts/{spouse}", cancellation);
+        using var spouseAfter = JsonDocument.Parse(await spouseGet.Content.ReadAsStringAsync(cancellation));
+        Assert.False(spouseAfter.RootElement.TryGetProperty("spouseAccountId", out _));
+
+        host.GuardInterceptor.FailNextCreate = true;
+        using var failure = await host.Client.PutAsJsonAsync($"/accounts/{account}", new { dob = "02-01-2000" }, cancellation);
+        Assert.Equal(HttpStatusCode.InternalServerError, failure.StatusCode);
+        using var failureJson = JsonDocument.Parse(await failure.Content.ReadAsStringAsync(cancellation));
+        Assert.Equal("Unable to update the account.", failureJson.RootElement.GetProperty("message").GetString());
+        Assert.DoesNotContain("sensitive database failure", failureJson.RootElement.ToString());
+        Assert.False(host.GuardInterceptor.FailNextCreate);
+    }
+
+    [Fact]
+    public async Task MfaVerificationSelectsTheAccountWithMatchingEmailAndDob()
+    {
+        await using var host = await TestHost.StartAsync();
+        var firstId = await Create(host.Client, "shared");
+        var payload = Payload("second", null, false);
+        payload["email"] = "shared@example.test";
+        payload["dob"] = "02-01-2000";
+        payload["spouseAccountId"] = firstId;
+        var cancellation = TestContext.Current.CancellationToken;
+        using var created = await host.Client.PostAsJsonAsync("/accounts", payload, cancellation);
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        using var createdJson = JsonDocument.Parse(await created.Content.ReadAsStringAsync(cancellation));
+        var secondId = createdJson.RootElement.GetProperty("id").GetString()!;
+        Assert.NotEqual(firstId, secondId);
+        var code = await host.GenerateMfaCode(secondId);
+
+        using var missingDob = await host.Client.PostAsJsonAsync("/accounts/verify-mfa",
+            new { email = "shared@example.test", mfaCode = code }, cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, missingDob.StatusCode);
+        using var wrongDob = await host.Client.PostAsJsonAsync("/accounts/verify-mfa",
+            new { email = "shared@example.test", dob = "01-01-2000", mfaCode = code }, cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, wrongDob.StatusCode);
+        using var verified = await host.Client.PostAsJsonAsync("/accounts/verify-mfa",
+            new { email = "shared@example.test", dob = "02-01-2000", mfaCode = code }, cancellation);
+        Assert.Equal(HttpStatusCode.OK, verified.StatusCode);
+        using var response = JsonDocument.Parse(await verified.Content.ReadAsStringAsync(cancellation));
+        Assert.Equal(secondId, response.RootElement.GetProperty("id").GetString());
     }
 
     [Fact]
@@ -237,7 +455,7 @@ public class ChildAccountHttpTests
 
         using var duplicate = await host.Client.PostAsJsonAsync("/accounts", Payload("duplicate", null, false), cancellation);
         Assert.Equal(HttpStatusCode.BadRequest, duplicate.StatusCode);
-        Assert.Contains("is already registered", await duplicate.Content.ReadAsStringAsync(cancellation));
+        Assert.Contains("already uses this email and date of birth", await duplicate.Content.ReadAsStringAsync(cancellation));
 
         host.GuardInterceptor.FailNextCreate = true;
         using var failure = await host.Client.PostAsJsonAsync("/accounts", Payload("other", null, false), cancellation);
@@ -373,6 +591,28 @@ public class ChildAccountHttpTests
                 await connection.DisposeAsync();
                 throw;
             }
+        }
+
+        public async Task<string> GenerateMfaCode(string id)
+        {
+            using var scope = _host.Services.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<IMfaService>().GenerateMfaCodeAsync(id);
+        }
+
+        public void InvalidateUserName(string id)
+        {
+            using var scope = _host.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<DataContext>();
+            db.Accounts.Find(id)!.UserName = null!;
+            db.SaveChanges();
+        }
+
+        public void SetEmail(string id, string? email)
+        {
+            using var scope = _host.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<DataContext>();
+            db.Accounts.Find(id)!.Email = email;
+            db.SaveChanges();
         }
 
         public void AddUnrelatedReference(string id)

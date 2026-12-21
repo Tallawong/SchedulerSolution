@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { email, form, FormField, minLength, required, validate } from '@angular/forms/signals';
@@ -6,6 +7,7 @@ import { Observable } from 'rxjs';
 import { first } from 'rxjs/operators';
 import { Constants } from '../../core/helpers/constants';
 import { toDateTime } from '../../core/helpers/date-time';
+import { getErrorMessage } from '../../core/helpers/error-message';
 import { Account, Role } from '../../entities';
 import { AccountService, AlertService } from '../../services';
 
@@ -127,9 +129,11 @@ export class ManualRegistrationComponent implements OnInit {
           this.successMessage.set('Account updated successfully.');
         }
       },
-      error: (error) => {
+      error: (error: unknown) => {
         this.loading.set(false);
-        this.errorMessage.set('Unable to save the account.');
+        this.errorMessage.set(error instanceof HttpErrorResponse
+          ? getErrorMessage(error, 'Unable to save the account.')
+          : 'Unable to save the account.');
         this.alertService.error(error);
       },
     });

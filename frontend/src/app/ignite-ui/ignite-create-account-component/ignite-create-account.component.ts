@@ -106,7 +106,8 @@ export class IgniteCreateAccountComponent implements OnInit {
     this.busy.set(true);
     this.service.create({ ...values, spouseAccountId: this.spouseId() || null, dob: toDateTime(values.dob).toFormat(Constants.dateFormat), ...(parentAccountId ? { parentAccountId } : {}) }).pipe(first(), finalize(() => this.busy.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (account) => {
-        if (this.embedded()) this.created.emit({ id: account.id ?? null, spouseAccountId: this.spouseId() || null, title: account.title ?? values.title, firstName: account.firstName ?? values.firstName, lastName: account.lastName ?? values.lastName, email: account.email ?? values.email, dob: account.dob ?? toDateTime(values.dob).toFormat(Constants.dateFormat), phoneNumber: account.phoneNumber ?? values.phoneNumber, role: values.role });
+        const savedParentId = 'parentAccountId' in account && typeof account.parentAccountId === 'string' ? account.parentAccountId : null;
+        if (this.embedded()) this.created.emit({ id: account.id ?? null, parentAccountId: savedParentId, spouseAccountId: this.spouseId() || null, title: account.title ?? values.title, firstName: account.firstName ?? values.firstName, lastName: account.lastName ?? values.lastName, email: account.email ?? values.email, dob: account.dob ?? toDateTime(values.dob).toFormat(Constants.dateFormat), phoneNumber: account.phoneNumber ?? values.phoneNumber, role: values.role });
         else void this.router.navigate(['/accounts/tree']);
       },
       error: (error: unknown) => this.error.set(getErrorMessage(error, 'Unable to create the account.')),

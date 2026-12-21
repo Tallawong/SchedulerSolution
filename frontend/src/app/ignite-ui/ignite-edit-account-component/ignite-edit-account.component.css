@@ -4,11 +4,10 @@ p { margin: 0 0 8px; }
 section { margin-top: 8px; }
 .paired-fields { display: grid; gap: 8px; min-width: 0; margin: 0 0 8px; padding: 0; border: 0; }
 .role-row { display: flex; flex-wrap: wrap; gap: 16px; }
-.role-row > .role-select { flex: 0 1 12rem; }
-.spouse-select-wrap { display: grid; grid-template-columns: minmax(0, 1fr); flex: 0 1 max-content; min-width: min(100%, 12rem); max-width: 100%; }
-.spouse-select-wrap > * { grid-area: 1 / 1; }
-.spouse-select-measure { display: grid; visibility: hidden; overflow: hidden; font-family: var(--ig-font-family, inherit); font-size: 1rem; }
-.spouse-select-measure span { grid-area: 1 / 1; width: max-content; padding-inline: 8px 6rem; white-space: nowrap; }
+.role-row > .role-select { flex: 0 0 8rem; max-width: 100%; }
+.spouse-controls { box-sizing: border-box; display: flex; flex: 1 1 20rem; flex-wrap: wrap; gap: 8px; min-width: 0; padding: 4px; border: 1px solid #b9c9d8; border-radius: 8px; background: #f3f8fc; }
+.spouse-select-wrap { flex: 1 1 10rem; min-width: min(100%, 10rem); max-width: 100%; }
+.spouse-filter { flex: 1 1 10rem; min-width: min(100%, 10rem); max-width: 100%; }
 :host .role-select { display: block; min-width: 0; width: 100%; }
 :host ::ng-deep .role-select igx-input-group.input-group { display: grid; width: 100%; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }

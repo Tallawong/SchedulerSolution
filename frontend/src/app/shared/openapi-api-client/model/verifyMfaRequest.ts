@@ -10,5 +10,6 @@
 
 export interface VerifyMfaRequest {
   email: string | null;
+  dob: string | null;
   mfaCode: string | null;
 }

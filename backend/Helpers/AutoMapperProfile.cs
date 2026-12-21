@@ -20,11 +20,12 @@ namespace WebApi.Helpers
                 .IncludeBase<Account, AuthenticateResponse>();
 
             CreateMap<RegisterRequest, Account>()
-                .ForMember(dest => dest.UserName, opt => opt.MapFrom(src => src.Email));
+                .ForMember(dest => dest.UserName, opt => opt.Ignore())
+                .AfterMap((src, dest) => dest.UserName = dest.Id);
 
             CreateMap<CreateRequest, Account>()
-                .ForMember(dest => dest.UserName, opt => opt.MapFrom(src => src.Email + src.Dob.ToString().Replace('/', '_').Replace(':', '_').Replace(' ', '_')
-                ));
+                .ForMember(dest => dest.UserName, opt => opt.Ignore())
+                .AfterMap((src, dest) => dest.UserName = dest.Id);
 
             CreateMap<UpdateScheduleRequest, Schedule>();
 

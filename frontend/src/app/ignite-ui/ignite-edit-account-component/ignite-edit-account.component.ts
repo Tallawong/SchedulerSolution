@@ -1,10 +1,12 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnChanges, SimpleChanges, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
-import { IgxButtonDirective, IgxLabelDirective, IgxSelectComponent, IgxSelectItemComponent } from 'igniteui-angular';
+import { IgxButtonDirective, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxSelectComponent, IgxSelectItemComponent } from 'igniteui-angular';
 import { first } from 'rxjs';
 import { Constants } from '../../core/helpers/constants';
 import { toDateTime } from '../../core/helpers/date-time';
+import { getErrorMessage } from '../../core/helpers/error-message';
 import { Account, Role } from '../../entities';
 import { AccountService } from '../../services';
 import { FirstLast } from '../../core/controls/first-last/first-last.model';
@@ -22,7 +24,7 @@ function passwordsMatch(control: AbstractControl): ValidationErrors | null {
 
 @Component({
   selector: 'app-ignite-account-edit',
-  imports: [ReactiveFormsModule, IgxButtonDirective, IgxLabelDirective, IgxSelectComponent, IgxSelectItemComponent, IgniteFirstLastComponent, IgniteEmailAndDobComponent, IgnitePasswordComponent, IgniteTitlePhone],
+  imports: [ReactiveFormsModule, IgxButtonDirective, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxSelectComponent, IgxSelectItemComponent, IgniteFirstLastComponent, IgniteEmailAndDobComponent, IgnitePasswordComponent, IgniteTitlePhone],
   templateUrl: './ignite-edit-account.component.html',
   styleUrl: './ignite-edit-account.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,6 +39,15 @@ export class IgniteAccountEditComponent implements OnChanges {
   readonly spouseAccounts = computed(() => this.accounts().filter(account =>
     account.id !== this.account().id && (!account.parentAccountId || account.id === this.account().spouseAccountId),
   ));
+  readonly spouseFilter = signal('');
+  private readonly selectedSpouseId = signal('');
+  readonly filteredSpouseAccounts = computed(() => {
+    const term = this.spouseFilter().trim().toLocaleLowerCase();
+    return this.spouseAccounts().filter(account =>
+      account.id === this.selectedSpouseId() ||
+      `${account.firstName} ${account.lastName} (${account.email})`.toLocaleLowerCase().includes(term),
+    );
+  });
   readonly saved = output<Account>();
   readonly saving = signal(false);
   readonly error = signal('');
@@ -60,7 +71,10 @@ export class IgniteAccountEditComponent implements OnChanges {
   }, { validators: passwordsMatch });
 
   constructor() {
-    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.syncPairs());
+    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.selectedSpouseId.set(this.form.controls.spouseAccountId.value);
+      this.syncPairs();
+    });
   }
 
   updateTitlePhone(value: TitlePhone): void { this.updateFields({ title: value.title, phoneNumber: value.phone }); }
@@ -87,6 +101,7 @@ export class IgniteAccountEditComponent implements OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     const change = changes['account'];
     if (!change || (!change.firstChange && change.previousValue?.id === change.currentValue?.id)) return;
+    this.spouseFilter.set('');
     this.resetForm(this.account());
     this.error.set('');
     this.message.set('');
@@ -134,10 +149,13 @@ export class IgniteAccountEditComponent implements OnChanges {
         this.message.set('Account updated successfully.');
         this.saved.emit(saved);
       },
-      error: () => {
+      error: (error: unknown) => {
         this.form.enable();
         this.saving.set(false);
-        this.error.set('Unable to save the account. Your changes have been kept.');
+        const message = error instanceof HttpErrorResponse
+          ? getErrorMessage(error, 'Unable to save the account.')
+          : 'Unable to save the account.';
+        this.error.set(/[.!?]$/.test(message) ? message : `${message}.`);
       },
     });
   }

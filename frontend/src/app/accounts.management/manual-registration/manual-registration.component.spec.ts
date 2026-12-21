@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
@@ -252,6 +253,25 @@ describe('ManualRegistrationComponent', () => {
     expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(
       'Unable to save',
     );
+  });
+
+  it.each([
+    [400, { message: 'This account is already registered' }, 'This account is already registered'],
+    [404, { message: 'Account not found' }, 'Account not found'],
+    [500, { message: 'Private database details' }, 'The server could not complete the request. Please try again later.'],
+  ])('shows a safe update error for HTTP %s and keeps entered changes', (status, body, expected) => {
+    params.id = 'account-1';
+    update.mockReturnValue(throwError(() => new HttpErrorResponse({ status, error: body })));
+    render();
+    component.model.update((model) => ({ ...model, firstName: 'Edited' }));
+
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(component.errorMessage()).toBe(expected);
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(expected);
+    expect(component.model().firstName).toBe('Edited');
+    expect(component.loading()).toBe(false);
   });
 
   it('disables related actions for an unverified user', () => {

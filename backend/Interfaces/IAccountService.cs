@@ -28,7 +28,7 @@ public interface IAccountService
     DateFunctionTeamResponse GetTeamsByFunctionForDate(string date);
 
     AccountResponse Create(CreateRequest model);
-    AccountResponse Update(string id, AccountRequest model);
+    AccountUpdateResult Update(string id, AccountRequest model);
     AccountResponse DeleteSchedule(string id, UpdateScheduleRequest scheduleReq);
     void DeleteSchedules4Date(string dateStr);
 

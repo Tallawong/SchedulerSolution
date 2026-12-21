@@ -171,12 +171,12 @@ describe('AccountService generated API wrapper', () => {
 
   it('verifies MFA with cookies and publishes the authenticated account', () => {
     const account = accountResponse();
-    service.verifyMfa(account.email, '123456').subscribe((response) => {
+    service.verifyMfa(account.email, '01-01-2000', '123456').subscribe((response) => {
       expect(response.jwtToken).toBe(account.jwtToken);
     });
     const request = http.expectOne(`${apiUrl}/verify-mfa`);
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ email: account.email, mfaCode: '123456' });
+    expect(request.request.body).toEqual({ email: account.email, dob: '01-01-2000', mfaCode: '123456' });
     expect(request.request.withCredentials).toBe(true);
     request.flush(account);
 
@@ -194,7 +194,7 @@ describe('AccountService generated API wrapper', () => {
       const result =
         operation === 'login'
           ? service.login('user@example.test', 'password', '01-01-2000')
-          : service.verifyMfa('user@example.test', '123456');
+          : service.verifyMfa('user@example.test', '01-01-2000', '123456');
       result.subscribe();
       http
         .expectOne(`${apiUrl}/${operation === 'login' ? 'authenticate' : 'verify-mfa'}`)
@@ -207,7 +207,7 @@ describe('AccountService generated API wrapper', () => {
   );
 
   it('keeps the session empty when MFA verification fails', () => {
-    service.verifyMfa('user@example.test', '123456').subscribe({
+    service.verifyMfa('user@example.test', '01-01-2000', '123456').subscribe({
       error: (error: unknown) => expect(error).toBeTruthy(),
     });
     http

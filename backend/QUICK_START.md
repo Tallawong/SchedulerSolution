@@ -85,6 +85,7 @@ Content-Type: application/json
 
 {
   "email": "your@email.com",
+  "dob": "01-01-1990",
   "mfaCode": "123456"
 }
 ```
@@ -177,6 +178,7 @@ Create a Postman collection with these requests:
 ```json
 {
   "email": "user@example.com",
+  "dob": "01/01/1990",
   "mfaCode": "123456"
 }
 ```
@@ -265,6 +267,7 @@ ERROR - Failed to send SMS to +31612345678. Status: 401
 const [showMfaInput, setShowMfaInput] = useState(false);
 const [mfaCode, setMfaCode] = useState('');
 const [email, setEmail] = useState('');
+const [dob, setDob] = useState('');
 
 const handleLogin = async (email, password, dob) => {
   const response = await fetch('/accounts/authenticate-mfa', {
@@ -278,6 +281,7 @@ const handleLogin = async (email, password, dob) => {
   if (data.mfaRequired) {
     setShowMfaInput(true);
     setEmail(email);
+    setDob(dob);
   } else {
     // Login successful, redirect
     localStorage.setItem('token', data.jwtToken);
@@ -289,7 +293,7 @@ const handleMfaVerify = async () => {
   const response = await fetch('/accounts/verify-mfa', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, mfaCode })
+    body: JSON.stringify({ email, dob, mfaCode })
   });
   
   const data = await response.json();
@@ -317,7 +321,8 @@ export default {
     return {
       showMfaInput: false,
       mfaCode: '',
-      email: ''
+      email: '',
+      dob: ''
     }
   },
   methods: {
@@ -329,6 +334,7 @@ export default {
       if (response.data.mfaRequired) {
         this.showMfaInput = true;
         this.email = email;
+        this.dob = dob;
       } else {
         localStorage.setItem('token', response.data.jwtToken);
         this.$router.push('/dashboard');
@@ -337,6 +343,7 @@ export default {
     async verifyMfa() {
       const response = await axios.post('/accounts/verify-mfa', {
         email: this.email,
+        dob: this.dob,
         mfaCode: this.mfaCode
       });
       

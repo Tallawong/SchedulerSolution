@@ -218,13 +218,16 @@ describe('LoginPromptComponent', () => {
       dob: '2000-01-01',
     });
     component.onSubmit();
-    component.loginModel.update((model) => ({ ...model, email: 'changed@example.test' }));
+    component.loginModel.update((model) => ({ ...model, email: 'changed@example.test', dob: '2001-02-02' }));
 
     responses.next({ dob: null, mfaRequired: true, tempToken: 'temporary-token' });
     responses.complete();
 
     expect(component.showMfa).toBe(true);
     expect(component.mfaEmail).toBe('user@example.test');
+    expect(component.mfaDob).toBe('01-01-2000');
+    component.onMfaVerify('123456');
+    expect(verifyMfa).toHaveBeenCalledExactlyOnceWith('user@example.test', '01-01-2000', '123456');
     expect(navigate).not.toHaveBeenCalled();
     expect(modalService.hideLogin).not.toHaveBeenCalled();
     expect(component.loading()).toBe(false);
@@ -308,12 +311,14 @@ describe('LoginPromptComponent', () => {
     verifyMfa.mockReturnValue(of(response));
     component.showMfa = true;
     component.mfaEmail = 'user@example.test';
+    component.mfaDob = '01-01-2000';
 
     component.onMfaVerify('123456');
 
-    expect(verifyMfa).toHaveBeenCalledExactlyOnceWith('user@example.test', '123456');
+    expect(verifyMfa).toHaveBeenCalledExactlyOnceWith('user@example.test', '01-01-2000', '123456');
     expect(component.showMfa).toBe(false);
     expect(component.mfaEmail).toBe('');
+    expect(component.mfaDob).toBe('');
     expect(modalService.hideLogin).toHaveBeenCalledOnce();
     expect(navigate).toHaveBeenCalledWith(['/accounts/tree']);
     expect(component.loading()).toBe(false);

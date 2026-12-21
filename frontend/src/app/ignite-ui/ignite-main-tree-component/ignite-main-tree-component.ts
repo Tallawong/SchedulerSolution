@@ -95,6 +95,17 @@ export class MainTreeComponent {
   private pendingExpandedAccounts = new Set<string>();
   private lastDraftRole: Role | null = null;
   private scheduleAvailabilityRequest?: Subscription;
+  private guardedTreePanel: HTMLElement | null = null;
+  private readonly guardTreePointer = (event: MouseEvent): void => {
+    if (!(event.target instanceof Element) || !event.target.closest('.igx-tree-node__wrapper')) return;
+    if (!this.panelBusy() && !this.editor()?.form.dirty && !this.createEditor()?.hasChanges()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (this.panelBusy() || event.target.closest('.igx-tree-node__toggle-button') || this.editor()?.error()) return;
+    this.error.set(this.createEditor()?.hasChanges()
+      ? 'Create the account or discard your changes before leaving.'
+      : 'Save or discard your changes before selecting another account.');
+  };
   readonly restoredState = signal<TreeViewState | null>(null);
 
   readonly hasSchedules = signal(false);
@@ -148,12 +159,21 @@ export class MainTreeComponent {
     if (!term) return null;
     const accounts = new Map(this.accounts().map(account => [account.id, account]));
     const visible = new Set<string>();
+    const visitedDescendants = new Set<string>();
     for (const account of accounts.values()) {
       if (!this.accountLabel(account).toLocaleLowerCase().includes(term)) continue;
       let current: Account | undefined = account;
       while (current && !visible.has(current.id)) {
         visible.add(current.id);
         current = current.parentAccountId ? accounts.get(current.parentAccountId) : undefined;
+      }
+      const descendants = [account];
+      while (descendants.length) {
+        const descendant = descendants.pop()!;
+        if (visitedDescendants.has(descendant.id)) continue;
+        visitedDescendants.add(descendant.id);
+        visible.add(descendant.id);
+        descendants.push(...(this.childrenByParent().get(descendant.id) ?? []));
       }
     }
     const parent = this.createParent();
@@ -224,7 +244,19 @@ export class MainTreeComponent {
   }
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.guardedTreePanel?.removeEventListener('pointerdown', this.guardTreePointer, true);
+      this.guardedTreePanel?.removeEventListener('mousedown', this.guardTreePointer, true);
+    });
     afterEveryRender(() => {
+      const treePanel = this.treePanel()?.nativeElement;
+      if (treePanel && treePanel !== this.guardedTreePanel) {
+        this.guardedTreePanel?.removeEventListener('pointerdown', this.guardTreePointer, true);
+        this.guardedTreePanel?.removeEventListener('mousedown', this.guardTreePointer, true);
+        treePanel.addEventListener('pointerdown', this.guardTreePointer, true);
+        treePanel.addEventListener('mousedown', this.guardTreePointer, true);
+        this.guardedTreePanel = treePanel;
+      }
       if (this.pendingFilterExpansion) {
         const expandedRoles = this.filterExpandedRoles() ?? [];
         this.roleNodes().forEach((node, index) => {
@@ -350,6 +382,13 @@ export class MainTreeComponent {
     event.cancel = this.editorTabIndex() !== event.newIndex;
   }
 
+  selectTreeAccount(account: Account, node: IgxTreeNodeComponent<Account>): void {
+    this.selectAccount(account);
+    if (this.selectedAccount()?.id === account.id && this.panel() === 'account' && this.childrenByParent().has(account.id)) {
+      node.expanded = true;
+    }
+  }
+
   selectAccount(account: Account): void {
     if (this.panelBusy()) return;
     if (this.selectedAccount()?.id === account.id && this.panel() === 'account') return;
@@ -358,7 +397,7 @@ export class MainTreeComponent {
       return;
     }
     if (this.editor()?.form.dirty) {
-      this.error.set('Save or discard your changes before selecting another account.');
+      if (!this.editor()?.error()) this.error.set('Save or discard your changes before selecting another account.');
       return;
     }
     this.selectedAccount.set(account);
@@ -514,11 +553,11 @@ export class MainTreeComponent {
 
   accountCreated(created: CreatedAccount): void {
     const parent = this.createParent();
-    created = { ...created, parentAccountId: parent?.id ?? null };
+    const parentWarning = 'Account created, but its parent relationship could not be confirmed. Do not create it again; check the saved account.';
     this.setFilter('');
     this.panel.set('account');
     this.createParent.set(null);
-    this.error.set('');
+    this.error.set(parent && created.parentAccountId !== parent.id ? parentWarning : '');
     if (parent) this.revealAccount(parent);
     else this.pendingExpandedRole = created.role;
     this.pendingCreatedScroll = { id: created.id };
@@ -547,7 +586,7 @@ export class MainTreeComponent {
                 account.dob === created.dob,
           );
           if (!saved) {
-            this.error.set('Account created, but the account list has not yet been refreshed.');
+            this.error.set(parent && created.parentAccountId !== parent.id ? parentWarning : 'Account created, but the account list has not yet been refreshed.');
             return;
           }
           const selectSaved = created.id
@@ -556,13 +595,14 @@ export class MainTreeComponent {
           this.accounts.set(accounts);
           this.pendingAccount.set(null);
           this.pendingAccountSelected.set(false);
+          if (parent) this.error.set(saved.parentAccountId === parent.id ? '' : parentWarning);
           if (selectSaved) {
             this.selectedAccount.set(saved);
             if (!created.id) this.pendingCreatedScroll = { id: saved.id };
           }
         },
         error: () =>
-          this.error.set('Account created, but the account list could not be refreshed.'),
+          this.error.set(parent && created.parentAccountId !== parent.id ? parentWarning : 'Account created, but the account list could not be refreshed.'),
       });
   }
 

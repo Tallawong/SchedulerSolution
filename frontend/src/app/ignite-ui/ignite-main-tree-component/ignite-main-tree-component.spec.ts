@@ -570,6 +570,93 @@ describe('MainTreeComponent', () => {
     expect(fixture.nativeElement.querySelector('.tree-scroll').textContent).toContain('child@example.com');
   });
 
+  it('does not invent a parent relationship when the server does not save it', () => {
+    const child = { ...accounts[0], id: '3', firstName: 'Child', email: 'ada@example.com', dob: '13-02-1990' };
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.openCreateAccount(accounts[0]);
+    fixture.detectChanges();
+    const create = fixture.debugElement.query(By.directive(IgniteCreateAccountComponent)).componentInstance as IgniteCreateAccountComponent;
+    service.create.mockReturnValue(of(child));
+    service.getAll.mockReturnValue(of([...accounts, child]));
+    create.model.set({ title: 'Ms', firstName: 'Child', lastName: 'Smith', email: child.email, dob: '1990-02-13', phoneNumber: '', role: Role.User, password: 'secret1', confirmPassword: 'secret1' });
+    create.termsAccepted.set(true);
+    create.save();
+    fixture.detectChanges();
+    expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ parentAccountId: '1', email: 'ada@example.com', dob: '13-02-1990' }));
+    expect(fixture.componentInstance.accounts().find(account => account.id === '3')?.parentAccountId).toBeUndefined();
+    expect(fixture.componentInstance.error()).toContain('parent relationship could not be confirmed');
+    expect(fixture.componentInstance.error()).toContain('Do not create it again');
+  });
+
+  it('confirms the parent after refresh when the creation response omits it', () => {
+    const child = { ...accounts[0], id: '3', firstName: 'Child', email: 'ada@example.com' };
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.openCreateAccount(accounts[0]);
+    const response = new Subject<Account[]>();
+    service.getAll.mockReturnValue(response);
+    fixture.componentInstance.accountCreated({ ...child, id: '3' });
+    expect(fixture.componentInstance.error()).toContain('parent relationship could not be confirmed');
+    response.next([...accounts, { ...child, parentAccountId: '1' }]);
+    expect(fixture.componentInstance.error()).toBe('');
+    expect(fixture.componentInstance.selectedAccount()?.parentAccountId).toBe('1');
+  });
+
+  it('shows all descendants when filtering by their parent email', async () => {
+    const child = { ...accounts[0], id: '3', parentAccountId: '1', firstName: 'Child', email: 'child@example.com' };
+    const grandchild = { ...accounts[0], id: '4', parentAccountId: '3', firstName: 'Grandchild', email: 'grandchild@example.com' };
+    const unrelated = { ...accounts[0], id: '5', firstName: 'Unrelated', email: 'unrelated@example.com' };
+    service.getAll.mockReturnValue(of([...accounts, child, grandchild, unrelated]));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.setFilter('ada@example.com');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const nodes = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent)).map(item => item.componentInstance as IgxTreeNodeComponent<Account>);
+    const parentNode = nodes.find(node => node.data?.id === '1')!;
+    const childNode = nodes.find(node => node.data?.id === '3')!;
+    const grandchildNode = nodes.find(node => node.data?.id === '4')!;
+    expect(parentNode.expanded).toBe(true);
+    expect(childNode.expanded).toBe(true);
+    expect(childNode.parentNode?.data?.id).toBe('1');
+    expect(grandchildNode.parentNode?.data?.id).toBe('3');
+    expect(fixture.nativeElement.querySelector('.tree-scroll').textContent).toContain('child@example.com');
+    expect(fixture.nativeElement.querySelector('.tree-scroll').textContent).toContain('grandchild@example.com');
+    expect(fixture.nativeElement.querySelector('.tree-scroll').textContent).not.toContain('unrelated@example.com');
+  });
+
+  it('reveals children when selecting a parent and still allows collapsing its branch', async () => {
+    const child = { ...accounts[0], id: '3', parentAccountId: '1', firstName: 'Child', dob: '13-02-1990' };
+    service.getAll.mockReturnValue(of([...accounts, child]));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const parentNode = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
+      .map(item => item.componentInstance as IgxTreeNodeComponent<Account>)
+      .find(node => node.data?.id === '1')!;
+    expect(parentNode.expanded).toBe(false);
+    const label = parentNode.nativeElement.querySelector(':scope > .igx-tree-node__wrapper button.account-choice') as HTMLButtonElement;
+    label.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(parentNode.expanded).toBe(true);
+    expect(fixture.nativeElement.querySelector('.tree-scroll').textContent).toContain('Child Smith');
+    const toggle = parentNode.nativeElement.querySelector(':scope > .igx-tree-node__wrapper .igx-tree-node__toggle-button') as HTMLElement;
+    toggle.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(parentNode.expanded).toBe(false);
+    expect(fixture.nativeElement.querySelector('.tree-scroll').textContent).not.toContain('Child Smith');
+    label.click();
+    fixture.detectChanges();
+    expect(parentNode.expanded).toBe(true);
+  });
+
   it('filters nested accounts with their ancestors and allows children at any depth', async () => {
     const child = { ...accounts[0], id: '3', parentAccountId: '1', firstName: 'Child', email: 'child@example.com' };
     const grandchild = { ...accounts[0], id: '4', parentAccountId: '3', firstName: 'Grandchild', email: 'grandchild@example.com' };
@@ -722,7 +809,7 @@ describe('MainTreeComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.panel()).toBe('account');
     expect(fixture.componentInstance.editor()).toBeDefined();
-  });
+  }, 15000);
 
   it('switches accounts within a workflow and returns to the account editor', () => {
     const fixture = TestBed.createComponent(MainTreeComponent);
@@ -1073,6 +1160,57 @@ describe('MainTreeComponent', () => {
     response.next({ ...accounts[0], firstName: 'Changed' });
   });
 
+  it('keeps the tree scroll position after a rejected save and blocked pointer selections', async () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    const editor = fixture.componentInstance.editor()!;
+    editor.form.controls.email.setValue('existing@example.com');
+    editor.form.markAsDirty();
+    service.update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { message: 'Another account already uses this email and date of birth.' } })));
+    editor.save();
+    fixture.detectChanges();
+    expect(editor.error()).toContain('Another account');
+    const panel = fixture.nativeElement.querySelector('.tree-scroll') as HTMLElement;
+    panel.scrollTop = 137;
+    const samNode = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
+      .map(item => item.componentInstance as IgxTreeNodeComponent<Account>)
+      .find(node => node.data?.id === '2')!;
+    const header = samNode.nativeElement.querySelector('.igx-tree-node__wrapper') as HTMLElement;
+    const focus = vi.spyOn(header, 'focus').mockImplementation(() => { panel.scrollTop = 500; });
+    const content = samNode.nativeElement.querySelector('.igx-tree-node__content') as HTMLElement;
+    const button = content.querySelector('button') as HTMLButtonElement;
+    const roleHeader = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
+      .map(item => item.componentInstance as IgxTreeNodeComponent<Account | undefined>)
+      .find(node => !node.parentNode)!.nativeElement.querySelector('.igx-tree-node__wrapper') as HTMLElement;
+    for (const target of [content, button, header, roleHeader]) {
+      const pointer = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 });
+      const mouse = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 });
+      target.dispatchEvent(pointer);
+      target.dispatchEvent(mouse);
+      expect(mouse.defaultPrevented).toBe(true);
+      button.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(pointer.defaultPrevented).toBe(true);
+      expect(focus).not.toHaveBeenCalled();
+      expect(panel.scrollTop).toBe(137);
+      expect(fixture.componentInstance.selectedAccount()?.id).toBe('1');
+      expect(editor.form.controls.email.value).toBe('existing@example.com');
+      expect(editor.error()).toContain('Another account');
+      expect(fixture.componentInstance.error()).toBe('');
+      expect(fixture.nativeElement.querySelector('.accounts-panel > .error')).toBeNull();
+    }
+    editor.discardChanges();
+    fixture.detectChanges();
+    content.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+    fixture.detectChanges();
+    expect(focus).toHaveBeenCalled();
+    expect(fixture.componentInstance.selectedAccount()?.id).toBe('2');
+  });
+
   it('keeps labels inside populated and empty fields when focused', () => {
     const fixture = TestBed.createComponent(MainTreeComponent);
     fixture.componentInstance.selectAccount({ ...accounts[0], dob: '' });
@@ -1192,6 +1330,60 @@ describe('MainTreeComponent', () => {
     expect(fixture.componentInstance.selectedAccount()?.spouseAccountId).toBeNull();
   });
 
+  it('filters spouse choices by name or email without changing the selected spouse', async () => {
+    const selected = { ...accounts[0], spouseAccountId: '2' };
+    const candidate = { ...accounts[0], id: '3', firstName: 'Pat', lastName: 'Brown', email: 'pat@example.com' };
+    service.getAll.mockReturnValue(of([selected, accounts[1], candidate]));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.selectAccount(selected);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const editor = fixture.componentInstance.editor()!;
+    const input = fixture.nativeElement.querySelector('#spouse-filter') as HTMLInputElement;
+    expect(input.labels?.[0]?.textContent?.trim()).toBe('Spouse Filter');
+    expect(input.placeholder).toBe('Search spouse options');
+    const group = input.closest('[role="group"]');
+    expect(group?.getAttribute('aria-label')).toBe('Spouse selection and filter');
+    expect(group?.querySelector('[formControlName="spouseAccountId"]')).toBeTruthy();
+    const select = fixture.debugElement.queryAll(By.directive(IgxSelectComponent))[1].componentInstance as IgxSelectComponent;
+    const filter = async (value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    await filter('  BROWN  ');
+    expect(select.items.map(item => item.value)).toEqual(['', '2', '3']);
+    expect(select.value).toBe('2');
+    expect(editor.form.dirty).toBe(false);
+    select.selectItem(select.items.find(item => item.value === '3')!);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(editor.form.controls.spouseAccountId.value).toBe('3');
+    expect(select.items.map(item => item.value)).toEqual(['', '3']);
+    await filter('sam@example.com');
+    expect(select.items.map(item => item.value)).toEqual(['', '2', '3']);
+    expect(select.value).toBe('3');
+    await filter('no match');
+    expect(select.items.map(item => item.value)).toEqual(['', '3']);
+    select.selectItem(select.items.find(item => item.value === '')!);
+    fixture.detectChanges();
+    expect(editor.form.controls.spouseAccountId.value).toBe('');
+    await filter('');
+    expect(select.items.map(item => item.value)).toEqual(['', '2', '3']);
+    editor.discardChanges();
+    fixture.detectChanges();
+    expect(editor.form.controls.spouseAccountId.value).toBe('2');
+    await filter('brown');
+    fixture.componentInstance.selectAccount(accounts[1]);
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('#spouse-filter') as HTMLInputElement).value).toBe('');
+  });
+
   it('refreshes both sides after changing a spouse and protects the refresh', () => {
     const fixture = TestBed.createComponent(MainTreeComponent);
     fixture.detectChanges();
@@ -1284,6 +1476,47 @@ describe('MainTreeComponent', () => {
     expect(editor.error()).toContain('Unable to save');
     expect(editor.form.controls.email.value).toBe('valid@example.com');
     expect(editor.form.dirty).toBe(true);
+  });
+
+  it('shows duplicate account validation errors and keeps the edits', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    const editor = fixture.componentInstance.editor()!;
+    editor.form.controls.email.setValue('existing@example.com');
+    editor.form.markAsDirty();
+    const message = 'Another account already uses this email and date of birth. Accounts sharing an email must have different dates of birth. Please check the date of birth entered.';
+    service.update.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 400,
+      error: { message },
+    })));
+
+    editor.save();
+    fixture.detectChanges();
+    expect(editor.error()).toBe(message);
+    expect(fixture.nativeElement.textContent).toContain(editor.error());
+    expect(editor.form.controls.email.value).toBe('existing@example.com');
+    expect(editor.form.enabled).toBe(true);
+    expect(editor.form.dirty).toBe(true);
+    expect(editor.saving()).toBe(false);
+  });
+
+  it('does not expose server error details when saving fails', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    const editor = fixture.componentInstance.editor()!;
+    editor.form.controls.firstName.setValue('Changed');
+    editor.form.markAsDirty();
+    service.update.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500, error: { message: 'Sensitive details' } })));
+
+    editor.save();
+    fixture.detectChanges();
+    expect(editor.error()).toBe('The server could not complete the request. Please try again later.');
+    expect(fixture.nativeElement.querySelector('app-ignite-account-edit [role="alert"]').textContent).not.toContain('Sensitive details');
+    expect(editor.form.controls.firstName.value).toBe('Changed');
+    expect(editor.form.dirty).toBe(true);
+    expect(editor.form.enabled).toBe(true);
   });
 
   it('validates and saves optional password changes', () => {

@@ -51,6 +51,7 @@ export class LoginPromptComponent implements OnInit, OnDestroy {
   // MFA UI state
   showMfa: boolean = false;
   mfaEmail: string = '';
+  mfaDob: string = '';
   private subs: Subscription[] = [];
 
   readonly loginModel = signal<LoginData>({
@@ -110,9 +111,10 @@ export class LoginPromptComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const formattedDob = dateOfBirth.toFormat(Constants.dateFormat);
     this.loading.set(true);
     this.accountService
-      .login(email, password, dateOfBirth.toFormat(Constants.dateFormat))
+      .login(email, password, formattedDob)
       .pipe(
         finalize(() => {
           this.loading.set(false);
@@ -122,6 +124,7 @@ export class LoginPromptComponent implements OnInit, OnDestroy {
         next: (data: MfaResponse | AuthenticateResponse) => {
           if (isMfaResponse(data) && data.mfaRequired) {
             this.mfaEmail = email;
+            this.mfaDob = formattedDob;
             this.showMfa = true;
             return;
           }
@@ -161,7 +164,7 @@ export class LoginPromptComponent implements OnInit, OnDestroy {
     this.errorMessage.set('');
     this.loading.set(true);
     this.accountService
-      .verifyMfa(this.mfaEmail, code)
+      .verifyMfa(this.mfaEmail, this.mfaDob, code)
       .pipe(
         finalize(() => {
           this.loading.set(false);
@@ -188,6 +191,7 @@ export class LoginPromptComponent implements OnInit, OnDestroy {
           if (/expire/i.test(msg)) {
             this.showMfa = false;
             this.mfaEmail = '';
+            this.mfaDob = '';
           }
         },
       });
@@ -196,6 +200,7 @@ export class LoginPromptComponent implements OnInit, OnDestroy {
   private completeLogin(): void {
     this.showMfa = false;
     this.mfaEmail = '';
+    this.mfaDob = '';
     this.modalService.hideLogin();
     this.router.navigate(['/accounts/tree']);
   }
@@ -203,6 +208,7 @@ export class LoginPromptComponent implements OnInit, OnDestroy {
   onMfaCancelled(): void {
     this.showMfa = false;
     this.mfaEmail = '';
+    this.mfaDob = '';
     this.loading.set(false);
   }
 

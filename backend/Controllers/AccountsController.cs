@@ -213,8 +213,22 @@ namespace WebApi.Controllers
             if (Account.Role != Role.Admin)
                 model.Role = null;
 
-            var response = _accountService.Update(id, model);
-            return Ok(response);
+            try
+            {
+                var result = _accountService.Update(id, model);
+                return result.Status switch
+                {
+                    AccountUpdateStatus.Success => Ok(result.Account),
+                    AccountUpdateStatus.NotFound => NotFound(new { message = result.Message }),
+                    AccountUpdateStatus.ValidationError => BadRequest(new { message = result.Message }),
+                    _ => throw new InvalidOperationException("Unknown account update status")
+                };
+            }
+            catch (Exception ex)
+            {
+                log.LogError(ex, "Unexpected error updating an account");
+                return StatusCode(StatusCodes.Status500InternalServerError, new { message = "Unable to update the account." });
+            }
         }
 
         [Authorize]

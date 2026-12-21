@@ -332,14 +332,7 @@ export class FunctionScheduleComponent implements OnInit, AfterViewInit, OnDestr
       return;
     }
 
-    const existing: User[] = this.users().filter((u) => {
-      return (
-        u.date == selectedUser.date &&
-        u.function == selectedUser.function &&
-        u.scheduleGroup == selectedUser.scheduleGroup &&
-        u.email == selectedUser.email
-      );
-    });
+    const existing: User[] = this.users().filter((user) => this.isSameUser(user, selectedUser));
     console.assert(
       existing.length <= 1,
       'We have double ' + selectedUser.firstName + ' user for the same user: ' + selectedUser.email,
@@ -515,7 +508,7 @@ export class FunctionScheduleComponent implements OnInit, AfterViewInit, OnDestr
       u1.date == u2.date &&
       u1.function == u2.function &&
       u1.scheduleGroup == u2.scheduleGroup &&
-      u1.email == u2.email
+      u1.id == u2.id
     );
   }
 

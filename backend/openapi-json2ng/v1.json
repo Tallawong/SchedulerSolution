@@ -3216,11 +3216,18 @@
       "VerifyMfaRequest": {
         "required": [
           "email",
+          "dob",
           "mfaCode"
         ],
         "type": "object",
         "properties": {
           "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dob": {
             "type": [
               "null",
               "string"

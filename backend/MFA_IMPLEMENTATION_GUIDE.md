@@ -80,10 +80,13 @@ Response (MFA Not Enabled):
 #### 2. Verify MFA Code
 **POST** `/accounts/verify-mfa`
 
+Send the same email and date of birth used for authentication.
+
 Request:
 ```json
 {
   "email": "user@example.com",
+  "dob": "01-01-1990",
   "mfaCode": "123456"
 }
 ```
@@ -177,12 +180,12 @@ async function login(email: string, password: string, dob: string) {
   }
 }
 
-// 2. MFA verification
-async function verifyMfaCode(email: string, code: string) {
+// 2. MFA verification (use the same email and DOB as the login request)
+async function verifyMfaCode(email: string, dob: string, code: string) {
   const response = await fetch('/accounts/verify-mfa', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, mfaCode: code })
+    body: JSON.stringify({ email, dob, mfaCode: code })
   });
   
   const data = await response.json();
@@ -249,6 +252,7 @@ async function disableMfa(userId: string) {
 
 1. **VerifyMfaRequest**
    - Email
+   - Dob
    - MfaCode
 
 2. **EnableMfaRequest**
@@ -315,6 +319,7 @@ async function disableMfa(userId: string) {
      -H "Content-Type: application/json" \
      -d '{
        "email": "user@example.com",
+       "dob": "01/01/1990",
        "mfaCode": "123456"
      }'
    ```

@@ -90,6 +90,7 @@ POST /accounts/authenticate-mfa
 POST /accounts/verify-mfa
 {
   "email": "user@example.com",
+  "dob": "01/01/1990",
   "mfaCode": "123456"
 }
 ```

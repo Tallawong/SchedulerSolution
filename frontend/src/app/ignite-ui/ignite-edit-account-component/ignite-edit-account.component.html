@@ -17,22 +17,22 @@
           @for (role of roles; track role) { <igx-select-item [value]="role" [text]="role">{{ role }}</igx-select-item> }
         </ng-container>
       </igx-select>
-      <div class="spouse-select-wrap">
-        <div class="spouse-select-measure" aria-hidden="true">
-          <span>No spouse</span>
-          @for (candidate of spouseAccounts(); track candidate.id) {
-            <span>{{ candidate.firstName }} {{ candidate.lastName }} ({{ candidate.email }})</span>
-          }
+      <div class="spouse-controls" role="group" aria-label="Spouse selection and filter">
+        <div class="spouse-select-wrap">
+          <igx-select type="border" class="role-select" formControlName="spouseAccountId">
+            <label igxLabel>Spouse</label>
+            <ng-container ngProjectAs="igx-select-item">
+              <igx-select-item value="" text="No spouse">No spouse</igx-select-item>
+              @for (candidate of filteredSpouseAccounts(); track candidate.id) {
+                <igx-select-item [value]="candidate.id" [text]="candidate.firstName + ' ' + candidate.lastName + ' (' + candidate.email + ')'">{{ candidate.firstName }} {{ candidate.lastName }} ({{ candidate.email }})</igx-select-item>
+              }
+            </ng-container>
+          </igx-select>
         </div>
-        <igx-select type="border" class="role-select" formControlName="spouseAccountId">
-          <label igxLabel>Spouse</label>
-          <ng-container ngProjectAs="igx-select-item">
-            <igx-select-item value="" text="No spouse">No spouse</igx-select-item>
-            @for (candidate of spouseAccounts(); track candidate.id) {
-              <igx-select-item [value]="candidate.id" [text]="candidate.firstName + ' ' + candidate.lastName + ' (' + candidate.email + ')'">{{ candidate.firstName }} {{ candidate.lastName }} ({{ candidate.email }})</igx-select-item>
-            }
-          </ng-container>
-        </igx-select>
+        <igx-input-group type="border" class="spouse-filter">
+          <label igxLabel for="spouse-filter">Spouse Filter</label>
+          <input igxInput id="spouse-filter" type="search" placeholder="Search spouse options" [value]="spouseFilter()" [disabled]="saving()" (input)="spouseFilter.set($any($event.target).value)" />
+        </igx-input-group>
       </div>
     </div>
     <p>Changing a spouse updates both accounts and removes any previous spouse links.</p>

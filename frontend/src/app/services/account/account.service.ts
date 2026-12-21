@@ -3,7 +3,6 @@ import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { BehaviorSubject, Observable, map, tap } from 'rxjs';
 
-//import { environment } from '@environments/environment';
 import { Account, Role } from '../../entities';
 import { RegisterRequest } from '../../dto/requests/register-request';
 import { ForgotPasswordRequest } from '../../dto/requests/forgot-password-request';
@@ -11,9 +10,6 @@ import { ResetPasswordRequest } from '../../dto/requests/reset-password-request'
 import { MfaResponse } from '../../dto/responses/mfa-response';
 import { isAuthenticateResponse, isMfaResponse } from '../../core/helpers/auth-response';
 import { parseJwtPayload } from '../../core/helpers/jwt.utils';
-//import { JwtHelperService } from '@auth0/angular-jwt';
-
-//import { environment } from '../environments/environment';
 import { AgentTaskConfig } from '../../entities/agenttaskconfig';
 import { Schedule } from '../../entities/schedule';
 import { ScheduleDateTimes } from '../../entities/scheduledatetimes';
@@ -57,25 +53,25 @@ export class AccountService {
         false,
         accountApiOptions({ withCredentials: true }),
       ),
-    ).pipe(tap((response) => this.setAuthenticatedAccount(response)));
+    ).pipe(tap(response => this.setAuthenticatedAccount(response)));
   }
 
-  verifyMfa(email: string, mfaCode: string): Observable<AuthenticateResponse> {
+  verifyMfa(email: string, dob: string, mfaCode: string): Observable<AuthenticateResponse> {
     return this.asLegacyResponse<AuthenticateResponse>(
       this.api.verifyMfa(
-        { email, mfaCode },
+        { email, dob, mfaCode },
         'body',
         false,
         accountApiOptions({ withCredentials: true }),
       ),
-    ).pipe(tap((response) => this.setAuthenticatedAccount(response)));
+    ).pipe(tap(response => this.setAuthenticatedAccount(response)));
   }
 
   logout() {
     this.api
       .accountsRevokeTokenPost({}, 'body', false, accountApiOptions({ withCredentials: true }))
       .subscribe({
-        error: (err) => {
+        error: err => {
           // Ignore 401 errors (including expired JWT or stale refresh cookie)
           if (err.status !== 401) {
             console.error('Revoke token error', err);
@@ -95,7 +91,7 @@ export class AccountService {
         accountApiOptions({ withCredentials: true }),
       ),
     ).pipe(
-      map((account) => {
+      map(account => {
         this.accountSubject.next(account);
         this.startRefreshTokenTimer();
         return account;
@@ -180,7 +176,7 @@ export class AccountService {
   }
   updateSchedule(id: string, schedule: Schedule) {
     return this.asLegacyResponse<Account>(this.api.accountsUpdateScheduleIdPost(id, schedule)).pipe(
-      map((account) => {
+      map(account => {
         // update the current account if it was updated
         if (account.id === this.accountValue?.id) {
           // publish updated account to subscribers
@@ -230,7 +226,9 @@ export class AccountService {
     return this.asLegacyResponse<Account>(this.api.accountsGetScheduleFromPoolIdPost(id, schedule));
   }
 
-  create(params: CreateRequest & { parentAccountId?: string | null; spouseAccountId?: string | null }) {
+  create(
+    params: CreateRequest & { parentAccountId?: string | null; spouseAccountId?: string | null },
+  ) {
     return this.api.accountsPost(params);
   }
 
@@ -241,7 +239,7 @@ export class AccountService {
     const request: AccountRequest = {
       ...account,
       dob: params.dob ?? null,
-      userFunctions: userFunctions?.map((task) => ({
+      userFunctions: userFunctions?.map(task => ({
         userFunction: {
           userFunction: task.userFunction,
           preferredTime: task.preferredTime,
@@ -251,7 +249,7 @@ export class AccountService {
       })),
     };
     return this.asLegacyResponse<Account>(this.api.accountsIdPut(id, request)).pipe(
-      map((response) => {
+      map(response => {
         const updated = spouseWasUpdated ? { ...response, spouseAccountId } : response;
         // update the current account if it was updated
         if (updated.id === this.accountValue?.id) {

@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
+using Aspose.Cells;
 using AutoMapper;
+using Backend.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -39,6 +43,74 @@ public class ChildAccountTests
     }
 
     [Fact]
+    public void ChildSharingParentEmailKeepsParentAfterSubsequentUpdate()
+    {
+        using var fixture = new Fixture();
+        var parent = fixture.Service.Create(Request("parent"));
+        var request = Request("child", parent.Id);
+        request.Email = parent.Email;
+        request.Dob = "02-01-2000";
+        var child = fixture.Service.Create(request);
+        fixture.Context.ChangeTracker.Clear();
+        Assert.Equal(parent.Id, fixture.Context.Accounts.Single(account => account.Id == child.Id).ParentAccountId);
+
+        var result = fixture.Service.Update(child.Id, new AccountRequest { Dob = request.Dob, FirstName = "Updated" });
+        Assert.Equal(AccountUpdateStatus.Success, result.Status);
+        fixture.Context.ChangeTracker.Clear();
+        var saved = fixture.Context.Accounts.Single(account => account.Id == child.Id);
+        Assert.Equal(parent.Id, saved.ParentAccountId);
+        Assert.Equal(parent.Email, saved.Email);
+        Assert.Equal("Updated", saved.FirstName);
+    }
+
+    [Fact]
+    public void RegistrationDoesNotShareAnEmailWithoutAnEstablishedRelationship()
+    {
+        using var fixture = new Fixture();
+        var first = new RegisterRequest { Title = "Mx", FirstName = "First", LastName = "Example", Email = "shared@example.test", Dob = "01-01-2000", Password = "password", ConfirmPassword = "password", AcceptTerms = true };
+        Assert.True(fixture.Service.Register(first, "http://localhost:4200").Succeeded);
+        var second = new RegisterRequest { Title = "Mx", FirstName = "Second", LastName = "Example", Email = "SHARED@example.test", Dob = "02-01-2000", Password = "password", ConfirmPassword = "password", AcceptTerms = true };
+
+        Assert.True(fixture.Service.Register(second, "http://localhost:4200").Succeeded);
+        fixture.Context.ChangeTracker.Clear();
+        Assert.Single(fixture.Context.Accounts);
+        Assert.Equal(2, fixture.Email.Messages.Count);
+        Assert.Contains("Already Exists", fixture.Email.Messages[1]);
+    }
+
+    [Fact]
+    public void ImportRejectsSharedEmailsBeforeDeletingExistingAccounts()
+    {
+        using var fixture = new Fixture();
+        var existing = fixture.Service.Create(Request("existing"));
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            var cells = workbook.Worksheets[0].Cells;
+            cells[0, 3].PutValue("shared@example.test");
+            cells[0, 5].PutValue(new DateTime(2000, 1, 1));
+            cells[1, 3].PutValue("SHARED@example.test");
+            cells[1, 5].PutValue(new DateTime(2000, 1, 2));
+            var dateStyle = workbook.CreateStyle();
+            dateStyle.Number = 14;
+            cells[0, 5].SetStyle(dateStyle);
+            cells[1, 5].SetStyle(dateStyle);
+            workbook.Save(path);
+
+            var error = Assert.Throws<AppException>(() => fixture.Service.UploadUserAccounts(path));
+            Assert.Contains("Row 2", error.Message);
+            Assert.Contains("spouse or direct parent", error.Message);
+            fixture.Context.ChangeTracker.Clear();
+            Assert.Equal(existing.Id, Assert.Single(fixture.Context.Accounts).Id);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void UpdateCannotReparentAnAccount()
     {
         using var fixture = new Fixture();
@@ -50,7 +122,8 @@ public class ChildAccountTests
 
         var response = fixture.Service.Update(child.Id, update);
         fixture.Context.ChangeTracker.Clear();
-        Assert.Equal(root.Id, response.ParentAccountId);
+        Assert.Equal(AccountUpdateStatus.Success, response.Status);
+        Assert.Equal(root.Id, response.Account.ParentAccountId);
         Assert.Equal(root.Id, fixture.Context.Accounts.Single(a => a.Id == child.Id).ParentAccountId);
     }
 
@@ -71,11 +144,11 @@ public class ChildAccountTests
         var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
         var omittedUpdate = System.Text.Json.JsonSerializer.Deserialize<AccountRequest>("{\"dob\":\"01-01-2000\"}", options)!;
         Assert.False(omittedUpdate.SpouseAccountIdSpecified);
-        Assert.Equal(spouse.Id, fixture.Service.Update(account.Id, omittedUpdate).SpouseAccountId);
+        Assert.Equal(spouse.Id, fixture.Service.Update(account.Id, omittedUpdate).Account.SpouseAccountId);
 
         var clearUpdate = System.Text.Json.JsonSerializer.Deserialize<AccountRequest>("{\"dob\":\"01-01-2000\",\"spouseAccountId\":null}", options)!;
         Assert.True(clearUpdate.SpouseAccountIdSpecified);
-        Assert.Null(fixture.Service.Update(account.Id, clearUpdate).SpouseAccountId);
+        Assert.Null(fixture.Service.Update(account.Id, clearUpdate).Account.SpouseAccountId);
         fixture.Context.ChangeTracker.Clear();
         Assert.Null(fixture.Context.Accounts.Single(a => a.Id == account.Id).SpouseAccountId);
         Assert.Null(fixture.Context.Accounts.Single(a => a.Id == spouse.Id).SpouseAccountId);
@@ -164,13 +237,55 @@ public class ChildAccountTests
         var root = fixture.Service.Create(Request("root"));
         fixture.Service.Update(child.Id, SpouseUpdate(root.Id));
         fixture.Context.ChangeTracker.Clear();
-        Assert.Equal(child.Id, fixture.Service.Update(root.Id, SpouseUpdate(child.Id)).SpouseAccountId);
-        Assert.Equal(child.Id, fixture.Service.Update(root.Id, new AccountRequest { Dob = "01-01-2000" }).SpouseAccountId);
-        var error = Assert.Throws<AppException>(() => fixture.Service.Update(root.Id, SpouseUpdate(otherChild.Id)));
+        Assert.Equal(child.Id, fixture.Service.Update(root.Id, SpouseUpdate(child.Id)).Account.SpouseAccountId);
+        Assert.Equal(child.Id, fixture.Service.Update(root.Id, new AccountRequest { Dob = "01-01-2000" }).Account.SpouseAccountId);
+        var error = fixture.Service.Update(root.Id, SpouseUpdate(otherChild.Id));
+        Assert.Equal(AccountUpdateStatus.ValidationError, error.Status);
         Assert.Equal("Spouse account must be a top-level account", error.Message);
         fixture.Context.ChangeTracker.Clear();
         Assert.Equal(root.Id, fixture.Context.Accounts.Single(x => x.Id == child.Id).SpouseAccountId);
         Assert.Equal(child.Id, fixture.Context.Accounts.Single(x => x.Id == root.Id).SpouseAccountId);
+    }
+
+    [Fact]
+    public void UpdateReturnsTypedFailuresAndPreservesStoredData()
+    {
+        using var fixture = new Fixture();
+        var existing = fixture.Service.Create(Request("existing"));
+        var account = fixture.Service.Create(Request("other"));
+        var missing = fixture.Service.Update("missing", new AccountRequest { Dob = "01-01-2000" });
+        Assert.Equal(AccountUpdateStatus.NotFound, missing.Status);
+        Assert.Equal("Account not found", missing.Message);
+
+        var duplicate = fixture.Service.Update(account.Id, new AccountRequest { Email = "existing@example.test", Dob = "01-01-2000" });
+        Assert.Equal(AccountUpdateStatus.ValidationError, duplicate.Status);
+        Assert.Equal("Another account already uses this email and date of birth. Accounts sharing an email must have different dates of birth. Please check the date of birth entered.", duplicate.Message);
+        var spouse = fixture.Service.Update(account.Id, SpouseUpdate("missing"));
+        Assert.Equal(AccountUpdateStatus.ValidationError, spouse.Status);
+        Assert.Equal("Spouse account does not exist", spouse.Message);
+        fixture.Context.ChangeTracker.Clear();
+        Assert.Equal("other@example.test", fixture.Context.Accounts.Single(x => x.Id == account.Id).Email);
+        Assert.Null(fixture.Context.Accounts.Single(x => x.Id == existing.Id).SpouseAccountId);
+    }
+
+    [Fact]
+    public void IdentityValidationFailureRollsBackSpouseChanges()
+    {
+        using var fixture = new Fixture();
+        var account = fixture.Service.Create(Request("account"));
+        var spouse = fixture.Service.Create(Request("spouse"));
+        var entity = fixture.Context.Accounts.Single(x => x.Id == account.Id);
+        entity.UserName = null!;
+        fixture.Context.SaveChanges();
+        fixture.Context.ChangeTracker.Clear();
+
+        var result = fixture.Service.Update(account.Id, SpouseUpdate(spouse.Id));
+        Assert.Equal(AccountUpdateStatus.ValidationError, result.Status);
+        Assert.Contains("username", result.Message, StringComparison.OrdinalIgnoreCase);
+        fixture.Context.SaveChanges();
+        fixture.Context.ChangeTracker.Clear();
+        Assert.Null(fixture.Context.Accounts.Single(x => x.Id == account.Id).SpouseAccountId);
+        Assert.Null(fixture.Context.Accounts.Single(x => x.Id == spouse.Id).SpouseAccountId);
     }
 
     private static AccountRequest SpouseUpdate(string? id) => new() { Dob = "01-01-2000", SpouseAccountId = id! };
@@ -203,8 +318,9 @@ public class ChildAccountTests
         var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
         var selfUpdate = System.Text.Json.JsonSerializer.Deserialize<AccountRequest>(
             $"{{\"dob\":\"01-01-2000\",\"spouseAccountId\":\"{account.Id}\"}}", options)!;
-        error = Assert.Throws<AppException>(() => fixture.Service.Update(account.Id, selfUpdate));
-        Assert.Equal("An account cannot be its own spouse", error.Message);
+        var updateError = fixture.Service.Update(account.Id, selfUpdate);
+        Assert.Equal(AccountUpdateStatus.ValidationError, updateError.Status);
+        Assert.Equal("An account cannot be its own spouse", updateError.Message);
     }
 
     [Fact]
@@ -331,12 +447,24 @@ public class ChildAccountTests
         ParentAccountId = parentId!
     };
 
+    private sealed class RecordingEmailService : IEmailService
+    {
+        public List<string> Messages { get; } = new();
+
+        public Task<bool> SendEmailAsync(string to, string subject, string body)
+        {
+            Messages.Add(subject);
+            return Task.FromResult(true);
+        }
+    }
+
     private sealed class Fixture : IDisposable
     {
         private readonly SqliteConnection _connection;
         private readonly ServiceProvider _provider;
         public DataContext Context { get; }
         public AccountService Service { get; }
+        public RecordingEmailService Email { get; } = new();
 
         public Fixture(bool migrate = true)
         {
@@ -357,7 +485,7 @@ public class ChildAccountTests
             if (migrate)
                 Context.Database.Migrate();
             var mapper = new MapperConfiguration(cfg => cfg.AddProfile<AutoMapperProfile>(), NullLoggerFactory.Instance).CreateMapper();
-            Service = new AccountService(Context, mapper, Options.Create(new AppSettings()), null!, null!, null!,
+            Service = new AccountService(Context, mapper, Options.Create(new AppSettings()), Email, null!, null!,
                 _provider.GetRequiredService<UserManager<Account>>(), configuration,
                 _provider.GetRequiredService<IUserStore<Account>>(), null!, NullLogger<AccountService>.Instance);
         }

@@ -8,6 +8,9 @@ namespace WebApi.Models.Accounts
         public string Email { get; set; }
 
         [Required]
+        public string Dob { get; set; }
+
+        [Required]
         public string MfaCode { get; set; }
     }
 }

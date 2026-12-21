@@ -108,7 +108,7 @@
                         [class.selected]="selectedAccount()?.id === account.id && panel() === 'account'"
                         [attr.aria-current]="selectedAccount()?.id === account.id && panel() === 'account' ? 'true' : null"
                         [disabled]="panelBusy()"
-                        (click)="selectAccount(account)"
+                        (click)="selectTreeAccount(account, accountNode)"
                       >
                         <ng-container [ngTemplateOutlet]="treeAccountIcon" [ngTemplateOutletContext]="{ parent: accountNode.level === 1 || childrenByParent().has(account.id) || createParent()?.id === account.id || pendingAccount()?.parentAccountId === account.id }" />
                         {{ accountLabel(account) }}

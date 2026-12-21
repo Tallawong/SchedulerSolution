@@ -1,4 +1,5 @@
 export interface VerifyMfaRequest {
   email: string;
-  code: string;
+  dob: string;
+  mfaCode: string;
 }
