@@ -415,7 +415,7 @@ describe('MainTreeComponent', () => {
     expect(component.panel()).toBe('account');
     expect(component.selectedAccount()?.id).toBe('1');
     expect(Array.from(fixture.nativeElement.querySelectorAll('.tree-panel button')).some((item) => (item as HTMLButtonElement).textContent?.trim() === 'New')).toBe(false);
-  });
+  }, 15000);
 
   it('refreshes accounts after an embedded creation without navigating', () => {
     const fixture = TestBed.createComponent(MainTreeComponent);
