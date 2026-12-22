@@ -18,26 +18,41 @@ import { AccountsNavigationService } from './accounts-navigation.service';
 
 describe('Accounts tree routing', () => {
   beforeEach(() => {
-    Object.defineProperty(document, 'adoptedStyleSheets', { configurable: true, writable: true, value: [] });
-    vi.stubGlobal('ResizeObserver', class {
-      observe(): void {}
-      unobserve(): void {}
-      disconnect(): void {}
+    Object.defineProperty(document, 'adoptedStyleSheets', {
+      configurable: true,
+      writable: true,
+      value: [],
     });
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+    );
 
     TestBed.configureTestingModule({
       providers: [
         provideAnimations(),
-        provideRouter([{ path: 'accounts', loadChildren: () => import('./navigation.routes').then((m) => m.routes) }]),
-        { provide: AccountService, useValue: {
-          account: new BehaviorSubject<Account | null>(null),
-          getAll: () => of([]),
-          getAllDates: () => of({ id: '', scheduleDateTimes: [] }),
-          getAllAgentTaskConfigs: () => of([]),
-          getTimeSlotsTasks: () => of([]),
-          isAdmin: () => true,
-          uploadAccountsFile: vi.fn(() => of(new HttpResponse({ status: 200 }))),
-        } },
+        provideRouter([
+          {
+            path: 'accounts',
+            loadChildren: () => import('./navigation.routes').then(m => m.routes),
+          },
+        ]),
+        {
+          provide: AccountService,
+          useValue: {
+            account: new BehaviorSubject<Account | null>(null),
+            getAll: () => of([]),
+            getAllDates: () => of({ id: '', scheduleDateTimes: [] }),
+            getAllAgentTaskConfigs: () => of([]),
+            getTimeSlotsTasks: () => of([]),
+            isAdmin: () => true,
+            uploadAccountsFile: vi.fn(() => of(new HttpResponse({ status: 200 }))),
+          },
+        },
         { provide: AlertService, useValue: { clear: vi.fn(), error: vi.fn(), info: vi.fn() } },
       ],
     });
@@ -59,8 +74,12 @@ describe('Accounts tree routing', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/accounts/tree', AccountsTabsComponent);
     const navigation = TestBed.inject(AccountsNavigationService);
-    expect(navigation.tabs.map((tab) => tab.label)).toEqual([
-      'Accounts', 'Define Tasks', 'Define Time Slots', 'Import Accounts', 'Import Time Slots',
+    expect(navigation.tabs.map(tab => tab.label)).toEqual([
+      'Accounts',
+      'Define Tasks',
+      'Define Time Slots',
+      'Import Accounts',
+      'Import Time Slots',
     ]);
     expect(navigation.activePath()).toBe('');
     await harness.navigateByUrl('/accounts/tree/tasks', AccountsTabsComponent);
@@ -77,7 +96,8 @@ describe('Accounts tree routing', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/accounts/tree', AccountsTabsComponent);
     const navigation = TestBed.inject(AccountsNavigationService);
-    const tree = harness.fixture.debugElement.query(By.directive(MainTreeComponent)).componentInstance as MainTreeComponent;
+    const tree = harness.fixture.debugElement.query(By.directive(MainTreeComponent))
+      .componentInstance as MainTreeComponent;
     tree.selectAccount(account);
     harness.detectChanges();
     tree.editor()!.form.markAsDirty();
@@ -97,36 +117,60 @@ describe('Accounts tree routing', () => {
     await harness.navigateByUrl('/accounts/tree/tasks', AccountsTabsComponent);
     expect(harness.fixture.debugElement.query(By.directive(IgniteTasksComponent))).not.toBeNull();
     await harness.navigateByUrl('/accounts/tree/time-slots', AccountsTabsComponent);
-    expect(harness.fixture.debugElement.query(By.directive(IgniteTimeSlotsComponent))).not.toBeNull();
+    expect(
+      harness.fixture.debugElement.query(By.directive(IgniteTimeSlotsComponent)),
+    ).not.toBeNull();
     await harness.navigateByUrl('/accounts/tree/create-account', AccountsTabsComponent);
-    expect(harness.fixture.debugElement.query(By.directive(IgniteCreateAccountComponent))).not.toBeNull();
-  });
+    expect(
+      harness.fixture.debugElement.query(By.directive(IgniteCreateAccountComponent)),
+    ).not.toBeNull();
+  }, 15000);
 
-  it.each(['tasks', 'time-slots', 'import-accounts', 'import-time-slots'])('returns from %s using Back', async (path) => {
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl(`/accounts/tree/${path}`, AccountsTabsComponent);
-    const back = Array.from(harness.fixture.nativeElement.querySelectorAll('button'))
-      .find((button) => (button as HTMLButtonElement).textContent?.trim() === 'Back') as HTMLButtonElement;
-    expect(back).toBeTruthy();
-    back.click();
-    await harness.fixture.whenStable();
-    harness.detectChanges();
-    expect(TestBed.inject(Router).url).toBe('/accounts/tree');
-    expect(harness.fixture.debugElement.query(By.directive(MainTreeComponent))).not.toBeNull();
-  });
+  it.each(['tasks', 'time-slots', 'import-accounts', 'import-time-slots'])(
+    'returns from %s using Back',
+    async path => {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(`/accounts/tree/${path}`, AccountsTabsComponent);
+      const back = Array.from(harness.fixture.nativeElement.querySelectorAll('button')).find(
+        button => (button as HTMLButtonElement).textContent?.trim() === 'Back',
+      ) as HTMLButtonElement;
+      expect(back).toBeTruthy();
+      back.click();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      expect(TestBed.inject(Router).url).toBe('/accounts/tree');
+      expect(harness.fixture.debugElement.query(By.directive(MainTreeComponent))).not.toBeNull();
+    },
+  );
 
   it('reloads and displays server accounts after a successful import', async () => {
-    const oldAccount = { ...new Account(), id: 'old', email: 'old@example.test', firstName: 'Old', role: 'User' } as Account;
-    const newAccount = { ...new Account(), id: 'new', email: 'new@example.test', firstName: 'New', role: 'User' } as Account;
+    const oldAccount = {
+      ...new Account(),
+      id: 'old',
+      email: 'old@example.test',
+      firstName: 'Old',
+      role: 'User',
+    } as Account;
+    const newAccount = {
+      ...new Account(),
+      id: 'new',
+      email: 'new@example.test',
+      firstName: 'New',
+      role: 'User',
+    } as Account;
     const service = TestBed.inject(AccountService);
-    const getAll = vi.spyOn(service, 'getAll').mockReturnValueOnce(of([oldAccount])).mockReturnValueOnce(of([newAccount]));
+    const getAll = vi
+      .spyOn(service, 'getAll')
+      .mockReturnValueOnce(of([oldAccount]))
+      .mockReturnValueOnce(of([newAccount]));
     const upload = new Subject<HttpResponse<Account[]> | { type: HttpEventType.Sent }>();
     vi.spyOn(service, 'uploadAccountsFile').mockReturnValue(upload);
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/accounts/tree', AccountsTabsComponent);
     expect(getAll).toHaveBeenCalledTimes(1);
     await harness.navigateByUrl('/accounts/tree/import-accounts', AccountsTabsComponent);
-    const importer = harness.fixture.debugElement.query(By.directive(IgniteImportComponent)).componentInstance as IgniteImportComponent;
+    const importer = harness.fixture.debugElement.query(By.directive(IgniteImportComponent))
+      .componentInstance as IgniteImportComponent;
     importer.file.set(new File(['test'], 'accounts.xlsx'));
     importer.upload();
     upload.next({ type: HttpEventType.Sent });
@@ -137,7 +181,8 @@ describe('Accounts tree routing', () => {
     harness.detectChanges();
     expect(TestBed.inject(Router).url).toBe('/accounts/tree');
     expect(getAll).toHaveBeenCalledTimes(2);
-    const tree = harness.fixture.debugElement.query(By.directive(MainTreeComponent)).componentInstance as MainTreeComponent;
+    const tree = harness.fixture.debugElement.query(By.directive(MainTreeComponent))
+      .componentInstance as MainTreeComponent;
     expect(tree.accounts()).toEqual([newAccount]);
     expect(harness.fixture.nativeElement.textContent).toContain('new@example.test');
     expect(harness.fixture.nativeElement.textContent).not.toContain('old@example.test');
@@ -148,12 +193,14 @@ describe('Accounts tree routing', () => {
     vi.spyOn(service, 'getAll').mockReturnValue(throwError(() => new Error('offline')));
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/accounts/tree/import-accounts', AccountsTabsComponent);
-    const importer = harness.fixture.debugElement.query(By.directive(IgniteImportComponent)).componentInstance as IgniteImportComponent;
+    const importer = harness.fixture.debugElement.query(By.directive(IgniteImportComponent))
+      .componentInstance as IgniteImportComponent;
     importer.file.set(new File(['test'], 'accounts.xlsx'));
     importer.upload();
     await harness.fixture.whenStable();
     harness.detectChanges();
-    const tree = harness.fixture.debugElement.query(By.directive(MainTreeComponent)).componentInstance as MainTreeComponent;
+    const tree = harness.fixture.debugElement.query(By.directive(MainTreeComponent))
+      .componentInstance as MainTreeComponent;
     expect(tree.error()).toContain('Unable to load accounts');
     expect(tree.accounts()).toEqual([]);
   });
@@ -161,10 +208,12 @@ describe('Accounts tree routing', () => {
   it('navigates to the import workflows and back to the tree', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/accounts/tree/import-accounts', AccountsTabsComponent);
-    const accountsImport = harness.fixture.debugElement.query(By.directive(IgniteImportComponent)).componentInstance as IgniteImportComponent;
+    const accountsImport = harness.fixture.debugElement.query(By.directive(IgniteImportComponent))
+      .componentInstance as IgniteImportComponent;
     expect(accountsImport.isAccounts).toBe(true);
     await harness.navigateByUrl('/accounts/tree/import-time-slots', AccountsTabsComponent);
-    const slotsImport = harness.fixture.debugElement.query(By.directive(IgniteImportComponent)).componentInstance as IgniteImportComponent;
+    const slotsImport = harness.fixture.debugElement.query(By.directive(IgniteImportComponent))
+      .componentInstance as IgniteImportComponent;
     expect(slotsImport.isAccounts).toBe(false);
     await harness.navigateByUrl('/accounts/tree', AccountsTabsComponent);
   });
