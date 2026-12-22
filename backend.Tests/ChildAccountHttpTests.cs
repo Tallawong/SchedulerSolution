@@ -56,34 +56,48 @@ public class ChildAccountHttpTests
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         Assert.Contains("Parent account does not exist", await invalid.Content.ReadAsStringAsync(cancellation));
 
-        using var delete = await host.Client.DeleteAsync($"/accounts/{root}", cancellation);
-        Assert.Equal(HttpStatusCode.BadRequest, delete.StatusCode);
-        using var error = JsonDocument.Parse(await delete.Content.ReadAsStringAsync(cancellation));
-        Assert.Equal("Cannot delete an account with child accounts", error.RootElement.GetProperty("message").GetString());
+        host.SetIdentity(root);
+        using var denied = await host.Client.DeleteAsync($"/accounts/{root}", cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, denied.StatusCode);
+        Assert.Contains("Only an administrator", await denied.Content.ReadAsStringAsync(cancellation));
+        using var deniedBulk = await host.Client.DeleteAsync("/accounts/delete-all-user-accounts", cancellation);
+        Assert.Equal(HttpStatusCode.Forbidden, deniedBulk.StatusCode);
+        using var deniedImport = await host.Client.PostAsync("/accounts/upload-accounts", null, cancellation);
+        Assert.Equal(HttpStatusCode.Forbidden, deniedImport.StatusCode);
+        using var deniedList = await host.Client.GetAsync("/accounts", cancellation);
+        Assert.Equal(HttpStatusCode.Forbidden, deniedList.StatusCode);
+        using var ownAccount = await host.Client.GetAsync($"/accounts/{root}", cancellation);
+        Assert.Equal(HttpStatusCode.OK, ownAccount.StatusCode);
 
-        // Skip the pre-check once to exercise the real database constraint path.
-        host.GuardInterceptor.SkipNextGuard = true;
-        using var raceDelete = await host.Client.DeleteAsync($"/accounts/{root}", cancellation);
-        Assert.Equal(HttpStatusCode.BadRequest, raceDelete.StatusCode);
-        using var raceError = JsonDocument.Parse(await raceDelete.Content.ReadAsStringAsync(cancellation));
-        Assert.Equal("Cannot delete an account with child accounts", raceError.RootElement.GetProperty("message").GetString());
-        Assert.False(host.GuardInterceptor.SkipNextGuard);
-
+        host.SetIdentity("test-admin");
         host.SetAdmin(child);
-        host.GuardInterceptor.SkipNextGuard = true;
         using var bulkDelete = await host.Client.DeleteAsync("/accounts/delete-all-user-accounts", cancellation);
-        Assert.Equal(HttpStatusCode.BadRequest, bulkDelete.StatusCode);
-        Assert.Contains("Cannot delete an account with child accounts", await bulkDelete.Content.ReadAsStringAsync(cancellation));
-        Assert.False(host.GuardInterceptor.SkipNextGuard);
+        Assert.Equal(HttpStatusCode.OK, bulkDelete.StatusCode);
+        using var remaining = JsonDocument.Parse(await bulkDelete.Content.ReadAsStringAsync(cancellation));
+        Assert.Equal(0, remaining.RootElement.GetArrayLength());
+        Assert.Contains(bulkDelete.Headers.GetValues("Set-Cookie"), cookie => cookie.Contains("refreshToken=") && cookie.Contains("expires=", StringComparison.OrdinalIgnoreCase));
+        using var afterDelete = await host.Client.GetAsync("/accounts", cancellation);
+        Assert.Equal(HttpStatusCode.Unauthorized, afterDelete.StatusCode);
+    }
 
-        using var stillPresent = await host.Client.GetAsync($"/accounts/{child}", cancellation);
-        Assert.Equal(HttpStatusCode.OK, stillPresent.StatusCode);
-        using var stillPresentJson = JsonDocument.Parse(await stillPresent.Content.ReadAsStringAsync(cancellation));
-        Assert.Equal(root, stillPresentJson.RootElement.GetProperty("parentAccountId").GetString());
-        using var rootStillPresent = await host.Client.GetAsync($"/accounts/{root}", cancellation);
-        Assert.Equal(HttpStatusCode.OK, rootStillPresent.StatusCode);
-        using var unrelatedStillPresent = await host.Client.GetAsync($"/accounts/{nullRoot}", cancellation);
-        Assert.Equal(HttpStatusCode.OK, unrelatedStillPresent.StatusCode);
+    [Fact]
+    public async Task AdminCanDeleteSelectedAccountAndAllDescendants()
+    {
+        await using var host = await TestHost.StartAsync();
+        var root = await Create(host.Client, "delete-root");
+        var child = await Create(host.Client, "delete-child", root, includeParent: true);
+        var grandchild = await Create(host.Client, "delete-grandchild", child, includeParent: true);
+        host.SetAdmin(grandchild);
+        var cancellation = TestContext.Current.CancellationToken;
+        using var delete = await host.Client.DeleteAsync($"/accounts/{root}", cancellation);
+        Assert.Equal(HttpStatusCode.OK, delete.StatusCode);
+        using var list = await host.Client.GetAsync("/accounts", cancellation);
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        using var json = JsonDocument.Parse(await list.Content.ReadAsStringAsync(cancellation));
+        var body = json.RootElement.ToString();
+        Assert.DoesNotContain(root, body);
+        Assert.DoesNotContain(child, body);
+        Assert.DoesNotContain(grandchild, body);
     }
 
     [Fact]
@@ -430,7 +444,7 @@ public class ChildAccountHttpTests
     }
 
     [Fact]
-    public async Task SpouseReferencesPreventDeletingTheirTarget()
+    public async Task DeletingSpouseClearsSurvivingReference()
     {
         await using var host = await TestHost.StartAsync();
         var target = await Create(host.Client, "spouse-target");
@@ -438,12 +452,14 @@ public class ChildAccountHttpTests
         payload["spouseAccountId"] = target;
         using var create = await host.Client.PostAsJsonAsync("/accounts", payload, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, create.StatusCode);
-
+        using var created = JsonDocument.Parse(await create.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var spouse = created.RootElement.GetProperty("id").GetString();
         using var delete = await host.Client.DeleteAsync($"/accounts/{target}", TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.BadRequest, delete.StatusCode);
-        Assert.Contains("Cannot delete an account referenced as a spouse", await delete.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        using var get = await host.Client.GetAsync($"/accounts/{target}", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, delete.StatusCode);
+        using var get = await host.Client.GetAsync($"/accounts/{spouse}", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, get.StatusCode);
+        using var json = JsonDocument.Parse(await get.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.False(json.RootElement.TryGetProperty("spouseAccountId", out _));
     }
 
     [Fact]
@@ -513,7 +529,6 @@ public class ChildAccountHttpTests
 
     private sealed class GuardInterceptor : DbCommandInterceptor
     {
-        public bool SkipNextGuard { get; set; }
         public bool FailNextCreate { get; set; }
 
         public override InterceptionResult<DbDataReader> ReaderExecuting(DbCommand command,
@@ -524,12 +539,6 @@ public class ChildAccountHttpTests
             {
                 FailNextCreate = false;
                 throw new InvalidOperationException("sensitive database failure");
-            }
-            if (SkipNextGuard && command.CommandText.Contains("SELECT EXISTS", StringComparison.OrdinalIgnoreCase) &&
-                command.CommandText.Contains("ParentAccountId", StringComparison.Ordinal))
-            {
-                SkipNextGuard = false;
-                command.CommandText = "SELECT 0";
             }
             return result;
         }

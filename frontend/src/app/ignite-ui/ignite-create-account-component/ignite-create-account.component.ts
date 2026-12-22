@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnChanges, OnInit, SimpleChanges, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { email, form, FormField, minLength, required, validate } from '@angular/forms/signals';
@@ -37,13 +37,15 @@ export interface CreatedAccount {
   templateUrl: './ignite-create-account.component.html',
   styleUrl: '../../core/styles/ignite-workflows.css',
 })
-export class IgniteCreateAccountComponent implements OnInit {
+export class IgniteCreateAccountComponent implements OnInit, OnChanges {
   private readonly service = inject(AccountService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly emailDob = viewChild(IgniteEmailAndDobComponent);
+  private readonly initialEmail = signal('');
   readonly embedded = input(false);
   readonly parentAccountId = input<string | null>(null);
+  readonly parentEmail = input<string | null>(null);
   readonly accounts = input<Account[]>([]);
   readonly standaloneAccounts = signal<Account[]>([]);
   readonly spouseAccounts = computed(() => (this.embedded() ? this.accounts() : this.standaloneAccounts()).filter(account => !account.parentAccountId));
@@ -65,12 +67,21 @@ export class IgniteCreateAccountComponent implements OnInit {
   readonly error = signal('');
   readonly termsAccepted = signal(false);
   readonly hasChanges = computed(() => {
-    const { role, ...values } = this.model();
-    return role !== Role.User || Object.values(values).some((value) => value !== '') || !!this.spouseId() || this.termsAccepted();
+    const { role, email: emailValue, ...values } = this.model();
+    return role !== Role.User || emailValue !== this.initialEmail() || Object.values(values).some((value) => value !== '') || !!this.spouseId() || this.termsAccepted();
   });
 
   constructor() {
     this.spouseControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(value => this.spouseId.set(value));
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['parentAccountId']) {
+      const email = this.parentAccountId() ? this.parentEmail() ?? '' : '';
+      this.initialEmail.set(email);
+      this.model.update(model => ({ ...model, email }));
+      if (this.parentAccountId()) this.spouseControl.setValue('');
+    }
   }
 
   ngOnInit(): void {
@@ -102,12 +113,13 @@ export class IgniteCreateAccountComponent implements OnInit {
     }
     const parentAccountId = this.parentAccountId();
     const values = { ...this.model(), ...(parentAccountId ? { role: Role.User } : {}) };
+    const spouseAccountId = parentAccountId ? null : this.spouseId() || null;
     this.error.set('');
     this.busy.set(true);
-    this.service.create({ ...values, spouseAccountId: this.spouseId() || null, dob: toDateTime(values.dob).toFormat(Constants.dateFormat), ...(parentAccountId ? { parentAccountId } : {}) }).pipe(first(), finalize(() => this.busy.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.service.create({ ...values, spouseAccountId, dob: toDateTime(values.dob).toFormat(Constants.dateFormat), ...(parentAccountId ? { parentAccountId } : {}) }).pipe(first(), finalize(() => this.busy.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (account) => {
         const savedParentId = 'parentAccountId' in account && typeof account.parentAccountId === 'string' ? account.parentAccountId : null;
-        if (this.embedded()) this.created.emit({ id: account.id ?? null, parentAccountId: savedParentId, spouseAccountId: this.spouseId() || null, title: account.title ?? values.title, firstName: account.firstName ?? values.firstName, lastName: account.lastName ?? values.lastName, email: account.email ?? values.email, dob: account.dob ?? toDateTime(values.dob).toFormat(Constants.dateFormat), phoneNumber: account.phoneNumber ?? values.phoneNumber, role: values.role });
+        if (this.embedded()) this.created.emit({ id: account.id ?? null, parentAccountId: savedParentId, spouseAccountId, title: account.title ?? values.title, firstName: account.firstName ?? values.firstName, lastName: account.lastName ?? values.lastName, email: account.email ?? values.email, dob: account.dob ?? toDateTime(values.dob).toFormat(Constants.dateFormat), phoneNumber: account.phoneNumber ?? values.phoneNumber, role: values.role });
         else void this.router.navigate(['/accounts/tree']);
       },
       error: (error: unknown) => this.error.set(getErrorMessage(error, 'Unable to create the account.')),

@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import {
   FormBuilder,
   FormControl,
@@ -35,6 +35,7 @@ export class ScheduleFunctionComponent implements OnInit {
     private formBuilder: FormBuilder,
     private route: ActivatedRoute,
     private router: Router,
+    private cdr: ChangeDetectorRef,
   ) {
     this.id = this.accountService.accountValue?.id ?? '';
 
@@ -73,6 +74,7 @@ export class ScheduleFunctionComponent implements OnInit {
                   account.userFunctions.length > 0
                     ? account.userFunctions[account.userFunctions.length - 1].functionId ?? 0
                     : 0;
+                this.cdr.markForCheck();
               },
               error: (error) => {
                 this.alertService.error(error);

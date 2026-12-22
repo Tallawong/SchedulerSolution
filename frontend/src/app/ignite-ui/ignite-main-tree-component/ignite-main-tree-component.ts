@@ -11,7 +11,6 @@ import {
   viewChildren,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
@@ -34,6 +33,7 @@ import {
 } from 'igniteui-angular/tabs';
 import { Subscription, finalize, first } from 'rxjs';
 import { Account, Role } from '../../entities';
+import { getErrorMessage } from '../../core/helpers/error-message';
 import { AccountService, AlertService } from '../../services';
 import { NgbdModalOptionsComponent } from '../../accounts.management/ngbd-modal-options/ngbd-modal-options.component';
 import { IgniteAccountEditComponent } from '../ignite-edit-account-component/ignite-edit-account.component';
@@ -122,6 +122,8 @@ export class MainTreeComponent {
   readonly pendingAccount = signal<CreatedAccount | null>(null);
   readonly pendingAccountSelected = signal(false);
   readonly pendingDelete = signal<Account | null>(null);
+  readonly pendingDeleteAll = signal(false);
+  readonly hasAccounts = computed(() => this.accounts().length > 0);
   readonly deleting = signal(false);
   readonly refreshingAccounts = signal(false);
   readonly draftRole = computed(() => this.createEditor()?.model().role ?? Role.User);
@@ -407,6 +409,22 @@ export class MainTreeComponent {
     this.error.set('');
   }
 
+  isAdmin(): boolean { return this.accountService.isAdmin(); }
+
+  private descendantIds(id: string): Set<string> {
+    const ids = new Set([id]);
+    const pending = [id];
+    while (pending.length) {
+      for (const child of this.childrenByParent().get(pending.pop()!) ?? []) {
+        if (!ids.has(child.id)) {
+          ids.add(child.id);
+          pending.push(child.id);
+        }
+      }
+    }
+    return ids;
+  }
+
   confirmDelete(): void {
     const account = this.selectedAccount();
     if (!account || this.panel() === 'create' || this.pendingAccountSelected() || this.panelBusy())
@@ -415,8 +433,8 @@ export class MainTreeComponent {
       this.error.set('Save or discard your changes before deleting the account.');
       return;
     }
-    if (this.childrenByParent().has(account.id)) {
-      this.error.set('Delete the child accounts before deleting this account.');
+    if (this.childrenByParent().has(account.id) && !this.isAdmin()) {
+      this.error.set('Only an administrator can delete an account with child accounts.');
       return;
     }
     this.error.set('');
@@ -424,12 +442,56 @@ export class MainTreeComponent {
     this.deleteDialog()?.open();
   }
 
+  confirmDeleteAll(): void {
+    if (this.panelBusy() || this.panel() === 'create' || this.pendingAccountSelected() || !this.hasAccounts() || !this.isAdmin()) return;
+    if (this.editor()?.form.dirty) {
+      this.error.set('Save or discard your changes before deleting accounts.');
+      return;
+    }
+    this.error.set('');
+    this.pendingDelete.set(null);
+    this.pendingDeleteAll.set(true);
+    this.deleteDialog()?.open();
+  }
+
+  deleteAllAccounts(): void {
+    const confirmed = this.pendingDeleteAll();
+    this.cancelDelete();
+    if (!confirmed || this.panelBusy() || this.panel() === 'create' || !this.hasAccounts() || !this.isAdmin()) return;
+    if (this.editor()?.form.dirty) {
+      this.error.set('Save or discard your changes before deleting accounts.');
+      return;
+    }
+    this.deleting.set(true);
+    this.error.set('');
+    this.accountService.deleteAllUserAccounts()
+      .pipe(first(), finalize(() => this.deleting.set(false)), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: accounts => {
+          this.accounts.set(accounts);
+          this.selectedAccount.set(null);
+          this.pendingAccount.set(null);
+          this.pendingAccountSelected.set(false);
+          this.panel.set('account');
+        },
+        error: (error: unknown) => {
+          const message = getErrorMessage(error, 'Unable to delete accounts.');
+          this.error.set(message);
+        },
+      });
+  }
+
   cancelDelete(): void {
     this.deleteDialog()?.close();
     this.pendingDelete.set(null);
+    this.pendingDeleteAll.set(false);
   }
 
   deleteAccount(): void {
+    if (this.pendingDeleteAll()) {
+      this.deleteAllAccounts();
+      return;
+    }
     const account = this.pendingDelete();
     this.cancelDelete();
     if (
@@ -443,10 +505,11 @@ export class MainTreeComponent {
       this.error.set('Save or discard your changes before deleting the account.');
       return;
     }
-    if (this.childrenByParent().has(account.id)) {
-      this.error.set('Delete the child accounts before deleting this account.');
+    if (this.childrenByParent().has(account.id) && !this.isAdmin()) {
+      this.error.set('Only an administrator can delete an account with child accounts.');
       return;
     }
+    const deletingIds = this.descendantIds(account.id);
     this.deleting.set(true);
     this.error.set('');
     this.accountService
@@ -458,22 +521,19 @@ export class MainTreeComponent {
       )
       .subscribe({
         next: () => {
-          this.accounts.update(accounts => accounts.filter(item => item.id !== account.id));
-          if (this.selectedAccount()?.id === account.id) {
-            this.selectedAccount.set(null);
-            this.panel.set('account');
-          }
+          this.accounts.update(accounts => accounts.filter(item => !deletingIds.has(item.id)).map(item =>
+            item.spouseAccountId && deletingIds.has(item.spouseAccountId) ? { ...item, spouseAccountId: null } : item));
+          this.selectedAccount.set(null);
+          this.panel.set('account');
+          this.refreshingAccounts.set(true);
+          this.accountService.getAll().pipe(first(), finalize(() => this.refreshingAccounts.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: accounts => this.accounts.set(accounts),
+            error: () => this.error.set('Account deleted, but the account list could not be refreshed. Reload before making further changes.'),
+          });
           this.refreshScheduleAvailability();
         },
         error: (error: unknown) => {
-          const message = error instanceof HttpErrorResponse && error.status === 400 ? error.error?.message : null;
-          if (message === 'Cannot delete an account with child accounts') {
-            this.error.set('Delete the child accounts before deleting this account. Refresh the account list to see them.');
-          } else if (message === 'Cannot delete an account referenced as a spouse') {
-            this.error.set('Remove this account from the Spouse field of other accounts before deleting it.');
-          } else {
-            this.error.set('Unable to delete the account.');
-          }
+          this.error.set(getErrorMessage(error, 'Unable to delete the account.'));
         },
       });
   }

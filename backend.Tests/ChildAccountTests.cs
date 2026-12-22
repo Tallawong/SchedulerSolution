@@ -79,7 +79,7 @@ public class ChildAccountTests
     }
 
     [Fact]
-    public void ImportRejectsSharedEmailsBeforeDeletingExistingAccounts()
+    public void ImportRejectsUnrelatedSharedEmailAndRollsBack()
     {
         using var fixture = new Fixture();
         var existing = fixture.Service.Create(Request("existing"));
@@ -87,15 +87,8 @@ public class ChildAccountTests
         try
         {
             var workbook = new Workbook();
-            var cells = workbook.Worksheets[0].Cells;
-            cells[0, 3].PutValue("shared@example.test");
-            cells[0, 5].PutValue(new DateTime(2000, 1, 1));
-            cells[1, 3].PutValue("SHARED@example.test");
-            cells[1, 5].PutValue(new DateTime(2000, 1, 2));
-            var dateStyle = workbook.CreateStyle();
-            dateStyle.Number = 14;
-            cells[0, 5].SetStyle(dateStyle);
-            cells[1, 5].SetStyle(dateStyle);
+            AddImportRow(workbook, 0, "first", "shared@example.test", 1);
+            AddImportRow(workbook, 1, "second", "SHARED@example.test", 2);
             workbook.Save(path);
 
             var error = Assert.Throws<AppException>(() => fixture.Service.UploadUserAccounts(path));
@@ -108,6 +101,188 @@ public class ChildAccountTests
         {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public void FailedImportRestoresAdminAndItsParent()
+    {
+        using var fixture = new Fixture();
+        var parent = fixture.Service.Create(Request("parent"));
+        var admin = fixture.Service.Create(Request("admin-child", parent.Id));
+        fixture.Context.Accounts.Single(account => account.Id == admin.Id).Role = Role.Admin;
+        fixture.Context.SaveChanges();
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            var cells = workbook.Worksheets[0].Cells;
+            cells[0, 3].PutValue("import@example.test");
+            cells[0, 5].PutValue(new DateTime(2000, 1, 1));
+            var dateStyle = workbook.CreateStyle();
+            dateStyle.Number = 14;
+            cells[0, 5].SetStyle(dateStyle);
+            workbook.Save(path);
+            Assert.Throws<AppException>(() => fixture.Service.UploadUserAccounts(path));
+            fixture.Context.ChangeTracker.Clear();
+            Assert.Equal(2, fixture.Context.Accounts.Count());
+            var remaining = fixture.Context.Accounts.Single(account => account.Id == admin.Id);
+            Assert.Equal(parent.Id, remaining.ParentAccountId);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void ImportCreatesFamilyRelationshipsAndSharedEmails()
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            AddImportRow(workbook, 0, "parent", "family@example.test", 1);
+            AddImportRow(workbook, 1, "spouse", "family@example.test", 2, spouse: 1);
+            AddImportRow(workbook, 2, "child", "family@example.test", 3, parent: 1);
+            AddImportRow(workbook, 3, "sibling", "FAMILY@example.test", 4, parent: 1);
+            AddImportRow(workbook, 4, "grandchild", "family@example.test", 5, parent: 3);
+            AddImportRow(workbook, 5, "child", "family@example.test", 3, parent: 1);
+            workbook.Save(path);
+            fixture.Service.UploadUserAccounts(path);
+            fixture.Context.ChangeTracker.Clear();
+            var accounts = fixture.Context.Accounts.Include(account => account.UserFunctions).ToList();
+            Assert.Equal(5, accounts.Count);
+            var parent = accounts.Single(account => account.FirstName == "parent");
+            var spouse = accounts.Single(account => account.FirstName == "spouse");
+            var child = accounts.Single(account => account.FirstName == "child");
+            Assert.Equal(spouse.Id, parent.SpouseAccountId);
+            Assert.Equal(parent.Id, spouse.SpouseAccountId);
+            Assert.Equal(parent.Id, child.ParentAccountId);
+            Assert.Equal(parent.Id, accounts.Single(account => account.FirstName == "sibling").ParentAccountId);
+            Assert.Equal(child.Id, accounts.Single(account => account.FirstName == "grandchild").ParentAccountId);
+            Assert.Equal(2, child.UserFunctions.Count);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData("2", "parent")]
+    [InlineData("abc", "parent")]
+    [InlineData("9", "parent")]
+    public void ImportRejectsInvalidOrForwardFamilyRowReferences(string reference, string relation)
+    {
+        using var fixture = new Fixture();
+        var existing = fixture.Service.Create(Request("existing"));
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            AddImportRow(workbook, 0, "first", "first@example.test", 1);
+            workbook.Worksheets[0].Cells[0, 9].PutValue(reference);
+            workbook.Save(path);
+            var error = Assert.Throws<AppException>(() => fixture.Service.UploadUserAccounts(path));
+            Assert.Contains($"{relation} must reference an earlier", error.Message);
+            fixture.Context.ChangeTracker.Clear();
+            Assert.Equal(existing.Id, Assert.Single(fixture.Context.Accounts).Id);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void ImportRejectsDifferentPeopleWithSameEmailAndDateOfBirth()
+    {
+        using var fixture = new Fixture();
+        var existing = fixture.Service.Create(Request("existing"));
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            AddImportRow(workbook, 0, "parent", "family@example.test", 1);
+            AddImportRow(workbook, 1, "child", "FAMILY@example.test", 1, parent: 1);
+            workbook.Save(path);
+            var error = Assert.Throws<AppException>(() => fixture.Service.UploadUserAccounts(path));
+            Assert.Contains("email and date of birth", error.Message);
+            fixture.Context.ChangeTracker.Clear();
+            Assert.Equal(existing.Id, Assert.Single(fixture.Context.Accounts).Id);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void ImportCanReferenceRetainedAdminAndDetachesOldParent()
+    {
+        using var fixture = new Fixture();
+        var oldParent = fixture.Service.Create(Request("old-parent"));
+        var admin = fixture.Service.Create(Request("admin", oldParent.Id));
+        fixture.Context.Accounts.Single(account => account.Id == admin.Id).Role = Role.Admin;
+        fixture.Context.SaveChanges();
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            AddImportRow(workbook, 0, "admin", "admin@example.test", 1);
+            AddImportRow(workbook, 1, "child", "admin@example.test", 2, parent: 1);
+            workbook.Save(path);
+            fixture.Service.UploadUserAccounts(path);
+            fixture.Context.ChangeTracker.Clear();
+            var accounts = fixture.Context.Accounts.ToList();
+            Assert.Equal(2, accounts.Count);
+            Assert.Null(accounts.Single(account => account.Id == admin.Id).ParentAccountId);
+            Assert.Equal(admin.Id, accounts.Single(account => account.FirstName == "child").ParentAccountId);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void ImportRejectsConflictingSpouseLinksWithoutDeletingExistingAccounts()
+    {
+        using var fixture = new Fixture();
+        var existing = fixture.Service.Create(Request("existing"));
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            AddImportRow(workbook, 0, "parent", "family@example.test", 1);
+            AddImportRow(workbook, 1, "spouse", "family@example.test", 2, spouse: 1);
+            AddImportRow(workbook, 2, "other", "family@example.test", 3, spouse: 1);
+            workbook.Save(path);
+            var error = Assert.Throws<AppException>(() => fixture.Service.UploadUserAccounts(path));
+            Assert.Contains("spouse already has a spouse", error.Message);
+            fixture.Context.ChangeTracker.Clear();
+            Assert.Equal(existing.Id, Assert.Single(fixture.Context.Accounts).Id);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void EmptyImportPreservesAccounts()
+    {
+        using var fixture = new Fixture();
+        var existing = fixture.Service.Create(Request("existing"));
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            new Workbook().Save(path);
+            Assert.Throws<AppException>(() => fixture.Service.UploadUserAccounts(path));
+            fixture.Context.ChangeTracker.Clear();
+            Assert.Equal(existing.Id, Assert.Single(fixture.Context.Accounts).Id);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void RegistrationAfterDeletingAllAccountsCreatesAnAdministrator()
+    {
+        using var fixture = new Fixture();
+        var previous = fixture.Service.Create(Request("previous"));
+        fixture.Context.Accounts.Single(account => account.Id == previous.Id).Role = Role.Admin;
+        fixture.Context.SaveChanges();
+        fixture.Service.DeleteAllUserAccounts();
+        var registration = new RegisterRequest { Title = "Mx", FirstName = "New", LastName = "Example", Email = "new@example.test", Dob = "01-01-2000", Password = "password", ConfirmPassword = "password", AcceptTerms = true };
+        Assert.True(fixture.Service.Register(registration, "http://localhost:4200").Succeeded);
+        fixture.Context.ChangeTracker.Clear();
+        Assert.Equal(Role.Admin, Assert.Single(fixture.Context.Accounts).Role);
     }
 
     [Fact]
@@ -324,25 +499,23 @@ public class ChildAccountTests
     }
 
     [Fact]
-    public void DeleteProtectsSpouseTargetsAndAllowsDeletingTheReferencingAccount()
+    public void DeleteClearsSurvivingSpouseReferences()
     {
         using var fixture = new Fixture();
         var target = fixture.Service.Create(Request("target"));
         var spouseRequest = Request("spouse");
         spouseRequest.SpouseAccountId = target.Id;
         var spouse = fixture.Service.Create(spouseRequest);
-
-        var error = Assert.Throws<AppException>(() => fixture.Service.Delete(target.Id));
-        Assert.Equal("Cannot delete an account referenced as a spouse", error.Message);
-        Assert.Equal(target.Id, fixture.Context.Accounts.Single(a => a.Id == spouse.Id).SpouseAccountId);
-        fixture.Context.ChangeTracker.Clear();
-        Assert.Throws<SqliteException>(() => fixture.Context.Database.ExecuteSqlInterpolated($"DELETE FROM AspNetUsers WHERE Id = {target.Id}"));
-
-        Assert.Throws<AppException>(() => fixture.Service.Delete(spouse.Id));
-        fixture.Service.Update(spouse.Id, SpouseUpdate(null));
-        fixture.Service.Delete(spouse.Id);
+        var legacy = fixture.Service.Create(Request("legacy"));
+        fixture.Context.Accounts.Single(account => account.Id == legacy.Id).SpouseAccountId = target.Id;
+        fixture.Context.SaveChanges();
         fixture.Service.Delete(target.Id);
-        Assert.Empty(fixture.Context.Accounts);
+        fixture.Context.ChangeTracker.Clear();
+        var survivors = fixture.Context.Accounts.ToList();
+        Assert.Equal(2, survivors.Count);
+        Assert.All(survivors, account => Assert.Null(account.SpouseAccountId));
+        Assert.Contains(survivors, account => account.Id == spouse.Id);
+        Assert.Contains(survivors, account => account.Id == legacy.Id);
     }
 
     [Theory]
@@ -357,50 +530,99 @@ public class ChildAccountTests
     }
 
     [Fact]
-    public void DeleteGuardsParentAndAllowsLeafDeletion()
+    public void DeleteRequiresPermissionForDescendantsAndDeletesTheWholeTree()
     {
         using var fixture = new Fixture();
         var root = fixture.Service.Create(Request("root"));
         var child = fixture.Service.Create(Request("child", root.Id));
         var grandchild = fixture.Service.Create(Request("grandchild", child.Id));
-
+        var grandchildEntity = fixture.Context.Accounts.Single(account => account.Id == grandchild.Id);
+        grandchildEntity.Role = Role.Admin;
+        grandchildEntity.Schedules = new List<Schedule> { new() };
+        grandchildEntity.UserFunctions = new List<AgentTask> { new() { UserFunction = "task", Group = "group" } };
+        grandchildEntity.RefreshTokens = new List<RefreshToken> { new() { Token = "test" } };
+        fixture.Context.SaveChanges();
+        var other = fixture.Service.Create(Request("other"));
         Assert.Throws<AppException>(() => fixture.Service.Delete(root.Id));
-        Assert.Throws<AppException>(() => fixture.Service.Delete(child.Id));
         fixture.Context.ChangeTracker.Clear();
-        Assert.Equal(3, fixture.Context.Accounts.Count());
-        fixture.Service.Delete(grandchild.Id);
-        fixture.Service.Delete(child.Id);
-        fixture.Service.Delete(root.Id);
+        Assert.Equal(4, fixture.Context.Accounts.Count());
+        fixture.Service.Delete(root.Id, deleteDescendants: true);
+        fixture.Context.ChangeTracker.Clear();
+        Assert.Equal(other.Id, Assert.Single(fixture.Context.Accounts).Id);
+        Assert.Empty(fixture.Context.Schedules);
+        Assert.Empty(fixture.Context.UserFunctions);
+        Assert.Empty(fixture.Context.RefreshTokens);
+    }
+
+    [Fact]
+    public void BulkDeleteRemovesAdminsAndChildren()
+    {
+        using var fixture = new Fixture();
+        var root = fixture.Service.Create(Request("root"));
+        var child = fixture.Service.Create(Request("child", root.Id));
+        fixture.Context.Accounts.Single(account => account.Id == child.Id).Role = Role.Admin;
+        fixture.Context.SaveChanges();
+        Assert.Empty(fixture.Service.DeleteAllUserAccounts());
+        fixture.Context.ChangeTracker.Clear();
         Assert.Empty(fixture.Context.Accounts);
     }
 
     [Fact]
-    public void BulkDeleteDoesNotOrphanChildrenOrPartiallyDelete()
-    {
-        using var fixture = new Fixture();
-        var root = fixture.Service.Create(Request("root"));
-        fixture.Service.Create(Request("child", root.Id));
-        fixture.Service.Create(Request("unrelated"));
-
-        Assert.Throws<AppException>(() => fixture.Service.DeleteAllUserAccounts());
-        fixture.Context.ChangeTracker.Clear();
-        Assert.Equal(3, fixture.Context.Accounts.Count());
-    }
-
-    [Fact]
-    public void BulkDeleteDoesNotDeleteSpouseLinkedAccountsOrPartiallyDelete()
+    public void BulkDeleteRemovesSpousesIncludingAdministrators()
     {
         using var fixture = new Fixture();
         var target = fixture.Service.Create(Request("target"));
         var spouseRequest = Request("spouse");
         spouseRequest.SpouseAccountId = target.Id;
-        fixture.Service.Create(spouseRequest);
-        fixture.Service.Create(Request("unrelated"));
-
-        var error = Assert.Throws<AppException>(() => fixture.Service.DeleteAllUserAccounts());
-        Assert.Equal("Cannot delete an account referenced as a spouse", error.Message);
+        var spouse = fixture.Service.Create(spouseRequest);
+        fixture.Context.Accounts.Single(account => account.Id == spouse.Id).Role = Role.Admin;
+        fixture.Context.SaveChanges();
+        Assert.Empty(fixture.Service.DeleteAllUserAccounts());
         fixture.Context.ChangeTracker.Clear();
-        Assert.Equal(3, fixture.Context.Accounts.Count());
+        Assert.Empty(fixture.Context.Accounts);
+    }
+
+    [Fact]
+    public void FailedDeletionRollsBackRelationshipsAndAccounts()
+    {
+        using var fixture = new Fixture();
+        var target = fixture.Service.Create(Request("target"));
+        var spouseRequest = Request("spouse");
+        spouseRequest.SpouseAccountId = target.Id;
+        var spouse = fixture.Service.Create(spouseRequest);
+        fixture.Context.Database.ExecuteSqlRaw("CREATE TABLE OtherReference (AccountId TEXT REFERENCES AspNetUsers(Id));");
+        fixture.Context.Database.ExecuteSqlInterpolated($"INSERT INTO OtherReference VALUES ({target.Id})");
+        Assert.Throws<DbUpdateException>(() => fixture.Service.Delete(target.Id));
+        Assert.Equal(target.Id, fixture.Context.Accounts.Single(account => account.Id == spouse.Id).SpouseAccountId);
+        Assert.Equal(2, fixture.Context.Accounts.Count());
+    }
+
+    [Fact]
+    public void BulkDeletionFailureRollsBackAdminLinksAndAccounts()
+    {
+        using var fixture = new Fixture();
+        var root = fixture.Service.Create(Request("root"));
+        var child = fixture.Service.Create(Request("admin-child", root.Id));
+        fixture.Context.Accounts.Single(account => account.Id == child.Id).Role = Role.Admin;
+        fixture.Context.SaveChanges();
+        fixture.Context.Database.ExecuteSqlRaw("CREATE TABLE OtherReference (AccountId TEXT REFERENCES AspNetUsers(Id));");
+        fixture.Context.Database.ExecuteSqlInterpolated($"INSERT INTO OtherReference VALUES ({root.Id})");
+        Assert.Throws<DbUpdateException>(() => fixture.Service.DeleteAllUserAccounts());
+        Assert.Equal(root.Id, fixture.Context.Accounts.Single(account => account.Id == child.Id).ParentAccountId);
+        Assert.Equal(2, fixture.Context.Accounts.Count());
+    }
+
+    [Fact]
+    public void DeleteHandlesLegacyParentCycles()
+    {
+        using var fixture = new Fixture();
+        var root = fixture.Service.Create(Request("root"));
+        var child = fixture.Service.Create(Request("child", root.Id));
+        fixture.Context.Accounts.Single(account => account.Id == root.Id).ParentAccountId = child.Id;
+        fixture.Context.SaveChanges();
+        fixture.Service.Delete(root.Id, deleteDescendants: true);
+        fixture.Context.ChangeTracker.Clear();
+        Assert.Empty(fixture.Context.Accounts);
     }
 
     [Fact]
@@ -432,6 +654,23 @@ public class ChildAccountTests
         Assert.Null(fixture.Context.Accounts.Single(a => a.Id == "old").SpouseAccountId);
         Assert.Throws<SqliteException>(() => fixture.Context.Database.ExecuteSqlRaw("UPDATE AspNetUsers SET ParentAccountId = 'missing' WHERE Id = 'old'"));
         Assert.Throws<SqliteException>(() => fixture.Context.Database.ExecuteSqlRaw("UPDATE AspNetUsers SET SpouseAccountId = 'missing' WHERE Id = 'old'"));
+    }
+
+    private static void AddImportRow(Workbook workbook, int row, string name, string email, int day, int? parent = null, int? spouse = null)
+    {
+        var cells = workbook.Worksheets[0].Cells;
+        cells[row, 0].PutValue("Mx");
+        cells[row, 1].PutValue(name);
+        cells[row, 2].PutValue("Example");
+        cells[row, 3].PutValue(email);
+        cells[row, 5].PutValue(new DateTime(2000, 1, day));
+        var style = workbook.CreateStyle();
+        style.Number = 14;
+        cells[row, 5].SetStyle(style);
+        cells[row, 6].PutValue("password");
+        cells[row, 7].PutValue("Acolyte");
+        if (parent.HasValue) cells[row, 9].PutValue(parent.Value);
+        if (spouse.HasValue) cells[row, 10].PutValue(spouse.Value);
     }
 
     private static CreateRequest Request(string name, string? parentId = null) => new()

@@ -20,6 +20,11 @@ export const routes: Routes = [
     loadChildren: () => import('./accounts.management/navigation.routes').then((x) => x.routes),
   },
   {
+    path: 'schedule',
+    canActivate: [AuthGuard],
+    loadChildren: () => import('./schedule/schedule.module').then((x) => x.ScheduleModule),
+  },
+  {
     path: 'floating',
     component: FloatingSchedulesComponent,
   },

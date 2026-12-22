@@ -12,6 +12,7 @@ import { AuthenticateResponse } from '../shared/openapi-api-client/model/authent
 
 import { Router } from '@angular/router';
 import { AccountService } from '../services';
+import { Role } from '../entities';
 
 import { isAuthenticateResponse, isMfaResponse } from '../core/helpers/auth-response';
 import { Constants } from '../core/helpers/constants';
@@ -131,7 +132,7 @@ export class LoginPromptComponent implements OnInit, OnDestroy {
 
           // Normal login with token
           if (isAuthenticateResponse(data) && data.jwtToken?.trim()) {
-            this.completeLogin();
+            this.completeLogin(data);
             return;
           }
 
@@ -181,7 +182,7 @@ export class LoginPromptComponent implements OnInit, OnDestroy {
             return;
           }
 
-          this.completeLogin();
+          this.completeLogin(response);
         },
         error: (err: unknown) => {
           const msg = getErrorMessage(err, 'Invalid code');
@@ -197,12 +198,12 @@ export class LoginPromptComponent implements OnInit, OnDestroy {
       });
   }
 
-  private completeLogin(): void {
+  private completeLogin(response: AuthenticateResponse): void {
     this.showMfa = false;
     this.mfaEmail = '';
     this.mfaDob = '';
     this.modalService.hideLogin();
-    this.router.navigate(['/accounts/tree']);
+    this.router.navigate([response.role === Role.User ? '/schedule' : '/accounts/tree']);
   }
 
   onMfaCancelled(): void {

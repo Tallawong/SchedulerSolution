@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { BehaviorSubject, of } from 'rxjs';
+import { HttpEventType, HttpResponse } from '@angular/common/http';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { By } from '@angular/platform-browser';
 import { Account } from '../entities';
@@ -34,6 +35,8 @@ describe('Accounts tree routing', () => {
           getAllDates: () => of({ id: '', scheduleDateTimes: [] }),
           getAllAgentTaskConfigs: () => of([]),
           getTimeSlotsTasks: () => of([]),
+          isAdmin: () => true,
+          uploadAccountsFile: vi.fn(() => of(new HttpResponse({ status: 200 }))),
         } },
         { provide: AlertService, useValue: { clear: vi.fn(), error: vi.fn(), info: vi.fn() } },
       ],
@@ -110,6 +113,49 @@ describe('Accounts tree routing', () => {
     harness.detectChanges();
     expect(TestBed.inject(Router).url).toBe('/accounts/tree');
     expect(harness.fixture.debugElement.query(By.directive(MainTreeComponent))).not.toBeNull();
+  });
+
+  it('reloads and displays server accounts after a successful import', async () => {
+    const oldAccount = { ...new Account(), id: 'old', email: 'old@example.test', firstName: 'Old', role: 'User' } as Account;
+    const newAccount = { ...new Account(), id: 'new', email: 'new@example.test', firstName: 'New', role: 'User' } as Account;
+    const service = TestBed.inject(AccountService);
+    const getAll = vi.spyOn(service, 'getAll').mockReturnValueOnce(of([oldAccount])).mockReturnValueOnce(of([newAccount]));
+    const upload = new Subject<HttpResponse<Account[]> | { type: HttpEventType.Sent }>();
+    vi.spyOn(service, 'uploadAccountsFile').mockReturnValue(upload);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/accounts/tree', AccountsTabsComponent);
+    expect(getAll).toHaveBeenCalledTimes(1);
+    await harness.navigateByUrl('/accounts/tree/import-accounts', AccountsTabsComponent);
+    const importer = harness.fixture.debugElement.query(By.directive(IgniteImportComponent)).componentInstance as IgniteImportComponent;
+    importer.file.set(new File(['test'], 'accounts.xlsx'));
+    importer.upload();
+    upload.next({ type: HttpEventType.Sent });
+    expect(getAll).toHaveBeenCalledTimes(1);
+    upload.next(new HttpResponse({ status: 200 }));
+    upload.complete();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(TestBed.inject(Router).url).toBe('/accounts/tree');
+    expect(getAll).toHaveBeenCalledTimes(2);
+    const tree = harness.fixture.debugElement.query(By.directive(MainTreeComponent)).componentInstance as MainTreeComponent;
+    expect(tree.accounts()).toEqual([newAccount]);
+    expect(harness.fixture.nativeElement.textContent).toContain('new@example.test');
+    expect(harness.fixture.nativeElement.textContent).not.toContain('old@example.test');
+  });
+
+  it('reports an account reload failure after a successful import', async () => {
+    const service = TestBed.inject(AccountService);
+    vi.spyOn(service, 'getAll').mockReturnValue(throwError(() => new Error('offline')));
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/accounts/tree/import-accounts', AccountsTabsComponent);
+    const importer = harness.fixture.debugElement.query(By.directive(IgniteImportComponent)).componentInstance as IgniteImportComponent;
+    importer.file.set(new File(['test'], 'accounts.xlsx'));
+    importer.upload();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const tree = harness.fixture.debugElement.query(By.directive(MainTreeComponent)).componentInstance as MainTreeComponent;
+    expect(tree.error()).toContain('Unable to load accounts');
+    expect(tree.accounts()).toEqual([]);
   });
 
   it('navigates to the import workflows and back to the tree', async () => {

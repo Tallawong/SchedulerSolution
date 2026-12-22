@@ -232,6 +232,28 @@ describe('AccountService generated API wrapper', () => {
     http.expectNone(`${apiUrl}/refresh-token`);
   });
 
+  it('signs out and cancels refresh only after successful bulk deletion', () => {
+    login();
+    service.deleteAllUserAccounts().subscribe();
+    const request = http.expectOne(`${apiUrl}/delete-all-user-accounts`);
+    expect(request.request.withCredentials).toBe(true);
+    expect(service.accountValue).not.toBeNull();
+    request.flush([]);
+    expect(service.accountValue).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(['/account/login']);
+    http.expectNone(`${apiUrl}/revoke-token`);
+    vi.advanceTimersByTime(3600_000);
+    http.expectNone(`${apiUrl}/refresh-token`);
+  });
+
+  it('keeps the session when bulk deletion fails', () => {
+    const account = login();
+    service.deleteAllUserAccounts().subscribe({ error: () => {} });
+    http.expectOne(`${apiUrl}/delete-all-user-accounts`).flush('failed', { status: 400, statusText: 'Bad Request' });
+    expect(service.accountValue).toEqual(account);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('keeps JWT authorization but does not enable cookies on ordinary API requests', () => {
     const account = login();
     service.getAll().subscribe();
@@ -498,7 +520,6 @@ describe('AccountService generated API wrapper', () => {
         confirmPassword: null,
       },
     ],
-    ['deleteAllAccounts', 'DELETE', '/delete-all-user-accounts', (s) => s.deleteAllUserAccounts()],
     ['getAutoEmail', 'GET', '/auto-email', (s) => s.getAutoEmail()],
     ['setAutoEmail', 'PUT', '/auto-email', (s) => s.setAutoEmail(false), false],
     ['getConfigs', 'GET', '/get-all-agent-task-configs', (s) => s.getAllAgentTaskConfigs()],

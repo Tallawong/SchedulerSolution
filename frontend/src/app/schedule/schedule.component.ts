@@ -205,6 +205,7 @@ export class ScheduleComponent implements OnInit, AfterViewInit {
                   account.userFunctions.length > 0
                     ? account.userFunctions[account.userFunctions.length - 1].functionId ?? 0
                     : 0;
+                this.cdr.markForCheck();
 
                 this.accountService
                   .getAvailablePoolElementsForAccount(account.id)
@@ -217,6 +218,7 @@ export class ScheduleComponent implements OnInit, AfterViewInit {
                           this.getConcatPoolElement(this.poolElements[0]),
                         );
                       }
+                      this.cdr.markForCheck();
                     },
                     error: (error) => {
                       this.alertService.error(error);
@@ -316,12 +318,14 @@ export class ScheduleComponent implements OnInit, AfterViewInit {
         },
         complete: () => {
           this.isAdding = false;
+          this.cdr.markForCheck();
         },
         error: (error) => {
           this.addingSchedule = false;
           this.alertService.error(error);
           this.isAdding = false;
           this.updateSchedulesAndPoolFromServer();
+          this.cdr.markForCheck();
         },
       });
   }
@@ -337,11 +341,13 @@ export class ScheduleComponent implements OnInit, AfterViewInit {
 
           this.schedules = account.schedules;
           schedule2Delete.deleting = false;
+          this.cdr.markForCheck();
         },
         error: (error) => {
           this.alertService.error(error);
           this.updateSchedulesAndPoolFromServer();
           schedule2Delete.deleting = false;
+          this.cdr.markForCheck();
         },
       });
   }
@@ -368,6 +374,7 @@ export class ScheduleComponent implements OnInit, AfterViewInit {
                     this.getConcatPoolElement(this.poolElements[0]),
                   );
                 }
+                this.cdr.markForCheck();
               },
               error: (error) => {
                 this.alertService.error(error);
@@ -401,6 +408,7 @@ export class ScheduleComponent implements OnInit, AfterViewInit {
     this.schedules = schedules; //.slice();
 
     this.dataSource.data = this.schedules;
+    this.cdr.markForCheck();
     // this.dataSource.paginator = this.paginator;
     // this.dataSource.sort = this.sort;
   }

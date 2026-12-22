@@ -245,6 +245,20 @@ describe('LoginPromptComponent', () => {
     expect(component.loading()).toBe(false);
   });
 
+  it('sends a regular user to their schedule page after login', () => {
+    login.mockReturnValue(of({ dob: '01-01-2000', jwtToken: 'jwt', role: 'User' }));
+    component.onSubmit();
+    expect(modalService.hideLogin).toHaveBeenCalledOnce();
+    expect(navigate).toHaveBeenCalledWith(['/schedule']);
+  });
+
+  it('sends a regular user to their schedule page after MFA', () => {
+    verifyMfa.mockReturnValue(of({ dob: '01-01-2000', jwtToken: 'jwt', role: 'User' }));
+    component.onMfaVerify('123456');
+    expect(modalService.hideLogin).toHaveBeenCalledOnce();
+    expect(navigate).toHaveBeenCalledWith(['/schedule']);
+  });
+
   it('rejects a non-MFA login response without a JWT', () => {
     const response: MfaResponse = { dob: null, mfaRequired: false };
     login.mockReturnValue(of(response));

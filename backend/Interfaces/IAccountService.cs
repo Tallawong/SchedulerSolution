@@ -49,7 +49,7 @@ public interface IAccountService
 
     SchedulePoolElement RemoveFromPool(int id, string email, string userFunction);
 
-    void Delete(string id);
+    void Delete(string id, bool deleteDescendants = false);
 
     List<AgentTaskConfig> GetAllAgentTaskConfigs();
 

@@ -23,7 +23,7 @@ describe('MainTreeComponent', () => {
     { id: '1', firstName: 'Ada', lastName: 'Smith', email: 'ada@example.com', title: 'Ms', role: Role.User, dob: '12-02-1990', phoneNumber: '123' },
     { id: '2', firstName: 'Sam', lastName: 'Jones', email: 'sam@example.com', title: 'Mr', role: Role.Admin, dob: '01-01-1980', phoneNumber: '' },
   ] as Account[];
-  let service: { getAll: ReturnType<typeof vi.fn>; getAllDates: ReturnType<typeof vi.fn>; generateSchedules: ReturnType<typeof vi.fn>; downloadSchedulesFile: ReturnType<typeof vi.fn>; getById: ReturnType<typeof vi.fn>; getAllAgentTaskConfigs: ReturnType<typeof vi.fn>; isAdmin: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn>; account: BehaviorSubject<Account | null> };
+  let service: { getAll: ReturnType<typeof vi.fn>; getAllDates: ReturnType<typeof vi.fn>; generateSchedules: ReturnType<typeof vi.fn>; downloadSchedulesFile: ReturnType<typeof vi.fn>; getById: ReturnType<typeof vi.fn>; getAllAgentTaskConfigs: ReturnType<typeof vi.fn>; isAdmin: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn>; deleteAllUserAccounts: ReturnType<typeof vi.fn>; account: BehaviorSubject<Account | null> };
   let modalClose: ReturnType<typeof vi.fn>;
   let modalOpen: ReturnType<typeof vi.fn>;
   let alerts: { clear: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
@@ -32,7 +32,7 @@ describe('MainTreeComponent', () => {
     Object.defineProperty(document, 'adoptedStyleSheets', { configurable: true, writable: true, value: [] });
     vi.stubGlobal('ResizeObserver', class { observe(): void {} unobserve(): void {} disconnect(): void {} });
     vi.spyOn(signalR.HubConnectionBuilder.prototype, 'build').mockReturnValue({ on: vi.fn(), start: vi.fn(() => Promise.resolve()), stop: vi.fn(() => Promise.resolve()) } as unknown as signalR.HubConnection);
-    service = { getAll: vi.fn(() => of(accounts)), getAllDates: vi.fn(() => of({ scheduleDateTimes: [] })), generateSchedules: vi.fn(() => of(true)), downloadSchedulesFile: vi.fn(() => of(new Blob())), getById: vi.fn((id: string) => of({ ...new Account(), ...accounts.find((account) => account.id === id) })), getAllAgentTaskConfigs: vi.fn(() => of([])), isAdmin: vi.fn(() => true), update: vi.fn(() => of(accounts[0])), create: vi.fn(() => of({})), delete: vi.fn(() => of({})), account: new BehaviorSubject<Account | null>(accounts[1]) };
+    service = { getAll: vi.fn(() => of(accounts)), getAllDates: vi.fn(() => of({ scheduleDateTimes: [] })), generateSchedules: vi.fn(() => of(true)), downloadSchedulesFile: vi.fn(() => of(new Blob())), getById: vi.fn((id: string) => of({ ...new Account(), ...accounts.find((account) => account.id === id) })), getAllAgentTaskConfigs: vi.fn(() => of([])), isAdmin: vi.fn(() => true), update: vi.fn(() => of(accounts[0])), create: vi.fn(() => of({})), delete: vi.fn(() => of({})), deleteAllUserAccounts: vi.fn(() => of([accounts[1]])), account: new BehaviorSubject<Account | null>(accounts[1]) };
     modalClose = vi.fn();
     modalOpen = vi.fn(() => ({ close: modalClose }));
     alerts = { clear: vi.fn(), error: vi.fn() };
@@ -244,6 +244,69 @@ describe('MainTreeComponent', () => {
     expect(fixture.componentInstance.accounts()).toHaveLength(2);
   });
 
+  it('confirms bulk deletion of all accounts and supports cancellation', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const button = fixture.nativeElement.querySelector('.tree-delete-all') as HTMLButtonElement;
+    expect(button.textContent?.trim()).toBe('Delete All');
+    expect((fixture.nativeElement.querySelector('.tree-delete') as HTMLButtonElement).textContent?.trim()).toBe('Delete Selected');
+    button.click();
+    fixture.detectChanges();
+    expect(component.deleteDialog()?.isOpen).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('including all administrators and your own account');
+    expect(fixture.nativeElement.textContent).toContain('next person to register will become an administrator');
+    expect(service.deleteAllUserAccounts).not.toHaveBeenCalled();
+    component.cancelDelete();
+    component.deleteAllAccounts();
+    expect(service.deleteAllUserAccounts).not.toHaveBeenCalled();
+    component.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    component.editor()!.form.markAsDirty();
+    component.confirmDeleteAll();
+    expect(component.pendingDeleteAll()).toBe(false);
+    expect(component.error()).toContain('Save or discard');
+    component.editor()!.form.markAsPristine();
+    const response = new Subject<Account[]>();
+    service.deleteAllUserAccounts.mockReturnValue(response);
+    component.confirmDeleteAll();
+    component.deleteAccount();
+    fixture.detectChanges();
+    expect(service.deleteAllUserAccounts).toHaveBeenCalledOnce();
+    expect(button.disabled).toBe(true);
+    component.selectAccount(accounts[1]);
+    expect(component.selectedAccount()?.id).toBe('1');
+    response.next([]);
+    fixture.detectChanges();
+    expect(component.accounts()).toEqual([]);
+    expect(component.selectedAccount()).toBeNull();
+    expect(component.deleting()).toBe(false);
+    expect(button.disabled).toBe(true);
+  });
+
+  it('enables bulk deletion when only administrators remain', () => {
+    service.getAll.mockReturnValue(of([accounts[1]]));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('.tree-delete-all') as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    button.click();
+    expect(fixture.componentInstance.pendingDeleteAll()).toBe(true);
+  });
+
+  it('preserves accounts and reports a rejected bulk deletion', () => {
+    service.deleteAllUserAccounts.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: 'Cannot delete an account with child accounts' })));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.confirmDeleteAll();
+    fixture.componentInstance.deleteAccount();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.accounts()).toEqual(accounts);
+    expect(fixture.componentInstance.error()).toBe('Cannot delete an account with child accounts');
+    expect(fixture.componentInstance.deleting()).toBe(false);
+    expect((fixture.nativeElement.querySelector('.tree-delete-all') as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('deletes only after confirmation and blocks navigation while deletion is pending', () => {
     const request = new Subject<object>();
     service.delete.mockReturnValue(request);
@@ -259,6 +322,7 @@ describe('MainTreeComponent', () => {
     expect((fixture.nativeElement.querySelector('.tree-delete') as HTMLButtonElement).disabled).toBe(true);
     fixture.componentInstance.selectAccount(accounts[1]);
     expect(fixture.componentInstance.selectedAccount()?.id).toBe('1');
+    service.getAll.mockReturnValue(of([accounts[1]]));
     request.next({});
     fixture.detectChanges();
     expect(fixture.componentInstance.accounts()).toEqual([accounts[1]]);
@@ -281,7 +345,7 @@ describe('MainTreeComponent', () => {
     fixture.componentInstance.confirmDelete();
     fixture.componentInstance.deleteAccount();
     fixture.detectChanges();
-    expect(fixture.componentInstance.error()).toContain('Unable to delete');
+    expect(fixture.componentInstance.error()).toContain('failed');
     expect(fixture.componentInstance.selectedAccount()?.id).toBe('1');
     expect(fixture.componentInstance.accounts()).toHaveLength(2);
     fixture.componentInstance.openCreateAccount();
@@ -541,15 +605,23 @@ describe('MainTreeComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.createParent()?.id).toBe('1');
     expect(fixture.nativeElement.querySelector('.editor-panel').textContent).toContain('Adding a child to ada@example.com');
+    expect(accountButton.closest('igx-tree-node')?.classList.contains('show-draft-toggle')).toBe(true);
     const create = fixture.debugElement.query(By.directive(IgniteCreateAccountComponent)).componentInstance as IgniteCreateAccountComponent;
-    create.model.set({ title: 'Ms', firstName: 'Child', lastName: 'Smith', email: child.email, dob: '1990-02-12', phoneNumber: '', role: Role.User, password: 'secret1', confirmPassword: 'secret1' });
+    const emailInput = fixture.nativeElement.querySelector('app-ignite-create-account input[type="email"]') as HTMLInputElement;
+    expect(emailInput.value).toBe('ada@example.com');
+    expect(create.hasChanges()).toBe(false);
+    emailInput.value = child.email;
+    emailInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(create.model().email).toBe(child.email);
+    create.model.update(value => ({ ...value, title: 'Ms', firstName: 'Child', lastName: 'Smith', dob: '1990-02-12', password: 'secret1', confirmPassword: 'secret1' }));
     create.termsAccepted.set(true);
     service.getAll.mockReturnValue(of([...accounts, child]));
     create.save();
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ parentAccountId: '1' }));
+    expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ parentAccountId: '1', email: child.email }));
     const nodes = fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent)).map(item => item.componentInstance as IgxTreeNodeComponent<Account>);
     const childNode = nodes.find(node => node.data?.id === '3')!;
     expect(childNode.parentNode?.data?.id).toBe('1');
@@ -579,7 +651,7 @@ describe('MainTreeComponent', () => {
     const create = fixture.debugElement.query(By.directive(IgniteCreateAccountComponent)).componentInstance as IgniteCreateAccountComponent;
     service.create.mockReturnValue(of(child));
     service.getAll.mockReturnValue(of([...accounts, child]));
-    create.model.set({ title: 'Ms', firstName: 'Child', lastName: 'Smith', email: child.email, dob: '1990-02-13', phoneNumber: '', role: Role.User, password: 'secret1', confirmPassword: 'secret1' });
+    create.model.update(value => ({ ...value, title: 'Ms', firstName: 'Child', lastName: 'Smith', dob: '1990-02-13', password: 'secret1', confirmPassword: 'secret1' }));
     create.termsAccepted.set(true);
     create.save();
     fixture.detectChanges();
@@ -625,6 +697,62 @@ describe('MainTreeComponent', () => {
     expect(fixture.nativeElement.querySelector('.tree-scroll').textContent).toContain('child@example.com');
     expect(fixture.nativeElement.querySelector('.tree-scroll').textContent).toContain('grandchild@example.com');
     expect(fixture.nativeElement.querySelector('.tree-scroll').textContent).not.toContain('unrelated@example.com');
+  });
+
+  it('shows direct-child counts and toggles branches without selecting accounts', async () => {
+    const child = { ...accounts[0], id: '3', parentAccountId: '1', firstName: 'Child', email: 'child@example.com' };
+    const sibling = { ...accounts[0], id: '4', parentAccountId: '1', firstName: 'Sibling', email: 'sibling@example.com' };
+    const grandchild = { ...accounts[0], id: '5', parentAccountId: '3', firstName: 'Grandchild', email: 'grandchild@example.com' };
+    service.getAll.mockReturnValue(of([...accounts, child, sibling, grandchild]));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const nodes = () => fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent))
+      .map(item => item.componentInstance as IgxTreeNodeComponent<Account>);
+    const parent = nodes().find(node => node.data?.id === '1')!;
+    const leaf = nodes().find(node => node.data?.id === '2')!;
+    const disclosure = parent.nativeElement.querySelector(':scope > .igx-tree-node__wrapper .child-disclosure') as HTMLButtonElement;
+    expect(parent.expanded).toBe(false);
+    expect(disclosure.textContent?.trim()).toBe('2');
+    expect(disclosure.getAttribute('aria-expanded')).toBe('false');
+    expect(disclosure.getAttribute('aria-label')).toContain('2 children');
+    expect(leaf.nativeElement.querySelector(':scope > .igx-tree-node__wrapper .child-disclosure')).toBeNull();
+    const treeKeydown = vi.fn();
+    fixture.nativeElement.querySelector('igx-tree').addEventListener('keydown', treeKeydown);
+    const keydown = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    expect(disclosure.dispatchEvent(keydown)).toBe(true);
+    expect(treeKeydown).not.toHaveBeenCalled();
+    disclosure.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    disclosure.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(parent.expanded).toBe(true);
+    expect(disclosure.getAttribute('aria-expanded')).toBe('true');
+    expect(fixture.componentInstance.selectedAccount()).toBeNull();
+    const childNode = nodes().find(node => node.data?.id === '3')!;
+    const nested = childNode.nativeElement.querySelector(':scope > .igx-tree-node__wrapper .child-disclosure') as HTMLButtonElement;
+    expect(nested.textContent?.trim()).toBe('1');
+    expect(nested.getAttribute('aria-label')).toContain('1 child');
+    nested.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(childNode.expanded).toBe(true);
+    expect(fixture.componentInstance.selectedAccount()).toBeNull();
+    disclosure.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(parent.expanded).toBe(false);
+    expect(disclosure.getAttribute('aria-expanded')).toBe('false');
+    fixture.componentInstance.setFilter('grandchild');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const filteredParent = nodes().find(node => node.data?.id === '1')!;
+    expect(filteredParent.nativeElement.querySelector(':scope > .igx-tree-node__wrapper .child-disclosure')?.textContent?.trim()).toBe('2');
   });
 
   it('reveals children when selecting a parent and still allows collapsing its branch', async () => {
@@ -705,17 +833,43 @@ describe('MainTreeComponent', () => {
     expect(childWithoutChildren.nativeElement.querySelector(':scope > .igx-tree-node__wrapper .tree-account-icon')?.classList.contains('parent-icon')).toBe(false);
   });
 
-  it('blocks deleting an account with children', () => {
+  it('confirms and deletes descendants and clears spouse links even if refresh fails', () => {
     const child = { ...accounts[0], id: '3', parentAccountId: '1' };
-    service.getAll.mockReturnValue(of([...accounts, child]));
+    const grandchild = { ...accounts[0], id: '4', parentAccountId: '3', role: Role.Admin };
+    const survivor = { ...accounts[1], spouseAccountId: '3' };
+    service.getAll.mockReturnValue(of([accounts[0], survivor, child, grandchild]));
     const fixture = TestBed.createComponent(MainTreeComponent);
     fixture.detectChanges();
     fixture.componentInstance.selectAccount(accounts[0]);
     fixture.detectChanges();
     fixture.componentInstance.confirmDelete();
-    expect(fixture.componentInstance.error()).toContain('child accounts');
-    expect(fixture.componentInstance.pendingDelete()).toBeNull();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('all its descendants');
+    expect(fixture.nativeElement.textContent).toContain('administrator descendants');
     expect(service.delete).not.toHaveBeenCalled();
+    service.getAll.mockReturnValue(throwError(() => new Error('offline')));
+    fixture.componentInstance.deleteAccount();
+    expect(service.delete).toHaveBeenCalledWith('1');
+    expect(fixture.componentInstance.accounts()).toEqual([{ ...survivor, spouseAccountId: null }]);
+    expect(fixture.componentInstance.error()).toContain('could not be refreshed');
+  });
+
+  it('prevents non-admin subtree and bulk deletion', () => {
+    const child = { ...accounts[0], id: '3', parentAccountId: '1' };
+    service.getAll.mockReturnValue(of([...accounts, child]));
+    service.isAdmin.mockReturnValue(false);
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    fixture.componentInstance.confirmDelete();
+    expect(fixture.componentInstance.error()).toContain('Only an administrator');
+    expect(fixture.componentInstance.pendingDelete()).toBeNull();
+    expect((fixture.nativeElement.querySelector('.tree-delete-all') as HTMLButtonElement).disabled).toBe(true);
+    fixture.componentInstance.confirmDeleteAll();
+    expect(fixture.componentInstance.pendingDeleteAll()).toBe(false);
+    expect(service.delete).not.toHaveBeenCalled();
+    expect(service.deleteAllUserAccounts).not.toHaveBeenCalled();
   });
 
   it('explains a parent deletion conflict returned by the server', () => {
@@ -738,7 +892,7 @@ describe('MainTreeComponent', () => {
     fixture.detectChanges();
     fixture.componentInstance.confirmDelete();
     fixture.componentInstance.deleteAccount();
-    expect(fixture.componentInstance.error()).toContain('Spouse field');
+    expect(fixture.componentInstance.error()).toContain('referenced as a spouse');
     expect(fixture.componentInstance.accounts()).toEqual(accounts);
   });
 
@@ -747,12 +901,27 @@ describe('MainTreeComponent', () => {
     fixture.detectChanges();
     fixture.componentInstance.openCreateAccount(accounts[0]);
     fixture.detectChanges();
+    const create = fixture.debugElement.query(By.directive(IgniteCreateAccountComponent)).componentInstance as IgniteCreateAccountComponent;
+    expect(create.model().email).toBe(accounts[0].email);
+    expect(create.hasChanges()).toBe(false);
     fixture.componentInstance.openCreateAccount(accounts[1]);
     fixture.detectChanges();
     expect(fixture.componentInstance.createParent()?.id).toBe('2');
-    expect(fixture.debugElement.query(By.directive(IgniteCreateAccountComponent)).componentInstance.parentAccountId()).toBe('2');
-    const create = fixture.debugElement.query(By.directive(IgniteCreateAccountComponent)).componentInstance as IgniteCreateAccountComponent;
-    create.model.update(value => ({ ...value, firstName: 'Draft' }));
+    expect(create.parentAccountId()).toBe('2');
+    expect(create.model().email).toBe(accounts[1].email);
+    expect(create.hasChanges()).toBe(false);
+    fixture.componentInstance.openCreateAccount();
+    fixture.detectChanges();
+    expect(create.model().email).toBe('');
+    expect(create.hasChanges()).toBe(false);
+    fixture.componentInstance.openCreateAccount(accounts[1]);
+    fixture.detectChanges();
+    expect(create.model().email).toBe(accounts[1].email);
+    create.model.update(value => ({ ...value, email: '' }));
+    expect(create.hasChanges()).toBe(true);
+    fixture.componentInstance.openCreateAccount(accounts[0]);
+    expect(fixture.componentInstance.createParent()?.id).toBe('2');
+    create.model.update(value => ({ ...value, email: accounts[1].email, firstName: 'Draft' }));
     fixture.componentInstance.openCreateAccount(accounts[0]);
     expect(fixture.componentInstance.createParent()?.id).toBe('2');
     expect(fixture.componentInstance.error()).toContain('discard');
@@ -1239,6 +1408,28 @@ describe('MainTreeComponent', () => {
     expect(phone.labels?.[0]?.textContent?.trim()).toBe('Phone number');
     expect(labels.some((item) => item.nativeElement === phone.labels?.[0])).toBe(true);
     expect(fixture.nativeElement.querySelector('igx-select label')?.textContent?.trim()).toBe('Role');
+  });
+
+  it('hides role and spouse controls for child accounts without changing existing data', () => {
+    const child = { ...accounts[0], id: 'child', parentAccountId: '1', spouseAccountId: '2', role: Role.Admin };
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.componentInstance.selectAccount(child);
+    fixture.detectChanges();
+    const editor = fixture.componentInstance.editor()!;
+    expect(fixture.nativeElement.querySelector('.role-row')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#spouse-filter')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Changing a spouse');
+    expect(editor.form.controls.role.value).toBe(Role.Admin);
+    expect(editor.form.controls.spouseAccountId.value).toBe('2');
+    editor.form.controls.firstName.setValue('Updated');
+    service.update.mockReturnValue(of({ ...child, firstName: 'Updated' }));
+    editor.save();
+    expect(service.update).toHaveBeenCalledWith('child', expect.objectContaining({ firstName: 'Updated', role: Role.Admin }));
+    expect(service.update.mock.calls[0][1]).not.toHaveProperty('spouseAccountId');
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.role-row')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('#spouse-filter')).toBeTruthy();
   });
 
   it('displays the account role and updates it when a different role is selected', async () => {

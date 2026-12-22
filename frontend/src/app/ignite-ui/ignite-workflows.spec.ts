@@ -2,13 +2,13 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpEvent, HttpEventType, HttpResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { IgxGridComponent, IgxPaginatorComponent, IgxSelectComponent, SortingDirection } from 'igniteui-angular';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { IgniteAcceptTermsComponent, IgniteEmailAndDobComponent, IgniteFirstLastComponent, IgniteHonorificsComponent, IgniteMobileNumberComponent, IgnitePasswordComponent } from '../core/ignite-controls';
 import { IgniteScheduleDateTimeComponent } from '../core/ignite-controls/schedule-date-time/ignite-schedule-date-time.component';
@@ -55,8 +55,8 @@ describe('Ignite workflows', () => {
       deleteTimeSlotsTasks: vi.fn(() => of(null)),
       create: vi.fn(() => of({})),
       getAll: vi.fn(() => of([])),
-      uploadAccountsFile: vi.fn(() => of({})),
-      uploadTimeSlotsFile: vi.fn(() => of({})),
+      uploadAccountsFile: vi.fn(() => of(new HttpResponse({ status: 200 }))),
+      uploadTimeSlotsFile: vi.fn(() => of(new HttpResponse({ status: 200 }))),
     };
     TestBed.configureTestingModule({
       providers: [provideAnimations(), provideRouter([]), { provide: AccountService, useValue: service },
@@ -463,16 +463,23 @@ describe('Ignite workflows', () => {
     expect(buttons[0].disabled).toBe(true);
   });
 
-  it('shows the role for root accounts and hides it for children', () => {
+  it('shows role and spouse for root accounts and hides them for children', () => {
     const fixture = TestBed.createComponent(IgniteCreateAccountComponent);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.create-role-row igx-select')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('Spouse');
+    fixture.componentInstance.spouseControl.setValue('other-account');
     fixture.componentRef.setInput('parentAccountId', 'parent-id');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.create-role-row')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Spouse');
+    expect(fixture.nativeElement.textContent).not.toContain('Choosing a spouse');
+    expect(fixture.componentInstance.spouseId()).toBe('');
+    expect(fixture.componentInstance.model().role).toBe(Role.User);
     fixture.componentRef.setInput('parentAccountId', null);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.create-role-row igx-select')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('Spouse');
   });
 
   it('selects a top-level spouse when creating an account', async () => {
@@ -514,15 +521,17 @@ describe('Ignite workflows', () => {
     const fixture = TestBed.createComponent(IgniteCreateAccountComponent);
     fixture.componentRef.setInput('embedded', true);
     fixture.componentRef.setInput('parentAccountId', 'parent-id');
+    fixture.componentRef.setInput('parentEmail', 'ada@example.com');
     const component = fixture.componentInstance;
     component.model.set({ title: 'Ms', firstName: 'Ada', lastName: 'Smith', email: 'ada@example.com', dob: '1990-02-12', phoneNumber: '', role: Role.Admin, password: 'secret1', confirmPassword: 'secret1' });
     component.termsAccepted.set(true);
     const created = vi.fn();
     component.created.subscribe(created);
     fixture.detectChanges();
+    component.spouseControl.setValue('other-account');
     component.save();
-    expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ parentAccountId: 'parent-id', role: Role.User }));
-    expect(created).toHaveBeenCalledWith(expect.objectContaining({ role: Role.User }));
+    expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ parentAccountId: 'parent-id', role: Role.User, spouseAccountId: null }));
+    expect(created).toHaveBeenCalledWith(expect.objectContaining({ role: Role.User, spouseAccountId: null }));
   });
 
   it('validates account creation and sends the expected date format', async () => {
@@ -565,6 +574,7 @@ describe('Ignite workflows', () => {
     const fixture = TestBed.createComponent(IgniteCreateAccountComponent);
     fixture.componentRef.setInput('embedded', true);
     fixture.componentRef.setInput('parentAccountId', 'parent-id');
+    fixture.componentRef.setInput('parentEmail', 'ada@example.com');
     const component = fixture.componentInstance;
     component.model.set({ title: 'Ms', firstName: 'Ada', lastName: 'Smith', email: 'ada@example.com', dob: '1990-02-12', phoneNumber: '', role: Role.User, password: 'secret1', confirmPassword: 'secret1' });
     component.termsAccepted.set(true);
@@ -598,6 +608,16 @@ describe('Ignite workflows', () => {
     expect(backButton(fixture.nativeElement).disabled).toBe(true);
   });
 
+  it.each(['accounts', 'time-slots'] as const)('shows family import guidance only for %s', (type) => {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { data: { importType: type } } } });
+    const fixture = TestBed.createComponent(IgniteImportComponent);
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text.includes('Optional columns J and K')).toBe(type === 'accounts');
+    expect(text.includes('earlier row')).toBe(type === 'accounts');
+    expect(text.includes('replaces non-administrator accounts')).toBe(type === 'accounts');
+  });
+
   it.each([['accounts', 'uploadAccountsFile'], ['time-slots', 'uploadTimeSlotsFile']] as const)('uploads the %s spreadsheet to its endpoint', (type, method) => {
     TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { data: { importType: type } } } });
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -606,6 +626,18 @@ describe('Ignite workflows', () => {
     component.upload();
     expect(service[method]).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/accounts/tree']);
+  });
+
+  it('does not report success when the upload ends without a response', () => {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { data: { importType: 'accounts' } } } });
+    service.uploadAccountsFile.mockReturnValue(of());
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const component = TestBed.createComponent(IgniteImportComponent).componentInstance;
+    component.file.set(new File(['data'], 'import.xlsx'));
+    component.upload();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(component.error()).toContain('Unable to import');
+    expect(component.busy()).toBe(false);
   });
 
   it.each(['accounts', 'time-slots'])('does not repeat the selected filename for %s', (type) => {
@@ -631,6 +663,51 @@ describe('Ignite workflows', () => {
     expect(component.error()).toBe(expected);
     expect(component.busy()).toBe(false);
   });
+
+  it.each([['accounts', 'uploadAccountsFile'], ['time-slots', 'uploadTimeSlotsFile']] as const)(
+    'requires a fresh selection after a failed %s upload and retries the same filename', (type, method) => {
+      TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { data: { importType: type } } } });
+      const request = new Subject<HttpEvent<unknown>>();
+      service[method].mockReturnValueOnce(request);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const fixture = TestBed.createComponent(IgniteImportComponent);
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      const input = fixture.nativeElement.querySelector('#import-file') as HTMLInputElement;
+      const button = fixture.nativeElement.querySelector('.import-controls button') as HTMLButtonElement;
+      const select = (file: File) => {
+        Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+        input.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+      };
+      select(new File(['original'], 'import.xlsx'));
+      component.upload();
+      request.next({ type: HttpEventType.UploadProgress, loaded: 1 });
+      fixture.detectChanges();
+      expect(component.busy()).toBe(true);
+      expect(input.disabled).toBe(true);
+      expect(button.disabled).toBe(true);
+      expect(navigate).not.toHaveBeenCalled();
+      request.error(new HttpErrorResponse({ status: 400, error: 'Invalid spreadsheet' }));
+      fixture.detectChanges();
+      expect(component.busy()).toBe(false);
+      expect(component.file()).toBeNull();
+      expect(input.value).toBe('');
+      expect(button.disabled).toBe(true);
+      expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Invalid spreadsheet');
+      expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Save and reselect');
+      component.upload();
+      expect(service[method]).toHaveBeenCalledTimes(1);
+      const corrected = new File(['corrected'], 'import.xlsx');
+      select(corrected);
+      expect(component.error()).toBe('');
+      expect(button.disabled).toBe(false);
+      component.upload();
+      expect(service[method]).toHaveBeenCalledTimes(2);
+      expect((service[method].mock.calls[1][0] as FormData).get('file')).toBe(corrected);
+      expect(navigate).toHaveBeenCalledWith(['/accounts/tree']);
+    },
+  );
 
   it('reports import failures and rejects invalid files', () => {
     TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { data: { importType: 'accounts' } } } });

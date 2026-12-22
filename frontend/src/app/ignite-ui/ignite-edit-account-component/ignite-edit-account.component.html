@@ -10,6 +10,7 @@
       <app-ignite-first-last [model]="firstLast()" (modelChange)="updateFirstLast($event)" [showErrors]="false" />
       <app-ignite-email-and-dob [model]="emailDob()" (modelChange)="updateEmailDob($event)" />
     </fieldset>
+    @if (!account().parentAccountId) {
     <div class="role-row">
       <igx-select type="border" class="role-select" formControlName="role" placeholder="Select role" required>
         <label igxLabel>Role</label>
@@ -36,6 +37,7 @@
       </div>
     </div>
     <p>Changing a spouse updates both accounts and removes any previous spouse links.</p>
+    }
   </section>
   <section aria-labelledby="security-heading">
     <h3 id="security-heading">Access and security</h3>

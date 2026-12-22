@@ -13,7 +13,6 @@ using iText.Layout.Properties;
 using Microsoft.Extensions.Logging;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.SignalR;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
@@ -1439,57 +1438,72 @@ namespace WebApi.Services
             }
             return null;
         }
-        public void Delete(string id)
+        public void Delete(string id, bool deleteDescendants = false)
         {
             log.LogInformation("Delete before locking");
             semaphoreObject.Wait();
-
-            using (IDbContextTransaction transaction = _context.Database.BeginTransaction())
+            try
             {
+                using var transaction = _context.Database.BeginTransaction();
                 try
                 {
-                    var account = getAccount(id);
-                    if (_context.Accounts.Any(x => x.ParentAccountId == id))
-                        throw new AppException("Cannot delete an account with child accounts");
-                    if (_context.Accounts.Any(x => x.SpouseAccountId == id))
-                        throw new AppException("Cannot delete an account referenced as a spouse");
-
-                    _context.Accounts.Remove(account);
-                    _context.SaveChanges();
+                    var accounts = LoadAccountsForDeletion();
+                    if (!accounts.Any(account => account.Id == id))
+                        throw new AppException("Account not found");
+                    var deletingIds = new HashSet<string> { id };
+                    var children = accounts.Where(account => account.ParentAccountId != null)
+                        .ToLookup(account => account.ParentAccountId);
+                    var pending = new Queue<string>();
+                    pending.Enqueue(id);
+                    while (pending.Count > 0)
+                    {
+                        foreach (var child in children[pending.Dequeue()])
+                            if (deletingIds.Add(child.Id)) pending.Enqueue(child.Id);
+                    }
+                    if (!deleteDescendants && deletingIds.Count > 1)
+                        throw new AppException("Only an administrator can delete an account with child accounts");
+                    DeleteAccountsAndDetachRelationships(accounts, deletingIds);
                     transaction.Commit();
                 }
-                catch (DbUpdateException ex) when (IsForeignKeyViolation(ex))
-                {
-                    bool hasChildren;
-                    bool hasSpouseReferences;
-                    try
-                    {
-                        hasChildren = _context.Accounts.Any(x => x.ParentAccountId == id);
-                        hasSpouseReferences = _context.Accounts.Any(x => x.SpouseAccountId == id);
-                    }
-                    finally
-                    {
-                        transaction.Rollback();
-                    }
-                    if (hasChildren)
-                        throw new AppException("Cannot delete an account with child accounts");
-                    if (hasSpouseReferences)
-                        throw new AppException("Cannot delete an account referenced as a spouse");
-                    throw;
-                }
-                catch (Exception ex)
+                catch
                 {
                     transaction.Rollback();
-                    Console.WriteLine(Thread.CurrentThread.Name + "Error occurred.");
-                    log.LogError(ex, Thread.CurrentThread.Name + "Error occurred in Delete:");
+                    _context.ChangeTracker.Clear();
                     throw;
                 }
-                finally
-                {
-                    semaphoreObject.Release();
-                    log.LogInformation("Delete after locking");
-                }
             }
+            finally
+            {
+                semaphoreObject.Release();
+                log.LogInformation("Delete after locking");
+            }
+        }
+
+        private List<Account> LoadAccountsForDeletion() => _context.Accounts
+            .Include(account => account.RefreshTokens).Include(account => account.Schedules)
+            .Include(account => account.UserFunctions).ToList();
+
+        private void DeleteAccountsAndDetachRelationships(List<Account> accounts, HashSet<string> deletingIds)
+        {
+            foreach (var account in accounts)
+            {
+                var changed = false;
+                if (account.ParentAccountId != null && deletingIds.Contains(account.ParentAccountId))
+                {
+                    account.ParentAccountId = null;
+                    changed = true;
+                }
+                if (account.SpouseAccountId != null && deletingIds.Contains(account.SpouseAccountId))
+                {
+                    account.SpouseAccountId = null;
+                    changed = true;
+                }
+                if (changed && !deletingIds.Contains(account.Id))
+                    account.ConcurrencyStamp = Guid.NewGuid().ToString();
+            }
+            _context.SaveChanges();
+            _context.Accounts.RemoveRange(accounts.Where(account => deletingIds.Contains(account.Id)));
+            _context.SaveChanges();
         }
 
         private string ValidateSpouseAccount(string spouseId, string accountId = null, string existingSpouseId = null)
@@ -1525,9 +1539,6 @@ namespace WebApi.Services
                 spouse.ConcurrencyStamp = Guid.NewGuid().ToString();
             }
         }
-
-        private static bool IsForeignKeyViolation(DbUpdateException exception) =>
-            exception.InnerException is SqliteException sqlite && sqlite.SqliteExtendedErrorCode == 787;
 
         public Byte[] DownloadSchedules()
         {
@@ -1780,27 +1791,28 @@ namespace WebApi.Services
 
         public void UploadUserAccounts(string path)
         {
+            semaphoreObject.Wait();
             try
             {
-                ValidateImportedEmails(path);
-                var accounts = _context.Accounts;
-                foreach (var account in accounts)
+                using var transaction = _context.Database.BeginTransaction();
+                try
                 {
-                    if (account.Role != Role.Admin)
-                    {
-                        Delete(account.Id);
-                    }
+                    var accounts = LoadAccountsForDeletion();
+                    var deletingIds = accounts.Where(account => account.Role != Role.Admin).Select(account => account.Id).ToHashSet();
+                    DeleteAccountsAndDetachRelationships(accounts, deletingIds);
+                    PopulateUsers(path);
+                    transaction.Commit();
                 }
-                PopulateUsers(path);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine(Thread.CurrentThread.Name + "Error occurred.");
-                log.LogError(ex, Thread.CurrentThread.Name + "Error occurred in UploadAccounts:");
-                ExceptionDispatchInfo.Throw(ex);
+                catch
+                {
+                    transaction.Rollback();
+                    _context.ChangeTracker.Clear();
+                    throw;
+                }
             }
             finally
             {
+                semaphoreObject.Release();
                 log.LogInformation("UploadAccounts after locking");
             }
         }
@@ -2034,59 +2046,29 @@ namespace WebApi.Services
             log.LogInformation("DeleteAllUserAccounts before locking");
             semaphoreObject.Wait();
 
-            using (IDbContextTransaction transaction = _context.Database.BeginTransaction())
+            try
             {
-                var deletingIds = Array.Empty<string>();
+                using var transaction = _context.Database.BeginTransaction();
                 try
                 {
-                    var foundAccounts = _context.Accounts.Include(x => x.RefreshTokens).Include(x => x.Schedules).Include(x => x.UserFunctions).Where(x => x.Role != Role.Admin).ToArray().ToList();
-                    if (_context.Accounts.Any(child => child.ParentAccountId != null &&
-                        _context.Accounts.Any(parent => parent.Id == child.ParentAccountId && parent.Role != Role.Admin)))
-                        throw new AppException("Cannot delete an account with child accounts");
-                    deletingIds = foundAccounts.Select(account => account.Id).ToArray();
-                    if (_context.Accounts.Any(account => account.SpouseAccountId != null && deletingIds.Contains(account.SpouseAccountId)))
-                        throw new AppException("Cannot delete an account referenced as a spouse");
-                    _context.Accounts.RemoveRange(foundAccounts);
-
-                    _context.SaveChanges();
+                    var accounts = LoadAccountsForDeletion();
+                    var deletingIds = accounts.Select(account => account.Id).ToHashSet();
+                    DeleteAccountsAndDetachRelationships(accounts, deletingIds);
+                    var remaining = _mapper.Map<IList<AccountResponse>>(accounts.Where(account => !deletingIds.Contains(account.Id)).ToList());
                     transaction.Commit();
-
-                    var accounts = _context.Accounts;
-                    return _mapper.Map<IList<AccountResponse>>(accounts);
+                    return remaining;
                 }
-                catch (DbUpdateException ex) when (IsForeignKeyViolation(ex))
-                {
-                    bool hasChildren;
-                    bool hasSpouseReferences;
-                    try
-                    {
-                        hasChildren = _context.Accounts.Any(child => child.ParentAccountId != null &&
-                            _context.Accounts.Any(parent => parent.Id == child.ParentAccountId && parent.Role != Role.Admin));
-                        hasSpouseReferences = _context.Accounts.Any(account => account.SpouseAccountId != null && deletingIds.Contains(account.SpouseAccountId));
-                    }
-                    finally
-                    {
-                        transaction.Rollback();
-                    }
-                    if (hasChildren)
-                        throw new AppException("Cannot delete an account with child accounts");
-                    if (hasSpouseReferences)
-                        throw new AppException("Cannot delete an account referenced as a spouse");
-                    throw;
-                }
-                catch (Exception ex)
+                catch
                 {
                     transaction.Rollback();
-                    Console.WriteLine(Thread.CurrentThread.Name + "Error occurred.");
-                    log.LogError(ex, Thread.CurrentThread.Name + "Error occurred in Delete:");
-                    ExceptionDispatchInfo.Throw(ex);
+                    _context.ChangeTracker.Clear();
                     throw;
                 }
-                finally
-                {
-                    semaphoreObject.Release();
-                    log.LogInformation("Delete after locking");
-                }
+            }
+            finally
+            {
+                semaphoreObject.Release();
+                log.LogInformation("DeleteAllUserAccounts after locking");
             }
         }
 
@@ -2914,151 +2896,88 @@ namespace WebApi.Services
             }
         }
 
-        private void ValidateImportedEmails(string path)
+        private void PopulateUsers(string path)
         {
             var worksheet = new Workbook(path).Worksheets[0];
-            var identities = _context.Accounts.Where(account => account.Role == Role.Admin && account.Email != null)
-                .Select(account => new { account.Email, account.DOB }).ToList()
-                .Select(account => (Email: account.Email, Dob: account.DOB)).ToList();
+            if (worksheet.Cells.MaxDataRow < 0)
+                throw new AppException("The account spreadsheet is empty.");
+            var user2Functions = new Dictionary<string, List<AgentTask>>();
+            var importedRows = new Dictionary<int, Account>();
 
             for (int row = 0; row <= worksheet.Cells.MaxDataRow; row++)
             {
-                string email;
-                string dob;
-                try
+                var functions = new List<AgentTask>();
+                var request = new CreateRequest { Role = Role.User.ToString() };
+                CreateUser(worksheet, worksheet.Cells.MaxDataColumn, row, request, functions);
+                foreach (string groupTask in GetGroupTasksArray())
                 {
-                    email = ((string)worksheet.Cells[row, 3].Value)?.Trim();
-                    _ = new MailAddress(email);
-                }
-                catch (Exception ex) when (ex is ArgumentException || ex is FormatException || ex is InvalidCastException)
-                {
-                    throw new AppException($"Email is in wrong format at row {row + 1}");
-                }
-                try
-                {
-                    dob = ((DateTime)worksheet.Cells[row, 5].Value).ToString(ConstantsDefined.DateFormat, System.Globalization.CultureInfo.InvariantCulture);
-                }
-                catch (Exception ex) when (ex is InvalidCastException || ex is NullReferenceException)
-                {
-                    throw new AppException($"DOB is in wrong format at row {row + 1}");
+                    var function = functions.SingleOrDefault(item => item.UserFunction.Equals(groupTask));
+                    if (function != null && function.Group.Trim().Length == 0)
+                        throw new AppException($"Group task {function.UserFunction} at row {row + 1} has not defined Team Group");
                 }
 
-                if (identities.Any(identity => identity.Email == email && identity.Dob == dob))
-                    continue;
-                if (identities.Any(identity => string.Equals(identity.Email, email, StringComparison.OrdinalIgnoreCase)))
-                    throw new AppException($"Row {row + 1}: {EmailSharingError}");
-                identities.Add((email, dob));
+                var parent = ResolveImportedRelation(worksheet, row, 9, "parent", importedRows);
+                var spouse = ResolveImportedRelation(worksheet, row, 10, "spouse", importedRows);
+                var normalizedEmail = request.Email.ToUpperInvariant();
+                var account = _context.Accounts.Include(item => item.UserFunctions)
+                    .SingleOrDefault(item => item.Email != null && item.Email.ToUpper() == normalizedEmail && item.DOB == request.Dob);
+                if (account == null)
+                {
+                    if (spouse != null)
+                    {
+                        var spouseError = ValidateSpouseAccount(spouse.Id);
+                        if (spouseError != null) throw new AppException($"Row {row + 1}: {spouseError}");
+                        if (spouse.SpouseAccountId != null)
+                            throw new AppException($"Row {row + 1}: The spouse already has a spouse.");
+                    }
+                    var duplicateError = ValidateAccountEmail(request.Email, request.Dob, parentId: parent?.Id, spouseId: spouse?.Id);
+                    if (duplicateError != null) throw new AppException($"Row {row + 1}: {duplicateError}");
+                    request.ParentAccountId = parent?.Id;
+                    account = _mapper.Map<Account>(request);
+                    account.Created = DateTime.UtcNow;
+                    account.Verified = DateTime.UtcNow;
+                    account.PasswordHash = BC.HashPassword(request.Password);
+                    account.UserFunctions = new List<AgentTask>();
+                    account.Schedules = new List<Schedule>();
+                    var result = _userManager.CreateAsync(account).GetAwaiter().GetResult();
+                    if (!result.Succeeded)
+                        throw new AppException($"Row {row + 1}: {string.Join("; ", result.Errors.Select(error => error.Description))}");
+                    if (spouse != null)
+                    {
+                        SetSpouse(account, spouse.Id);
+                        _context.SaveChanges();
+                    }
+                }
+                else
+                {
+                    if (!string.Equals(account.FirstName, request.FirstName, StringComparison.OrdinalIgnoreCase) ||
+                        !string.Equals(account.LastName, request.LastName, StringComparison.OrdinalIgnoreCase))
+                        throw new AppException($"Row {row + 1}: Another account already uses this email and date of birth.");
+                    if (parent != null && account.ParentAccountId != parent.Id)
+                        throw new AppException($"Row {row + 1}: Parent conflicts with the existing account.");
+                    if (spouse != null && account.SpouseAccountId != spouse.Id)
+                        throw new AppException($"Row {row + 1}: Spouse conflicts with the existing account.");
+                }
+
+                importedRows.Add(row + 1, account);
+                account.UserFunctions.AddRange(functions);
+                if (!user2Functions.TryGetValue(account.Id, out var previousFunctions))
+                    user2Functions.Add(account.Id, previousFunctions = new List<AgentTask>());
+                previousFunctions.AddRange(functions);
+                CheckGroupAgentPreferredTimeConsistent(user2Functions, row);
+                _context.Accounts.Update(account);
             }
+            _context.SaveChanges();
         }
 
-        private void PopulateUsers(string path)
+        private static Account ResolveImportedRelation(Worksheet worksheet, int row, int column, string relation, Dictionary<int, Account> importedRows)
         {
-            //Creates workbook
-            Workbook workbook = new Workbook(path);
-
-            //Gets first worksheet
-            Worksheet worksheet = workbook.Worksheets[0];
-
-            // Print worksheet name
-            Console.WriteLine("Worksheet: " + worksheet.Name);
-
-            // Get number of rows and columns
-            int rows = worksheet.Cells.MaxDataRow;
-            int cols = worksheet.Cells.MaxDataColumn;
-
-            Dictionary<string, List<AgentTask>> user2Functions = new();
-            List<AgentTask> functions = new List<AgentTask>();
-            CreateRequest request = new CreateRequest();
-
-            log.LogInformation("PopulateUsers before locking");
-            semaphoreObject.Wait();
-
-            using (IDbContextTransaction transaction = _context.Database.BeginTransaction())
-            {
-                try
-                {
-                    // Loop through rows
-                    for (int row = 0; row <= rows; row++)
-                    {
-                        // Create user request
-                        CreateUser(worksheet, cols, row, request, functions);
-
-                        /* Sanity check that each group task (e.g. Cleaner/Choir...) has some group specified (e.g. A or B etc) */
-                        foreach (string gt in GetGroupTasksArray())
-                        {
-                            AgentTask func = functions.SingleOrDefault(fr => fr.UserFunction.Equals(gt));
-                            if (func != null)
-                            {
-                                if (func.Group.Trim().Length == 0)
-                                {
-                                    throw new AppException(String.Format("Group task {1} at row {0} has not defined Team Group", row + 1, func.UserFunction));
-                                }
-                            }
-                        }
-
-
-                        // User and functions have been red in
-                        request.Role = Role.User.ToString();
-
-                        Account account = _context.Accounts.Include(x => x.UserFunctions).SingleOrDefault(x => x.Email == request.Email && x.DOB == request.Dob);
-                        // Validate
-                        if (account == null)
-                        {
-                            var duplicateError = ValidateAccountEmail(request.Email, request.Dob);
-                            if (duplicateError != null)
-                                throw new AppException($"Row {row + 1}: {duplicateError}");
-                            // Account does not exist yet - create one
-                            // map model to new account object
-                            account = _mapper.Map<Account>(request);
-                            account.Created = DateTime.UtcNow;
-                            account.Verified = DateTime.UtcNow;
-
-                            // hash password
-                            account.PasswordHash = BC.HashPassword(request.Password);
-
-                            account.UserFunctions = new List<Entities.AgentTask>();
-                            account.Schedules = new List<Schedule>();
-                            var result = _userManager.CreateAsync(account).GetAwaiter().GetResult();
-                            Debug.Assert(result != null && IdentityResult.Success.Succeeded == result.Succeeded);
-                        }
-
-                        // Initialize function - multiple function per row
-                        account.UserFunctions.AddRange(functions);
-
-                        // Collect all agent tasks objects and keep them in the map per user(account == dob+email)
-                        if (user2Functions.ContainsKey(account.DOB + account.Email))
-                        {
-                            user2Functions.GetValueOrDefault(account.DOB + account.Email).AddRange(functions);
-                        }
-                        else
-                        {
-                            List<AgentTask> tasks = new List<AgentTask>();
-                            tasks.AddRange(functions);
-                            user2Functions.Add(account.DOB + account.Email, tasks);
-                        }
-                        CheckGroupAgentPreferredTimeConsistent(user2Functions, row);
-                        // End of collecting agent tasks
-
-                        _context.Accounts.Update(account);
-                        functions.Clear();
-                    }
-                    _context.SaveChanges();
-                    transaction.Commit();
-                    //Thread.Sleep(1000 * 30);
-                }
-                catch (Exception ex)
-                {
-                    transaction.Rollback();
-                    Console.WriteLine(Thread.CurrentThread.Name + "Error occurred.");
-                    log.LogError(ex, Thread.CurrentThread.Name + "Error occurred in Create:");
-                    ExceptionDispatchInfo.Throw(ex);
-                }
-                finally
-                {
-                    semaphoreObject.Release();
-                    log.LogInformation("PopulateUsers after locking");
-                }
-            }
+            var value = worksheet.Cells[row, column].StringValue?.Trim();
+            if (string.IsNullOrEmpty(value)) return null;
+            if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var reference) ||
+                !importedRows.TryGetValue(reference, out var account))
+                throw new AppException($"Row {row + 1}: The {relation} must reference an earlier spreadsheet row number.");
+            return account;
         }
 
         private void CheckGroupAgentPreferredTimeConsistent(Dictionary<string, List<AgentTask>> user2Functions, int row)

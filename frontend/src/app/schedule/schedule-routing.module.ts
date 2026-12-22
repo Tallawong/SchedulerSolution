@@ -3,6 +3,7 @@ import { RouterModule, Routes } from '@angular/router';
 import { ScheduleFunctionComponent } from './schedule-function.component';
 import { ScheduleLayoutComponent } from './schedule-layout.component';
 import { ScheduleComponent } from './schedule.component';
+import { ScheduleListComponent } from './schedule-list.component';
 
 const routes: Routes = [
   //{ path: 'nav', component: ScheduleLayoutComponent },
@@ -10,6 +11,7 @@ const routes: Routes = [
     path: '',
     component: ScheduleLayoutComponent,
     children: [
+      { path: '', component: ScheduleListComponent },
       { path: 'function/:id', component: ScheduleFunctionComponent },
       { path: 'schedules/:id', component: ScheduleComponent },
     ],

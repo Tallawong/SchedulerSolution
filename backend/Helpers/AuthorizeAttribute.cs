@@ -53,8 +53,10 @@ public class AuthorizeAttribute : Attribute, Microsoft.AspNetCore.Mvc.Filters.IA
         {
             context.HttpContext.RequestServices.GetRequiredService<ILogger<AuthorizeAttribute>>()
                 .LogInformation("Not logged in or role not authorized for action: {Action}", context.ActionDescriptor.DisplayName);
-            // not logged in or role not authorized
-            context.Result = new JsonResult(new { message = "Unauthorized" }) { StatusCode = StatusCodes.Status401Unauthorized };
+            context.Result = new JsonResult(new { message = account == null ? "Unauthorized" : "Forbidden" })
+            {
+                StatusCode = account == null ? StatusCodes.Status401Unauthorized : StatusCodes.Status403Forbidden
+            };
         }
     }
 }

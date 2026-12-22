@@ -13,17 +13,17 @@
        <div class="fields create-role-row">
          <igx-select type="border" [formField]="form.role"><label igxLabel>Role</label>@for (role of roles; track role) { <igx-select-item [value]="role" [text]="role">{{ role }}</igx-select-item> }</igx-select>
        </div>
+       <div class="fields">
+         <igx-select type="border" [formControl]="spouseControl">
+           <label igxLabel>Spouse</label>
+           <igx-select-item value="" text="No spouse">No spouse</igx-select-item>
+           @for (account of spouseAccounts(); track account.id) {
+             <igx-select-item [value]="account.id" [text]="account.firstName + ' ' + account.lastName + ' (' + account.email + ')'">{{ account.firstName }} {{ account.lastName }} ({{ account.email }})</igx-select-item>
+           }
+         </igx-select>
+       </div>
+       <p>Choosing a spouse updates both accounts and removes any previous spouse link.</p>
      }
-     <div class="fields">
-       <igx-select type="border" [formControl]="spouseControl">
-         <label igxLabel>Spouse</label>
-         <igx-select-item value="" text="No spouse">No spouse</igx-select-item>
-         @for (account of spouseAccounts(); track account.id) {
-           <igx-select-item [value]="account.id" [text]="account.firstName + ' ' + account.lastName + ' (' + account.email + ')'">{{ account.firstName }} {{ account.lastName }} ({{ account.email }})</igx-select-item>
-         }
-       </igx-select>
-     </div>
-     <p>Choosing a spouse updates both accounts and removes any previous spouse link.</p>
      <app-ignite-password [model]="{ password: model().password, confirmPassword: model().confirmPassword }" (modelChange)="updatePassword($event)" />
    </fieldset>
    <fieldset class="create-confirmation" [disabled]="busy()">

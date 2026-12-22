@@ -78,6 +78,10 @@ export class AccountService {
           }
         },
       });
+    this.clearSession();
+  }
+
+  private clearSession(): void {
     this.stopRefreshTokenTimer();
     this.accountSubject.next(null);
     this.router.navigate(['/account/login']);
@@ -282,7 +286,9 @@ export class AccountService {
     );
   }
   deleteAllUserAccounts() {
-    return this.api.accountsDeleteAllUserAccountsDelete();
+    return this.asLegacyResponse<Account[]>(
+      this.api.accountsDeleteAllUserAccountsDelete('body', false, accountApiOptions({ withCredentials: true })),
+    ).pipe(tap(() => this.clearSession()));
   }
   getAutoEmail(): Observable<boolean> {
     return this.api.accountsAutoEmailGet();

@@ -570,7 +570,7 @@ namespace WebApi.Controllers
             if (id != Account.Id && Account.Role != Role.Admin)
                 return Unauthorized(new { message = "Unauthorized" });
 
-            _accountService.Delete(id);
+            _accountService.Delete(id, deleteDescendants: Account.Role == Role.Admin);
             return Ok(new { message = "Account deleted successfully" });
         }
 
@@ -632,7 +632,7 @@ namespace WebApi.Controllers
             }
         }
 
-        [Authorize]
+        [Authorize(Role.Admin)]
         [HttpPost("upload-accounts"), DisableRequestSizeLimit]
         public ActionResult UploadAccounts()
         {
@@ -776,13 +776,14 @@ namespace WebApi.Controllers
             }
         }
 
-        [Authorize]
+        [Authorize(Role.Admin)]
         [HttpDelete("delete-all-user-accounts")]
         public ActionResult<IEnumerable<AccountResponse>> DeleteAllUserAccounts()
         {
             try
             {
                 var accounts = _accountService.DeleteAllUserAccounts();
+                Response.Cookies.Delete("refreshToken", new CookieOptions { HttpOnly = true, Secure = true, SameSite = SameSiteMode.None });
                 return Ok(accounts);
             }
             catch (System.Exception ex)
