@@ -1,22 +1,48 @@
-<section class="admin-page" aria-labelledby="import-heading">
+<section class="admin-page import-page" aria-labelledby="import-heading">
   <h1 id="import-heading">Import {{ isAccounts ? 'Accounts' : 'Time Slots' }}</h1>
-  <p>Select an Excel (.xlsx) file to import {{ isAccounts ? 'accounts' : 'time slots and tasks' }}.</p>
-  @if (isAccounts) {
-    <p>Optional columns J and K contain the Excel row numbers of the parent and spouse, respectively. Put each referenced account on an earlier row. Spouse links are created in both directions. Shared email addresses require a parent or spouse link and different dates of birth.</p>
-    <p>Import replaces non-administrator accounts. Include all relationships to be recreated; an import error leaves existing accounts unchanged.</p>
-  }
+  <p class="import-summary">
+    @if (isAccounts) {
+      Upload an .xlsx workbook. Non-administrator accounts will be replaced; administrators are kept.
+    } @else {
+      Upload an .xlsx workbook. All existing time slots will be replaced.
+    }
+  </p>
+  <details class="import-guidance">
+    <summary>Spreadsheet requirements</summary>
+    @if (isAccounts) {
+      <ul>
+        <li>Use the first worksheet without a header row. Required for users: title, first name, last name, email, date of birth, and password.</li>
+        <li>Rows matching existing administrators by email and date of birth are skipped; their names must match. These rows can still be used for family references.</li>
+        <li>Tasks and team group are optional. A group requires a task.</li>
+        <li>Optional parent and spouse references use earlier worksheet row numbers. Spouse links are made both ways.</li>
+        <li>An optional <code>Unavailability</code> worksheet may have headers <code>User Row</code>, <code>Start</code>, and <code>End</code> in columns A-C. Each period's user row refers to the 1-based worksheet row in the first <code>Users</code> sheet; dates use <code>yyyy-MM-dd'T'HH:mm</code>.</li>
+        <li>When the <code>Unavailability</code> worksheet is present, its periods replace periods for imported users; users without period rows have no periods after import. Administrator periods are unchanged.</li>
+        <li>Shared email addresses require a parent or spouse relationship and different dates of birth. Blank rows are skipped.</li>
+      </ul>
+    } @else {
+      <ul>
+        <li>Use a worksheet without a header row: date and time in column A, optional tasks in column B.</li>
+        <li>The task column may be blank or omitted. Blank rows are skipped.</li>
+      </ul>
+    }
+  </details>
   <div class="import-panel">
-    <div class="import-back-frame">
-      <button igxButton="contained" type="button" routerLink="/accounts/tree" [disabled]="busy()">Back</button>
-    </div>
     <div class="form-section import-file-frame">
       <div class="import-controls">
-        <label for="import-file" class="visually-hidden">Choose file:</label>
+        <label for="import-file">Excel workbook (.xlsx)</label>
         <input #fileInput id="import-file" type="file" accept=".xlsx" [disabled]="busy()" (change)="selectFile($event)" />
         <button igxButton="contained" type="button" [disabled]="!file() || busy()" (click)="upload()">Import</button>
       </div>
+      @if (fileName()) { <p class="selected-import-file">Selected file: {{ fileName() }}</p> }
+      @if (showTestPasswordOption) {
+        <p><label><input type="checkbox" [checked]="useTestPassword()" [disabled]="busy()" (change)="useTestPassword.set($any($event.target).checked)" /> Use test password <code>admin</code> for blank password cells</label></p>
+        <p>Development testing only: anyone who knows this password can sign in. Users must change it using Forgot Password; this is not enforced automatically.</p>
+      }
     </div>
   </div>
   @if (busy()) { <p role="status">Importing file...</p><igx-linear-bar [indeterminate]="true"></igx-linear-bar> }
-  @if (error()) { <p class="error" role="alert">{{ error() }} @if (reselectFile()) { Save and reselect the spreadsheet before trying again. }</p> }
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }} @if (reselectFile()) { Correct the spreadsheet and choose it again before trying again. }</p>
+    @if (reselectFile()) { <button type="button" (click)="chooseCorrectedFile()">Choose corrected file</button> }
+  }
 </section>

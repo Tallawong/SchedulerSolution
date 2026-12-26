@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System;
@@ -645,7 +646,12 @@ namespace WebApi.Services
 
             try
             {
-                var accounts = _context.Accounts.Include(x => x.UserFunctions).Include(x => x.Schedules).OrderBy(a => a.Created).ToList();
+                var accounts = _context.Accounts
+                    .Include(x => x.UserFunctions)
+                    .Include(x => x.Schedules)
+                    .Include(x => x.UnavailabilityPeriods)
+                    .OrderBy(a => a.Created)
+                    .ToList();
                 return _mapper.Map<IList<AccountResponse>>(accounts);
             }
             catch (Exception ex)
@@ -1789,8 +1795,11 @@ namespace WebApi.Services
             }
         }
 
-        public void UploadUserAccounts(string path)
+        public void UploadUserAccounts(string path, bool useTestPassword = false)
         {
+            if (useTestPassword && (_hostingEnvironment == null || !_hostingEnvironment.IsDevelopment()))
+                throw new AppException("The test password option is available only in the Development environment.");
+
             semaphoreObject.Wait();
             try
             {
@@ -1800,7 +1809,7 @@ namespace WebApi.Services
                     var accounts = LoadAccountsForDeletion();
                     var deletingIds = accounts.Where(account => account.Role != Role.Admin).Select(account => account.Id).ToHashSet();
                     DeleteAccountsAndDetachRelationships(accounts, deletingIds);
-                    PopulateUsers(path);
+                    PopulateUsers(path, useTestPassword);
                     transaction.Commit();
                 }
                 catch
@@ -1976,8 +1985,8 @@ namespace WebApi.Services
             // Get number of rows and columns
             int rows = worksheet.Cells.MaxDataRow;
             int cols = worksheet.Cells.MaxDataColumn;
-            if (rows < 0 || cols < 1)
-                throw new AppException("The spreadsheet must contain date/time and task columns.");
+            if (rows < 0 || cols < 0)
+                throw new AppException("The spreadsheet must contain a date/time column.");
             if (cols > 1)
                 throw new AppException("The spreadsheet must contain only date/time and task columns.");
 
@@ -1989,6 +1998,10 @@ namespace WebApi.Services
                 for (int row = 0; row <= rows; row++)
                 {
                     var value = worksheet.Cells[row, 0].Value;
+                    var tasksValue = worksheet.Cells[row, 1].Value;
+                    if ((value == null || value is string dateText && string.IsNullOrWhiteSpace(dateText)) &&
+                        (tasksValue == null || tasksValue is string taskText && string.IsNullOrWhiteSpace(taskText)))
+                        continue;
                     DateTime dateTime;
                     if (value is DateTime date)
                     {
@@ -2004,10 +2017,8 @@ namespace WebApi.Services
                         throw new AppException($"Invalid date at row {row + 1}. Use an Excel date/time or {ConstantsDefined.DateTimeFormat}.");
                     }
 
-                    var functionsStr = cols >= 1 ? worksheet.Cells[row, 1].Value as string : null;
+                    var functionsStr = tasksValue as string;
                     string[] functions = (functionsStr ?? string.Empty).Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-                    if (functions.Length == 0)
-                        throw new AppException($"There must be at least one UserFunction defined at row {row + 1}");
 
                     foreach (var function in functions)
                     {
@@ -2021,6 +2032,9 @@ namespace WebApi.Services
                         Tasks = String.Join(" ", functions)
                     }));
                 }
+
+                if (timeSlots.Count == 0)
+                    throw new AppException("The spreadsheet must contain at least one time slot.");
 
                 using (IDbContextTransaction transaction = _context.Database.BeginTransaction())
                 {
@@ -2052,7 +2066,7 @@ namespace WebApi.Services
                 try
                 {
                     var accounts = LoadAccountsForDeletion();
-                    var deletingIds = accounts.Select(account => account.Id).ToHashSet();
+                    var deletingIds = accounts.Where(account => account.Role != Role.Admin).Select(account => account.Id).ToHashSet();
                     DeleteAccountsAndDetachRelationships(accounts, deletingIds);
                     var remaining = _mapper.Map<IList<AccountResponse>>(accounts.Where(account => !deletingIds.Contains(account.Id)).ToList());
                     transaction.Commit();
@@ -2896,19 +2910,54 @@ namespace WebApi.Services
             }
         }
 
-        private void PopulateUsers(string path)
+        private void PopulateUsers(string path, bool useTestPassword)
         {
-            var worksheet = new Workbook(path).Worksheets[0];
+            var workbook = new Workbook(path);
+            var worksheet = workbook.Worksheets[0];
             if (worksheet.Cells.MaxDataRow < 0)
                 throw new AppException("The account spreadsheet is empty.");
             var user2Functions = new Dictionary<string, List<AgentTask>>();
             var importedRows = new Dictionary<int, Account>();
+            var importedRelationships = new Dictionary<string, (string ParentId, string SpouseId)>();
 
             for (int row = 0; row <= worksheet.Cells.MaxDataRow; row++)
             {
+                var isEmpty = true;
+                for (int col = 0; col <= worksheet.Cells.MaxDataColumn; col++)
+                {
+                    var cell = worksheet.Cells[row, col];
+                    var value = cell.Value;
+                    if (cell.IsFormula || (value != null && (value is not string text || !string.IsNullOrWhiteSpace(text))))
+                    {
+                        isEmpty = false;
+                        break;
+                    }
+                }
+                if (isEmpty) continue;
+
+                var emailCell = worksheet.Cells[row, 3];
+                var dobCell = worksheet.Cells[row, 5];
+                if (!emailCell.IsFormula && !dobCell.IsFormula && emailCell.Value is string email && dobCell.Value is DateTime dob)
+                {
+                    var normalizedAdminEmail = email.Trim().ToUpperInvariant();
+                    var dateOfBirth = dob.ToString(ConstantsDefined.DateFormat, CultureInfo.InvariantCulture);
+                    var administrator = _context.Accounts.SingleOrDefault(account => account.Role == Role.Admin &&
+                        account.Email != null && account.Email.ToUpper() == normalizedAdminEmail && account.DOB == dateOfBirth);
+                    if (administrator != null)
+                    {
+                        var firstName = worksheet.Cells[row, 1].StringValue?.Trim();
+                        var lastName = worksheet.Cells[row, 2].StringValue?.Trim();
+                        if (!string.Equals(administrator.FirstName, firstName, StringComparison.OrdinalIgnoreCase) ||
+                            !string.Equals(administrator.LastName, lastName, StringComparison.OrdinalIgnoreCase))
+                            throw new AppException($"Row {row + 1}: Another account already uses this email and date of birth.");
+                        importedRows.Add(row + 1, administrator);
+                        continue;
+                    }
+                }
+
                 var functions = new List<AgentTask>();
                 var request = new CreateRequest { Role = Role.User.ToString() };
-                CreateUser(worksheet, worksheet.Cells.MaxDataColumn, row, request, functions);
+                CreateUser(worksheet, Math.Max(worksheet.Cells.MaxDataColumn, 6), row, request, functions, useTestPassword);
                 foreach (string groupTask in GetGroupTasksArray())
                 {
                     var function = functions.SingleOrDefault(item => item.UserFunction.Equals(groupTask));
@@ -2959,6 +3008,19 @@ namespace WebApi.Services
                         throw new AppException($"Row {row + 1}: Spouse conflicts with the existing account.");
                 }
 
+                var relationships = (ParentId: parent?.Id, SpouseId: spouse?.Id);
+                if (importedRelationships.TryGetValue(account.Id, out var previousRelationships))
+                {
+                    if (previousRelationships.ParentId != relationships.ParentId)
+                        throw new AppException($"Row {row + 1}: Parent reference must be consistent across rows for the same account.");
+                    if (previousRelationships.SpouseId != relationships.SpouseId)
+                        throw new AppException($"Row {row + 1}: Spouse reference must be consistent across rows for the same account.");
+                }
+                else
+                {
+                    importedRelationships.Add(account.Id, relationships);
+                }
+
                 importedRows.Add(row + 1, account);
                 account.UserFunctions.AddRange(functions);
                 if (!user2Functions.TryGetValue(account.Id, out var previousFunctions))
@@ -2967,7 +3029,86 @@ namespace WebApi.Services
                 CheckGroupAgentPreferredTimeConsistent(user2Functions, row);
                 _context.Accounts.Update(account);
             }
+            if (importedRows.Count == 0)
+                throw new AppException("The account spreadsheet is empty.");
+            if (!importedRows.Values.Any(account => account.Role != Role.Admin))
+                throw new AppException("The account spreadsheet contains no non-administrator accounts to import.");
+            ImportUnavailability(workbook, importedRows);
             _context.SaveChanges();
+        }
+
+        private void ImportUnavailability(Workbook workbook, Dictionary<int, Account> importedRows)
+        {
+            Worksheet worksheet = null;
+            for (var index = 0; index < workbook.Worksheets.Count; index++)
+            {
+                if (string.Equals(workbook.Worksheets[index].Name, "Unavailability", StringComparison.OrdinalIgnoreCase))
+                {
+                    worksheet = workbook.Worksheets[index];
+                    break;
+                }
+            }
+            if (worksheet == null) return;
+
+            var headers = new[] { "User Row", "Start", "End" };
+            for (var column = 0; column < headers.Length; column++)
+            {
+                if (!string.Equals(worksheet.Cells[0, column].StringValue?.Trim(), headers[column], StringComparison.OrdinalIgnoreCase))
+                    throw new AppException("The Unavailability worksheet must have User Row, Start, and End headers in columns A-C.");
+            }
+
+            var importedPeriods = new List<(int UserRow, string Start, string End, int WorksheetRow)>();
+            for (var row = 1; row <= worksheet.Cells.MaxDataRow; row++)
+            {
+                var cells = new[] { worksheet.Cells[row, 0], worksheet.Cells[row, 1], worksheet.Cells[row, 2] };
+                if (cells.All(cell => !cell.IsFormula && (cell.Value == null || cell.Value is string text && string.IsNullOrWhiteSpace(text))))
+                    continue;
+                if (cells[0].IsFormula)
+                    throw new AppException($"Unavailability row {row + 1}: formulas are not supported.");
+
+                var userRowValue = cells[0].StringValue?.Trim();
+                if (!int.TryParse(userRowValue, NumberStyles.None, CultureInfo.InvariantCulture, out var userRow) || userRow < 1)
+                    throw new AppException($"Unavailability row {row + 1}: User Row must be a positive Users worksheet row number.");
+                if (!importedRows.TryGetValue(userRow, out var account))
+                    throw new AppException($"Unavailability row {row + 1}: User Row {userRow} does not refer to an account row in Users.");
+                if (account.Role == Role.Admin) continue;
+                if (cells.Skip(1).Any(cell => cell.IsFormula))
+                    throw new AppException($"Unavailability row {row + 1}: formulas are not supported.");
+
+                var start = ReadImportedUnavailabilityDate(cells[1], row + 1, "Start");
+                var end = ReadImportedUnavailabilityDate(cells[2], row + 1, "End");
+                if (start >= end)
+                    throw new AppException($"Unavailability row {row + 1}: End must be after Start.");
+                importedPeriods.Add((userRow,
+                    start.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture),
+                    end.ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture), row + 1));
+            }
+
+            var resolvedPeriods = new List<UnavailabilityPeriod>();
+            foreach (var period in importedPeriods)
+            {
+                if (!importedRows.TryGetValue(period.UserRow, out var account))
+                    throw new AppException($"Unavailability row {period.WorksheetRow}: User Row {period.UserRow} does not refer to an account row in Users.");
+                resolvedPeriods.Add(new UnavailabilityPeriod { AccountId = account.Id, Start = period.Start, End = period.End });
+            }
+
+            var importedAccountIds = importedRows.Values.Where(account => account.Role != Role.Admin).Select(account => account.Id).Distinct().ToArray();
+            var existingPeriods = _context.UnavailabilityPeriods
+                .Where(period => importedAccountIds.Contains(period.AccountId))
+                .ToArray();
+            _context.UnavailabilityPeriods.RemoveRange(existingPeriods);
+            _context.UnavailabilityPeriods.AddRange(resolvedPeriods);
+        }
+
+        private static DateTime ReadImportedUnavailabilityDate(Aspose.Cells.Cell cell, int row, string field)
+        {
+            if (cell.Value is DateTime date)
+                return date;
+
+            var value = cell.StringValue?.Trim();
+            if (DateTime.TryParseExact(value, "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+                return parsed;
+            throw new AppException($"Unavailability row {row}: {field} must use yyyy-MM-dd'T'HH:mm format.");
         }
 
         private static Account ResolveImportedRelation(Worksheet worksheet, int row, int column, string relation, Dictionary<int, Account> importedRows)
@@ -3019,7 +3160,7 @@ namespace WebApi.Services
             }
         }
 
-        private void CreateUser(Worksheet worksheet, int noOfCols, int row, CreateRequest request, List<AgentTask> functions)
+        private void CreateUser(Worksheet worksheet, int noOfCols, int row, CreateRequest request, List<AgentTask> functions, bool useTestPassword)
         {
             AgentTask function = new AgentTask();
             // Loop through each column in selected row
@@ -3092,6 +3233,8 @@ namespace WebApi.Services
                             request.ConfirmPassword = (string)worksheet.Cells[row, col].Value;
                             request.ConfirmPassword = (request.ConfirmPassword == null) ? string.Empty : request.ConfirmPassword.Trim();
 
+                            if (request.Password.Length == 0 && useTestPassword)
+                                request.Password = request.ConfirmPassword = "admin";
                             if (request.Password.Length == 0)
                                 throw new AppException(String.Format("Password can't be empty at row {0}", row + 1));
                         }
@@ -3104,8 +3247,12 @@ namespace WebApi.Services
 
                             string[] tasks = tasksStr == string.Empty ? new string[0] : tasksStr.Split(' ');
                             tasks = tasks.Where(x => !string.IsNullOrEmpty(x)).ToArray();
-                            if (tasks.Length <= 0)
-                                throw new AppException(String.Format("There must be at least one User Task defined at row {0}", row + 1));
+                            if (tasks.Length == 0)
+                            {
+                                if (groupStr.Length > 0)
+                                    throw new AppException($"A group requires a task at row {row + 1}.");
+                                break;
+                            }
 
                             if (groupStr.Length > 0)
                             {

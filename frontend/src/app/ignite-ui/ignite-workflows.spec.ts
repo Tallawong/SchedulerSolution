@@ -18,14 +18,14 @@ import { IgniteCreateAccountComponent } from './ignite-create-account-component/
 import { IgniteImportComponent } from './ignite-import-component/ignite-import.component';
 import { IgniteTasksComponent } from './ignite-tasks-component/ignite-tasks.component';
 import { IgniteTimeSlotsComponent } from './ignite-time-slots-component/ignite-time-slots.component';
+import { TIME_SLOT_WORKBOOK_EXPORTER } from './ignite-time-slots-component/time-slot-export';
+const createTimeSlotWorkbook = vi.fn();
 
 describe('Ignite workflows', () => {
   const task = { agentTaskStr: 'Reader', isGroup: false, highlighted: false, isDeleting: false };
   const slot = { date: '17-09-2026 14:35', tasks: 'Reader Reader', highlighted: false, isDeleting: false };
   const hasBack = (element: HTMLElement) => Array.from(element.querySelectorAll('a, button'))
     .some((control) => control.textContent?.trim() === 'Back');
-  const backButton = (element: HTMLElement) => Array.from(element.querySelectorAll('button'))
-    .find((button) => button.textContent?.trim() === 'Back')!;
   let service: {
     getAllAgentTaskConfigs: ReturnType<typeof vi.fn>;
     updateAgentTaskConfig: ReturnType<typeof vi.fn>;
@@ -40,6 +40,7 @@ describe('Ignite workflows', () => {
   };
 
   beforeEach(() => {
+    createTimeSlotWorkbook.mockReset().mockResolvedValue(new ArrayBuffer(8));
     Object.defineProperty(document, 'adoptedStyleSheets', { configurable: true, writable: true, value: [] });
     vi.stubGlobal('ResizeObserver', class {
       observe(): void {}
@@ -60,7 +61,8 @@ describe('Ignite workflows', () => {
     };
     TestBed.configureTestingModule({
       providers: [provideAnimations(), provideRouter([]), { provide: AccountService, useValue: service },
-        { provide: AlertService, useValue: { clear: vi.fn(), info: vi.fn() } }],
+        { provide: AlertService, useValue: { clear: vi.fn(), info: vi.fn() } },
+        { provide: TIME_SLOT_WORKBOOK_EXPORTER, useValue: createTimeSlotWorkbook }],
     });
 
   afterEach(() => vi.unstubAllGlobals());
@@ -101,6 +103,53 @@ describe('Ignite workflows', () => {
     expect(fixture.componentInstance.tasks()).toEqual(tasks);
   });
 
+  it('places Excel actions together and prevents navigation during export', async () => {
+    let complete!: (value: ArrayBuffer) => void;
+    const generate = createTimeSlotWorkbook;
+    generate.mockReturnValue(new Promise(resolve => complete = resolve));
+    const createUrl = vi.fn(() => 'blob:slots');
+    vi.stubGlobal('URL', class extends URL { static override createObjectURL = createUrl; static override revokeObjectURL = vi.fn(); });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    const buttons = fixture.nativeElement.querySelectorAll('.time-slot-excel-actions button') as NodeListOf<HTMLButtonElement>;
+    expect(Array.from(buttons, button => button.textContent?.trim())).toEqual(['Export to Excel', 'Import from Excel']);
+    buttons[1].click();
+    expect(navigate).toHaveBeenCalledWith(['/accounts/tree', 'import-time-slots']);
+    navigate.mockClear();
+    buttons[0].click();
+    fixture.detectChanges();
+    expect(generate).toHaveBeenCalledWith([slot]);
+    expect(Array.from(buttons, button => button.disabled)).toEqual([true, true]);
+    buttons[1].click();
+    expect(navigate).not.toHaveBeenCalled();
+    complete(new ArrayBuffer(8));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(click).toHaveBeenCalledOnce();
+    expect(createUrl).toHaveBeenCalledOnce();
+    expect(Array.from(buttons, button => button.disabled)).toEqual([false, false]);
+    fixture.componentInstance.slots.set([]);
+    fixture.detectChanges();
+    expect(buttons[0].disabled).toBe(true);
+    generate.mockRestore();
+    click.mockRestore();
+    navigate.mockRestore();
+  });
+
+  it('reports Excel generation errors and restores its actions', async () => {
+    const generate = createTimeSlotWorkbook.mockRejectedValue(new Error('failed'));
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.time-slot-excel-actions button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Unable to export time slots');
+    expect(fixture.componentInstance.busy()).toBe(false);
+    generate.mockRestore();
+  });
+
   it('paginates time slots while preserving task counts', async () => {
     TestBed.overrideComponent(IgniteScheduleDateTimeComponent, { set: { template: '' } });
     const tasks = ['Reader', 'Greeter', 'Choir', 'Cleaner', 'Music', 'Hospitality', 'Steward', 'Welcome']
@@ -126,21 +175,18 @@ describe('Ignite workflows', () => {
     expect(service.setTimeSlotsTasks).toHaveBeenCalledWith(expect.objectContaining({ date: slots[5].date, tasks: 'Reader Choir' }));
   });
 
-  it('shows Back and Add/Update, including Back while loading', () => {
+  it('shows Add/Update without Back, including while loading', () => {
     service.getAllAgentTaskConfigs.mockReturnValueOnce(NEVER);
     const loadingFixture = TestBed.createComponent(IgniteTasksComponent);
     loadingFixture.detectChanges();
-    expect(hasBack(loadingFixture.nativeElement)).toBe(true);
+    expect(hasBack(loadingFixture.nativeElement)).toBe(false);
     loadingFixture.destroy();
 
     const fixture = TestBed.createComponent(IgniteTasksComponent);
     fixture.detectChanges();
     const actions = fixture.nativeElement.querySelector('.task-actions') as HTMLElement;
     expect(actions.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Add/Update');
-    expect(backButton(fixture.nativeElement).disabled).toBe(false);
-    fixture.componentInstance.busy.set(true);
-    fixture.detectChanges();
-    expect(backButton(fixture.nativeElement).disabled).toBe(true);
+    expect(hasBack(fixture.nativeElement)).toBe(false);
   });
 
   it('uses the same top spacing for Time Slots and Define Tasks', () => {
@@ -154,6 +200,13 @@ describe('Ignite workflows', () => {
     expect(styles).toMatch(/\.admin-page\s*\{[^}]*padding:\s*24px/);
     expect(styles).not.toMatch(/:host\(\.time-slots\)\s*\{[^}]*margin(?:-top)?:/);
     expect(styles).not.toMatch(/\.admin-page\.slot-page\s*\{[^}]*padding(?:-top)?:/);
+  });
+
+  it('uses the shared heading sizes for Time Slots and Agent Tasks', () => {
+    const styles = readFileSync(resolve('src/app/core/styles/ignite-workflows.css'), 'utf8');
+    expect(styles).toMatch(/\.schedule-heading,\s*\.function-heading,\s*\.task-heading\s*\{[^}]*font-size:\s*35px/);
+    expect(styles).not.toMatch(/\.time-slot-page\s+\.slot-page-heading\s*>\s*h1\s*\{[^}]*font-size:/);
+    expect(styles).not.toMatch(/\.time-slot-page\s+\.schedule-heading\s*\{[^}]*font-size:/);
   });
 
   it('uses the same gap between the Time Slots and Define Tasks panels', () => {
@@ -179,20 +232,19 @@ describe('Ignite workflows', () => {
     fixture.detectChanges();
     const page = fixture.nativeElement.querySelector('.time-slot-page') as HTMLElement;
     const styles = readFileSync(resolve('src/app/core/styles/ignite-workflows.css'), 'utf8');
-    expect(page.querySelector('.slot-page-heading > button')?.textContent?.trim()).toBe('Back');
+    expect(page.querySelector('.slot-page-heading > button')).toBeNull();
     expect(page.querySelector('.slot-form-heading > button')?.textContent?.trim()).toBe('Add/Update');
     expect(styles).toMatch(/\.time-slot-page\s+\.slot-page-heading\s*\{[^}]*max-width:\s*none/);
-    expect(styles).toMatch(/\.time-slot-page\s+\.slot-page-heading\s*>\s*button\s*\{[^}]*margin-inline-start:\s*auto/);
     expect(styles).toMatch(/\.time-slot-page\s+\.slot-form-heading\s*>\s*button\s*\{[^}]*justify-self:\s*end/);
   });
 
-  it('uses the shared compact grid style for Time Slot Dates', () => {
+  it('uses the shared grid style for Time Slot Dates', () => {
     const timeSlots = TestBed.createComponent(IgniteTimeSlotsComponent);
     timeSlots.detectChanges();
     const grid = timeSlots.debugElement.query(By.directive(IgxGridComponent)).componentInstance as IgxGridComponent;
     const styles = readFileSync(resolve('src/app/core/styles/ignite-workflows.css'), 'utf8');
     const sharedStyles = readFileSync(resolve('src/styles.css'), 'utf8');
-    expect(grid.rowHeight).toBe(40);
+    expect(grid.rowHeight).toBe(72);
     expect(grid.rowSelection).toBe('single');
     expect(styles).not.toContain('slot-dates-grid');
     expect(sharedStyles).toContain('--igx-grid-header-size: 40px');
@@ -262,21 +314,31 @@ describe('Ignite workflows', () => {
     expect(service.deleteAgentTaskConfig).toHaveBeenCalledWith('Reader');
   });
 
-  it('shows Time Slots Back and Add/Update, including Back while loading', () => {
+  it('shows Time Slots Add/Update without Back, including while loading', () => {
     service.getAllAgentTaskConfigs.mockReturnValueOnce(NEVER);
     const loadingFixture = TestBed.createComponent(IgniteTimeSlotsComponent);
     loadingFixture.detectChanges();
-    expect(hasBack(loadingFixture.nativeElement)).toBe(true);
+    expect(hasBack(loadingFixture.nativeElement)).toBe(false);
     loadingFixture.destroy();
 
     const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
     fixture.detectChanges();
     const actions = fixture.nativeElement.querySelector('.slot-actions') as HTMLElement;
     expect(actions.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Add/Update');
-    expect(backButton(fixture.nativeElement).disabled).toBe(false);
-    fixture.componentInstance.busy.set(true);
+    expect(hasBack(fixture.nativeElement)).toBe(false);
+  });
+
+  it('renders each stored task as a badge without changing task counts', async () => {
+    const displayedSlot = { ...slot, tasks: 'Reader  Choir Reader' };
+    service.getTimeSlotsTasks.mockReturnValue(of([displayedSlot]));
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
     fixture.detectChanges();
-    expect(backButton(fixture.nativeElement).disabled).toBe(true);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const badges = Array.from(fixture.nativeElement.querySelectorAll('.slot-task-badge')) as HTMLElement[];
+    expect(badges.map((badge) => badge.textContent?.trim())).toEqual(['Reader', 'Choir', 'Reader']);
+    expect(fixture.nativeElement.querySelector('.slot-task-list')?.getAttribute('tabindex')).toBe('0');
+    expect(fixture.componentInstance.slots()[0].tasks).toBe(displayedSlot.tasks);
   });
 
   it('restores counts and serializes a time slot', () => {
@@ -342,6 +404,7 @@ describe('Ignite workflows', () => {
     const component = fixture.componentInstance;
     component.counts.controls['Reader'].setValue(7);
     const buttons = Array.from(fixture.nativeElement.querySelectorAll('igx-grid button')) as HTMLButtonElement[];
+    expect(buttons.some((button) => button.textContent?.trim() === 'Edit')).toBe(false);
     const remove = buttons.find((button) => button.textContent?.trim() === 'Delete')!;
     const cell = remove.closest('igx-grid-cell')!;
     const pointer = vi.fn();
@@ -355,8 +418,6 @@ describe('Ignite workflows', () => {
     expect(component.pendingDelete()).toEqual(slot);
     expect(component.counts.controls['Reader'].value).toBe(7);
     component.dialog()?.close();
-    buttons.find((button) => button.textContent?.trim() === 'Edit')!.click();
-    expect(component.counts.controls['Reader'].value).toBe(2);
   });
 
   it('does not change Time Slot selection while busy', async () => {
@@ -586,7 +647,7 @@ describe('Ignite workflows', () => {
     expect(component.busy()).toBe(false);
   });
 
-  it.each([['accounts', 'Choose file:'], ['time-slots', 'Choose file:']] as const)('provides an accessible file label for %s', (type, expectedLabel) => {
+  it.each([['accounts', 'Excel workbook (.xlsx)'], ['time-slots', 'Excel workbook (.xlsx)']] as const)('provides a clear accessible file label for %s', (type, expectedLabel) => {
     TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { data: { importType: type } } } });
     const fixture = TestBed.createComponent(IgniteImportComponent);
     fixture.detectChanges();
@@ -594,28 +655,29 @@ describe('Ignite workflows', () => {
     const input = fixture.nativeElement.querySelector('#import-file') as HTMLInputElement;
     expect(label.control).toBe(input);
     expect(label.textContent?.trim()).toBe(expectedLabel);
-    expect(label.classList.contains('visually-hidden')).toBe(true);
+    expect(label.classList.contains('visually-hidden')).toBe(false);
     const panel = fixture.nativeElement.querySelector('.import-panel') as HTMLElement;
     expect(panel.contains(input)).toBe(true);
-    expect(panel.contains(backButton(fixture.nativeElement))).toBe(true);
+    expect(hasBack(fixture.nativeElement)).toBe(false);
     expect(panel.querySelector('.import-controls button')?.textContent?.trim()).toBe('Import');
-    expect(panel.querySelector('.import-back-frame')?.contains(backButton(fixture.nativeElement))).toBe(true);
     expect(panel.querySelector('.import-file-frame')?.contains(input)).toBe(true);
     expect(panel.querySelector('.import-file-frame .import-controls button')?.textContent?.trim()).toBe('Import');
-    expect(backButton(fixture.nativeElement).disabled).toBe(false);
     fixture.componentInstance.busy.set(true);
     fixture.detectChanges();
-    expect(backButton(fixture.nativeElement).disabled).toBe(true);
+    expect(input.disabled).toBe(true);
   });
 
-  it.each(['accounts', 'time-slots'] as const)('shows family import guidance only for %s', (type) => {
+  it.each(['accounts', 'time-slots'] as const)('keeps import instructions compact and type-specific for %s', (type) => {
     TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { data: { importType: type } } } });
     const fixture = TestBed.createComponent(IgniteImportComponent);
     fixture.detectChanges();
-    const text = fixture.nativeElement.textContent as string;
-    expect(text.includes('Optional columns J and K')).toBe(type === 'accounts');
-    expect(text.includes('earlier row')).toBe(type === 'accounts');
-    expect(text.includes('replaces non-administrator accounts')).toBe(type === 'accounts');
+    const page = fixture.nativeElement.querySelector('.import-page') as HTMLElement;
+    const guidance = page.querySelector('details.import-guidance') as HTMLDetailsElement;
+    expect(guidance.open).toBe(false);
+    expect(guidance.querySelector('summary')?.textContent?.trim()).toBe('Spreadsheet requirements');
+    expect(page.textContent).toContain(type === 'accounts' ? 'Non-administrator accounts will be replaced' : 'All existing time slots will be replaced');
+    expect(page.textContent?.includes('earlier worksheet row numbers')).toBe(type === 'accounts');
+    expect(page.textContent?.includes('column B')).toBe(type === 'time-slots');
   });
 
   it.each([['accounts', 'uploadAccountsFile'], ['time-slots', 'uploadTimeSlotsFile']] as const)('uploads the %s spreadsheet to its endpoint', (type, method) => {
@@ -625,7 +687,23 @@ describe('Ignite workflows', () => {
     component.file.set(new File(['data'], 'import.xlsx'));
     component.upload();
     expect(service[method]).toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith(['/accounts/tree']);
+    expect(navigate).toHaveBeenCalledWith(type === 'accounts' ? ['/accounts/tree'] : ['/accounts/tree', 'time-slots']);
+  });
+
+  it('sends the development test-password option only when explicitly selected', () => {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { data: { importType: 'accounts' } } } });
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(IgniteImportComponent);
+    fixture.detectChanges();
+    const checkbox = fixture.nativeElement.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    expect(checkbox.checked).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('not enforced automatically');
+    fixture.componentInstance.file.set(new File(['data'], 'import.xlsx'));
+    fixture.componentInstance.upload();
+    expect((service.uploadAccountsFile.mock.calls[0][0] as FormData).has('useTestPassword')).toBe(false);
+    checkbox.click();
+    fixture.componentInstance.upload();
+    expect((service.uploadAccountsFile.mock.calls[1][0] as FormData).get('useTestPassword')).toBe('true');
   });
 
   it('does not report success when the upload ends without a response', () => {
@@ -640,13 +718,12 @@ describe('Ignite workflows', () => {
     expect(component.busy()).toBe(false);
   });
 
-  it.each(['accounts', 'time-slots'])('does not repeat the selected filename for %s', (type) => {
+  it.each(['accounts', 'time-slots'])('shows the selected filename for %s', (type) => {
     TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { data: { importType: type } } } });
     const fixture = TestBed.createComponent(IgniteImportComponent);
-    fixture.componentInstance.file.set(new File(['data'], 'import.xlsx'));
+    fixture.componentInstance.fileName.set('import.xlsx');
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).not.toContain('import.xlsx');
-    expect((fixture.nativeElement.querySelector('.import-controls button') as HTMLButtonElement).disabled).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Selected file: import.xlsx');
   });
 
   it.each([
@@ -665,7 +742,7 @@ describe('Ignite workflows', () => {
   });
 
   it.each([['accounts', 'uploadAccountsFile'], ['time-slots', 'uploadTimeSlotsFile']] as const)(
-    'requires a fresh selection after a failed %s upload and retries the same filename', (type, method) => {
+    'retains the selected %s file after failure and allows corrected same-name reselection', (type, method) => {
       TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { data: { importType: type } } } });
       const request = new Subject<HttpEvent<unknown>>();
       service[method].mockReturnValueOnce(request);
@@ -691,21 +768,30 @@ describe('Ignite workflows', () => {
       request.error(new HttpErrorResponse({ status: 400, error: 'Invalid spreadsheet' }));
       fixture.detectChanges();
       expect(component.busy()).toBe(false);
-      expect(component.file()).toBeNull();
-      expect(input.value).toBe('');
-      expect(button.disabled).toBe(true);
+      expect(component.file()?.name).toBe('import.xlsx');
+      expect(component.fileName()).toBe('import.xlsx');
+      expect(button.disabled).toBe(false);
+      expect(fixture.nativeElement.textContent).toContain('Selected file: import.xlsx');
       expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Invalid spreadsheet');
-      expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Save and reselect');
-      component.upload();
-      expect(service[method]).toHaveBeenCalledTimes(1);
+      expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Correct the spreadsheet and choose it again');
+      expect(input.files?.[0]?.name).toBe('import.xlsx');
       const corrected = new File(['corrected'], 'import.xlsx');
+      const click = vi.spyOn(input, 'click').mockImplementation(() => {});
+      component.chooseCorrectedFile();
+      fixture.detectChanges();
+      expect(input.value).toBe('');
+      expect(component.file()).toBeNull();
+      expect(component.fileName()).toBe('import.xlsx');
+      expect(button.disabled).toBe(true);
+      expect(click).toHaveBeenCalledOnce();
+      service[method].mockReturnValueOnce(of(new HttpResponse({ status: 200 })));
       select(corrected);
       expect(component.error()).toBe('');
       expect(button.disabled).toBe(false);
       component.upload();
       expect(service[method]).toHaveBeenCalledTimes(2);
       expect((service[method].mock.calls[1][0] as FormData).get('file')).toBe(corrected);
-      expect(navigate).toHaveBeenCalledWith(['/accounts/tree']);
+      expect(navigate).toHaveBeenCalledWith(type === 'accounts' ? ['/accounts/tree'] : ['/accounts/tree', 'time-slots']);
     },
   );
 

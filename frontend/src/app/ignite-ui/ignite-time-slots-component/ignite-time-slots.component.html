@@ -1,9 +1,13 @@
 <section class="admin-page slot-page time-slot-page" aria-labelledby="slots-heading">
   <div class="slot-page-heading">
     <h1 id="slots-heading">Time Slots</h1>
-    <button igxButton="contained" type="button" routerLink="/accounts/tree" [disabled]="busy()">Back</button>
   </div>
   <p>Manage time slots and their tasks.</p>
+  <div class="time-slot-excel-actions">
+    <button igxButton="contained" class="task-submit" type="button" [disabled]="loading() || busy() || !slots().length" (click)="exportSlots()">Export to Excel</button>
+    <button igxButton="contained" class="task-submit" type="button" [disabled]="busy()" (click)="openImport()">Import from Excel</button>
+  </div>
+  <p class="time-slot-export-description">Exports all saved time slots as a report, not an import file.</p>
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   @if (loading()) {
   <p role="status">Loading time slots...</p>
@@ -26,12 +30,19 @@
     </form>
     <section class="slot-panel" aria-labelledby="slot-dates-heading">
       <h2 id="slot-dates-heading" class="schedule-heading">Time Slot Dates</h2>
-      <igx-grid [data]="slots()" primaryKey="date" rowSelection="single" (rowSelectionChanging)="rowSelectionChanging($event)" [height]="'364px'" [width]="'100%'" [rowHeight]="40">
+      <igx-grid [data]="slots()" primaryKey="date" rowSelection="single" (rowSelectionChanging)="rowSelectionChanging($event)" [height]="'524px'" [width]="'100%'" [rowHeight]="72">
         <igx-column field="date" header="Date" [sortable]="true" [sortStrategy]="dateSorting"></igx-column>
-        <igx-column field="tasks" header="Tasks" [sortable]="true"></igx-column>
+        <igx-column field="tasks" header="Tasks" [sortable]="true">
+          <ng-template igxCell let-cell="cell">
+            <ul class="slot-task-list" tabindex="0" aria-label="Tasks">
+              @for (task of cell.value.split(' '); track $index) {
+              @if (task) { <li class="slot-task-badge">{{ task }}</li> }
+              }
+            </ul>
+          </ng-template>
+        </igx-column>
         <igx-column header="Actions">
           <ng-template igxCell let-cell="cell">
-            <button igxButton="flat" type="button" [disabled]="busy()" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" (click)="$event.stopPropagation(); select(cell.row.data)">Edit</button>
             <button igxButton="flat" type="button" [disabled]="busy()" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" (click)="$event.stopPropagation(); confirmDelete(cell.row.data)">Delete</button>
           </ng-template>
         </igx-column>

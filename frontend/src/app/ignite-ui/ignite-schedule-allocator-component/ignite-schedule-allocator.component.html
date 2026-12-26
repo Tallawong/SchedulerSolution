@@ -1,17 +1,22 @@
 <section class="admin-page slot-page schedule-allocator-page" aria-labelledby="schedules-heading">
   <div class="schedule-top">
     <div class="schedule-intro">
-      <h1 id="schedules-heading">Schedules</h1>
+      @if (accountId()) {
+        <h2 id="schedules-heading">Schedules</h2>
+        <p>Manage this account holder's schedules.</p>
+      } @else { <h1 id="schedules-heading">Schedules</h1> }
       @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
       @if (loading()) { <p role="status">Loading account schedules...</p> }
       @if (account(); as selectedAccount) {
-        <h2 class="schedule-heading">Schedules for {{ selectedAccount.firstName }} {{ selectedAccount.lastName }}</h2>
+        @if (accountId()) { <h3 class="editor-section-heading">Schedules for {{ selectedAccount.firstName }} {{ selectedAccount.lastName }}</h3> }
+        @else { <h2 class="schedule-heading">Schedules for {{ selectedAccount.firstName }} {{ selectedAccount.lastName }}</h2> }
         @if (isAdmin) { <p>Schedules are not available for administrator accounts.</p> }
       }
     </div>
     @if (account() && !isAdmin && isLoggedAsAdmin) {
         <form class="form-section slot-panel schedule-form" [formGroup]="form" (ngSubmit)="onAddSchedule()">
-          <h2 class="schedule-heading schedule-form-heading">Date &amp; Tasks</h2>
+          @if (accountId()) { <h3 class="editor-section-heading schedule-form-heading">Date &amp; Tasks</h3> }
+          @else { <h2 class="schedule-heading schedule-form-heading">Date &amp; Tasks</h2> }
           <div class="schedule-entry">
             <div class="schedule-entry-fields">
               <app-ignite-schedule-date-time inputType="border" formControlName="scheduledDate" />
@@ -32,7 +37,8 @@
   </div>
   @if (account() && !isAdmin) {
       <section class="slot-panel" aria-labelledby="schedules-list-heading">
-        <h2 id="schedules-list-heading" class="schedule-heading">Assigned Schedules</h2>
+        @if (accountId()) { <h3 id="schedules-list-heading" class="editor-section-heading">Assigned Schedules</h3> }
+        @else { <h2 id="schedules-list-heading" class="schedule-heading">Assigned Schedules</h2> }
         <igx-grid [data]="schedules()" rowSelection="single" (rowSelectionChanging)="rowSelectionChanging($event)" [allowFiltering]="true" [height]="'394px'" [width]="'100%'" [rowHeight]="40">
           <igx-column field="date" header="Date" [sortable]="true" [sortStrategy]="dateSorting"></igx-column>
           <igx-column field="userFunction" header="Task" [sortable]="true"></igx-column>

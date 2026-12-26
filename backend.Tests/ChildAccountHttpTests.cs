@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Data.Common;
 using System.IdentityModel.Tokens.Jwt;
+using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -10,6 +12,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Aspose.Cells;
 using Backend.Interfaces;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -30,6 +33,165 @@ namespace Backend.Tests;
 
 public class ChildAccountHttpTests
 {
+    [Theory]
+    [InlineData("Development", false, false)]
+    [InlineData("Development", true, true)]
+    [InlineData("Production", true, false)]
+    public async Task TestPasswordImportRequiresExplicitDevelopmentOptIn(string environment, bool optIn, bool succeeds)
+    {
+        await using var host = await TestHost.StartAsync(environment);
+        var workbook = new Workbook();
+        var cells = workbook.Worksheets[0].Cells;
+        for (var row = 0; row < 2; row++)
+        {
+            cells[row, 0].PutValue("Mx");
+            cells[row, 1].PutValue(row == 0 ? "Blank" : "Supplied");
+            cells[row, 2].PutValue("Example");
+            cells[row, 3].PutValue(row == 0 ? "blank@example.test" : "supplied@example.test");
+            cells[row, 5].PutValue(new DateTime(2000, 1, row + 1));
+            var style = workbook.CreateStyle();
+            style.Number = 14;
+            cells[row, 5].SetStyle(style);
+        }
+        cells[1, 6].PutValue("supplied-password");
+        var periods = workbook.Worksheets.Add("Unavailability");
+        periods.Cells[0, 0].PutValue("User Row");
+        periods.Cells[0, 1].PutValue("Start");
+        periods.Cells[0, 2].PutValue("End");
+        periods.Cells[1, 0].PutValue(1);
+        periods.Cells[1, 1].PutValue("2026-10-01T08:00");
+        periods.Cells[1, 2].PutValue("2026-10-01T10:00");
+        using var stream = new MemoryStream();
+        workbook.Save(stream, SaveFormat.Xlsx);
+        using var form = new MultipartFormDataContent();
+        form.Add(new ByteArrayContent(stream.ToArray()), "file", "accounts.xlsx");
+        if (optIn) form.Add(new StringContent("true"), "useTestPassword");
+        using var response = await host.Client.PostAsync("/accounts/upload-accounts", form, TestContext.Current.CancellationToken);
+        Assert.Equal(succeeds ? HttpStatusCode.OK : HttpStatusCode.BadRequest, response.StatusCode);
+        if (succeeds)
+        {
+            Assert.True(host.PasswordMatches("blank@example.test", "admin"));
+            Assert.True(host.PasswordMatches("supplied@example.test", "supplied-password"));
+            Assert.False(host.PasswordMatches("supplied@example.test", "admin"));
+            Assert.Equal(1, host.PeriodCount("blank@example.test"));
+        }
+        else
+        {
+            var message = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+            Assert.Contains(optIn ? "only in the Development environment" : "Password can't be empty", message);
+            Assert.False(host.HasAccount("blank@example.test"));
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ImportIgnoresLockedPreviousFileWithSameUploadName(bool accounts)
+    {
+        await using var host = await TestHost.StartAsync();
+        var directory = Path.Combine(host.ContentRootPath, "Upload");
+        Directory.CreateDirectory(directory);
+        var filename = $"locked-import-test-{Guid.NewGuid():N}.xlsx";
+        var existingPath = Path.Combine(directory, filename);
+        var existingBytes = Encoding.UTF8.GetBytes("existing file");
+        File.WriteAllBytes(existingPath, existingBytes);
+        try
+        {
+            var workbook = new Workbook();
+            var cells = workbook.Worksheets[0].Cells;
+            if (accounts)
+            {
+                cells[0, 0].PutValue("Mx");
+                cells[0, 1].PutValue("Imported");
+                cells[0, 2].PutValue("Example");
+                cells[0, 3].PutValue("imported@example.test");
+                cells[0, 5].PutValue(new DateTime(2000, 1, 1));
+                var dateStyle = workbook.CreateStyle();
+                dateStyle.Number = 14;
+                cells[0, 5].SetStyle(dateStyle);
+                cells[0, 6].PutValue("password");
+            }
+            else
+            {
+                cells[0, 0].PutValue("17-09-2026 14:35");
+            }
+            using var workbookBytes = new MemoryStream();
+            workbook.Save(workbookBytes, SaveFormat.Xlsx);
+            var bytes = workbookBytes.ToArray();
+            var before = Directory.GetFiles(directory, "import-*.xlsx").ToHashSet(StringComparer.OrdinalIgnoreCase);
+            using (var locked = new FileStream(existingPath, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                for (var attempt = 0; attempt < 2; attempt++)
+                {
+                    using var form = new MultipartFormDataContent();
+                    form.Add(new ByteArrayContent(bytes), "file", filename);
+                    using var response = await host.Client.PostAsync(accounts ? "/accounts/upload-accounts" : "/accounts/upload-timeslots", form, TestContext.Current.CancellationToken);
+                    Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+                }
+                using var invalidForm = new MultipartFormDataContent();
+                invalidForm.Add(new ByteArrayContent(Encoding.UTF8.GetBytes("not a workbook")), "file", filename);
+                using var invalidResponse = await host.Client.PostAsync(accounts ? "/accounts/upload-accounts" : "/accounts/upload-timeslots", invalidForm, TestContext.Current.CancellationToken);
+                Assert.Equal(HttpStatusCode.BadRequest, invalidResponse.StatusCode);
+            }
+            using var list = await host.Client.GetAsync(accounts ? "/accounts" : "/accounts/timeslots-tasks", TestContext.Current.CancellationToken);
+            Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+            using var json = JsonDocument.Parse(await list.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+            Assert.Contains(json.RootElement.EnumerateArray(), item => accounts
+                ? item.TryGetProperty("email", out var email) && email.GetString() == "imported@example.test"
+                : item.TryGetProperty("date", out var date) && date.GetString() == "17-09-2026 14:35");
+            Assert.Equal(existingBytes, File.ReadAllBytes(existingPath));
+            Assert.DoesNotContain(Directory.GetFiles(directory, "import-*.xlsx"), path => !before.Contains(path));
+        }
+        finally
+        {
+            File.Delete(existingPath);
+        }
+    }
+
+    [Fact]
+    public async Task UnavailabilityIsValidatedPrivatePersistentAndRemovedWithAccount()
+    {
+        await using var host = await TestHost.StartAsync();
+        var account = await Create(host.Client, "unavailable");
+        var other = await Create(host.Client, "other-unavailable");
+        var url = $"/accounts/{account}/unavailability";
+        var range = new { start = "2026-09-17T14:00", end = "2026-09-17T16:00" };
+        var cancellation = TestContext.Current.CancellationToken;
+        using var invalid = await host.Client.PostAsJsonAsync(url, new { start = range.end, end = range.start }, cancellation);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using var added = await host.Client.PostAsJsonAsync(url, range, cancellation);
+        Assert.Equal(HttpStatusCode.OK, added.StatusCode);
+        using var json = JsonDocument.Parse(await added.Content.ReadAsStringAsync(cancellation));
+        var id = json.RootElement.GetProperty("id").GetInt32();
+        using var list = await host.Client.GetAsync(url, cancellation);
+        using var listJson = JsonDocument.Parse(await list.Content.ReadAsStringAsync(cancellation));
+        Assert.Single(listJson.RootElement.EnumerateArray());
+        using var accounts = await host.Client.GetAsync("/accounts", cancellation);
+        using var accountsJson = JsonDocument.Parse(await accounts.Content.ReadAsStringAsync(cancellation));
+        var exportedAccount = Assert.Single(accountsJson.RootElement.EnumerateArray(), item => item.GetProperty("id").GetString() == account);
+        var exportedPeriods = exportedAccount.GetProperty("unavailabilityPeriods").EnumerateArray().ToArray();
+        Assert.Single(exportedPeriods);
+        Assert.Equal(range.start, exportedPeriods[0].GetProperty("start").GetString());
+        Assert.Equal(range.end, exportedPeriods[0].GetProperty("end").GetString());
+        host.SetIdentity(other);
+        using var denied = await host.Client.GetAsync(url, cancellation);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using var deniedDelete = await host.Client.DeleteAsync($"{url}/{id}", cancellation);
+        Assert.Equal(HttpStatusCode.Forbidden, deniedDelete.StatusCode);
+        host.SetIdentity(account);
+        using var ownList = await host.Client.GetAsync(url, cancellation);
+        Assert.Equal(HttpStatusCode.OK, ownList.StatusCode);
+        using var ownDelete = await host.Client.DeleteAsync($"{url}/{id}", cancellation);
+        Assert.Equal(HttpStatusCode.NoContent, ownDelete.StatusCode);
+        using var readded = await host.Client.PostAsJsonAsync(url, range, cancellation);
+        Assert.Equal(HttpStatusCode.OK, readded.StatusCode);
+        host.SetIdentity("test-admin");
+        using var deleted = await host.Client.DeleteAsync($"/accounts/{account}", cancellation);
+        Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+        using var missing = await host.Client.GetAsync(url, cancellation);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+
     [Fact]
     public async Task AccountEndpointsBindSerializeAndGuardParentRelationships()
     {
@@ -74,10 +236,11 @@ public class ChildAccountHttpTests
         using var bulkDelete = await host.Client.DeleteAsync("/accounts/delete-all-user-accounts", cancellation);
         Assert.Equal(HttpStatusCode.OK, bulkDelete.StatusCode);
         using var remaining = JsonDocument.Parse(await bulkDelete.Content.ReadAsStringAsync(cancellation));
-        Assert.Equal(0, remaining.RootElement.GetArrayLength());
-        Assert.Contains(bulkDelete.Headers.GetValues("Set-Cookie"), cookie => cookie.Contains("refreshToken=") && cookie.Contains("expires=", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(2, remaining.RootElement.GetArrayLength());
+        Assert.Contains(remaining.RootElement.EnumerateArray(), account => account.GetProperty("id").GetString() == child);
+        Assert.False(bulkDelete.Headers.Contains("Set-Cookie"));
         using var afterDelete = await host.Client.GetAsync("/accounts", cancellation);
-        Assert.Equal(HttpStatusCode.Unauthorized, afterDelete.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, afterDelete.StatusCode);
     }
 
     [Fact]
@@ -551,6 +714,7 @@ public class ChildAccountHttpTests
         private readonly SqliteConnection _connection;
         public HttpClient Client { get; }
         public GuardInterceptor GuardInterceptor { get; }
+        public string ContentRootPath => _host.Services.GetRequiredService<IWebHostEnvironment>().ContentRootPath;
 
         private TestHost(IHost host, SqliteConnection connection, HttpClient client, GuardInterceptor interceptor)
         {
@@ -560,7 +724,7 @@ public class ChildAccountHttpTests
             GuardInterceptor = interceptor;
         }
 
-        public static async Task<TestHost> StartAsync()
+        public static async Task<TestHost> StartAsync(string environment = "Production")
         {
             var connectionString = $"Data Source={Guid.NewGuid():N};Mode=Memory;Cache=Shared;Foreign Keys=True";
             var connection = new SqliteConnection(connectionString);
@@ -574,6 +738,7 @@ public class ChildAccountHttpTests
                 }))
                 .ConfigureWebHost(web => web.UseKestrel().UseUrls("http://127.0.0.1:0")
                     .UseSetting(WebHostDefaults.ApplicationKey, typeof(Startup).Assembly.FullName)
+                    .UseEnvironment(environment)
                     .UseStartup<Startup>()
                     .ConfigureServices(services => services.AddDbContext<DataContext>(options => options.AddInterceptors(interceptor))))
                 .Build();
@@ -600,6 +765,27 @@ public class ChildAccountHttpTests
                 await connection.DisposeAsync();
                 throw;
             }
+        }
+
+        public bool HasAccount(string email)
+        {
+            using var scope = _host.Services.CreateScope();
+            return scope.ServiceProvider.GetRequiredService<DataContext>().Accounts.Any(account => account.Email == email);
+        }
+
+        public bool PasswordMatches(string email, string password)
+        {
+            using var scope = _host.Services.CreateScope();
+            var account = scope.ServiceProvider.GetRequiredService<DataContext>().Accounts.Single(item => item.Email == email);
+            return BCrypt.Net.BCrypt.Verify(password, account.PasswordHash);
+        }
+
+        public int PeriodCount(string email)
+        {
+            using var scope = _host.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<DataContext>();
+            var id = db.Accounts.Single(account => account.Email == email).Id;
+            return db.UnavailabilityPeriods.Count(period => period.AccountId == id);
         }
 
         public async Task<string> GenerateMfaCode(string id)

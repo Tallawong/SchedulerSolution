@@ -12,23 +12,29 @@ import { vi } from 'vitest';
 import { Account, Role } from '../../entities';
 import { AccountService, AlertService } from '../../services';
 import { IgniteAccountEditComponent } from '../ignite-edit-account-component/ignite-edit-account.component';
+import { IgniteTitlePhone } from '../../core/ignite-controls/title-phone/ignite-title-phone';
 import { IgniteFunctionComponent } from '../ignite-function-component/ignite-function.component';
 import { IgniteCreateAccountComponent } from '../ignite-create-account-component/ignite-create-account.component';
 import { IgniteScheduleAllocatorComponent } from '../ignite-schedule-allocator-component/ignite-schedule-allocator.component';
+import { UnavailabilityTabComponent } from '../unavailability-component/unavailability-tab.component';
 import { MainTreeComponent } from './ignite-main-tree-component';
+import { ACCOUNT_WORKBOOK_EXPORTER } from './account-tree-export';
+import type { createAccountWorkbook as CreateAccountWorkbook } from './account-tree-export';
 import { TreeSelectionService } from './tree-selection.service';
+const createAccountWorkbook = vi.fn<typeof CreateAccountWorkbook>();
 
 describe('MainTreeComponent', () => {
-  const accounts = [
-    { id: '1', firstName: 'Ada', lastName: 'Smith', email: 'ada@example.com', title: 'Ms', role: Role.User, dob: '12-02-1990', phoneNumber: '123' },
-    { id: '2', firstName: 'Sam', lastName: 'Jones', email: 'sam@example.com', title: 'Mr', role: Role.Admin, dob: '01-01-1980', phoneNumber: '' },
-  ] as Account[];
+  const accounts: Account[] = [
+    Object.assign(new Account(), { id: '1', firstName: 'Ada', lastName: 'Smith', email: 'ada@example.com', title: 'Ms', role: Role.User, dob: '12-02-1990', phoneNumber: '123' }),
+    Object.assign(new Account(), { id: '2', firstName: 'Sam', lastName: 'Jones', email: 'sam@example.com', title: 'Mr', role: Role.Admin, dob: '01-01-1980', phoneNumber: '' }),
+  ];
   let service: { getAll: ReturnType<typeof vi.fn>; getAllDates: ReturnType<typeof vi.fn>; generateSchedules: ReturnType<typeof vi.fn>; downloadSchedulesFile: ReturnType<typeof vi.fn>; getById: ReturnType<typeof vi.fn>; getAllAgentTaskConfigs: ReturnType<typeof vi.fn>; isAdmin: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn>; deleteAllUserAccounts: ReturnType<typeof vi.fn>; account: BehaviorSubject<Account | null> };
   let modalClose: ReturnType<typeof vi.fn>;
   let modalOpen: ReturnType<typeof vi.fn>;
   let alerts: { clear: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
+    createAccountWorkbook.mockReset().mockResolvedValue(new ArrayBuffer(8));
     Object.defineProperty(document, 'adoptedStyleSheets', { configurable: true, writable: true, value: [] });
     vi.stubGlobal('ResizeObserver', class { observe(): void {} unobserve(): void {} disconnect(): void {} });
     vi.spyOn(signalR.HubConnectionBuilder.prototype, 'build').mockReturnValue({ on: vi.fn(), start: vi.fn(() => Promise.resolve()), stop: vi.fn(() => Promise.resolve()) } as unknown as signalR.HubConnection);
@@ -38,11 +44,165 @@ describe('MainTreeComponent', () => {
     alerts = { clear: vi.fn(), error: vi.fn() };
     await TestBed.configureTestingModule({
       imports: [MainTreeComponent],
-      providers: [provideAnimations(), provideRouter([]), { provide: AccountService, useValue: service }, { provide: AlertService, useValue: alerts }, { provide: NgbModal, useValue: { open: modalOpen } }],
+      providers: [provideAnimations(), provideRouter([]), { provide: AccountService, useValue: service }, { provide: AlertService, useValue: alerts }, { provide: NgbModal, useValue: { open: modalOpen } }, { provide: ACCOUNT_WORKBOOK_EXPORTER, useValue: createAccountWorkbook }],
     }).compileComponents();
   });
 
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it('sizes the account view to the remaining viewport and updates on resize', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    const view: HTMLElement = fixture.nativeElement.querySelector('.accounts-view');
+    vi.spyOn(view, 'getBoundingClientRect').mockReturnValue({ top: 200 } as DOMRect);
+    vi.stubGlobal('innerHeight', 800);
+    window.dispatchEvent(new Event('resize'));
+    expect(view.style.getPropertyValue('--accounts-available-height')).toBe('584px');
+
+    vi.spyOn(view, 'getBoundingClientRect').mockReturnValue({ top: 300 } as DOMRect);
+    window.dispatchEvent(new Event('resize'));
+    expect(view.style.getPropertyValue('--accounts-available-height')).toBe('484px');
+    fixture.destroy();
+    window.dispatchEvent(new Event('resize'));
+    expect(view.style.getPropertyValue('--accounts-available-height')).toBe('484px');
+  });
+
+  it('exports matching accounts directly and restores the control after download', async () => {
+    let complete!: (value: ArrayBuffer) => void;
+    const generate = createAccountWorkbook;
+    generate.mockReturnValue(new Promise(resolve => complete = resolve));
+    const createUrl = vi.fn(() => 'blob:accounts');
+    const revokeUrl = vi.fn();
+    vi.stubGlobal('URL', class extends URL { static override createObjectURL = createUrl; static override revokeObjectURL = revokeUrl; });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.setFilter(' ADA ');
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('.tree-export button') as HTMLButtonElement;
+    button.click();
+    fixture.detectChanges();
+    expect(button.disabled).toBe(true);
+    await Promise.resolve();
+    expect(generate).toHaveBeenCalledOnce();
+    expect(generate.mock.calls[0]).toHaveLength(1);
+    expect(generate.mock.calls[0][0].map(row => row.email)).toEqual(['ada@example.com']);
+    expect(generate.mock.calls[0][0][0]).toMatchObject({ title: 'Ms', firstName: 'Ada', lastName: 'Smith', password: '' });
+    button.click();
+    complete(new ArrayBuffer(8));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(click).toHaveBeenCalledOnce();
+    expect(createUrl).toHaveBeenCalledOnce();
+    expect(button.disabled).toBe(false);
+    fixture.componentInstance.setFilter('missing');
+    fixture.detectChanges();
+    expect(button.disabled).toBe(true);
+    service.isAdmin.mockReturnValue(false);
+    fixture.componentInstance.setFilter('');
+    fixture.detectChanges();
+    expect(button.disabled).toBe(true);
+  });
+
+  it('uses the latest saved and deleted unavailability when exporting', async () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    const added = { id: 8, accountId: '1', start: '2026-10-01T08:00', end: '2026-10-01T10:00' };
+    const request = new Subject<Account[]>();
+    service.getAll.mockReturnValueOnce(request);
+    vi.stubGlobal('URL', class extends URL { static override createObjectURL = vi.fn(() => 'blob:accounts'); static override revokeObjectURL = vi.fn(); });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const exportPromise = fixture.componentInstance.exportAccounts();
+    expect(fixture.componentInstance.exportingAccounts()).toBe(true);
+    expect(createAccountWorkbook).not.toHaveBeenCalled();
+    request.next([{ ...accounts[0], unavailabilityPeriods: [added] }, accounts[1]]);
+    request.complete();
+    await exportPromise;
+    expect(createAccountWorkbook.mock.calls[0][0][0].unavailabilityPeriods).toEqual([added]);
+    service.getAll.mockReturnValueOnce(of([{ ...accounts[0], unavailabilityPeriods: [] }, accounts[1]]));
+    await fixture.componentInstance.exportAccounts();
+    expect(createAccountWorkbook.mock.calls[1][0][0].unavailabilityPeriods).toEqual([]);
+    expect(fixture.componentInstance.accounts()[0].unavailabilityPeriods).toEqual([]);
+  });
+
+  it('does not export stale data when refreshing accounts fails', async () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    service.getAll.mockReturnValueOnce(throwError(() => new Error('refresh failed')));
+    await fixture.componentInstance.exportAccounts();
+    expect(createAccountWorkbook).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.error()).toBe('Unable to export accounts to Excel.');
+    expect(alerts.error).toHaveBeenCalledWith(expect.objectContaining({ message: 'refresh failed' }));
+    expect(fixture.componentInstance.exportingAccounts()).toBe(false);
+  });
+
+  it('does not download an empty workbook when matching users disappear during refresh', async () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    service.getAll.mockReturnValueOnce(of([accounts[1]]));
+    await fixture.componentInstance.exportAccounts();
+    expect(createAccountWorkbook).not.toHaveBeenCalled();
+    expect(alerts.error).toHaveBeenCalledWith(expect.objectContaining({ message: 'No matching non-administrator accounts remain to export.' }));
+  });
+
+  it('disables export when only administrators match the filter', async () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.setFilter('sam');
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('.tree-export button') as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('#tree-export-description').textContent).toContain('links to them are excluded');
+    await fixture.componentInstance.exportAccounts();
+    expect(createAccountWorkbook).not.toHaveBeenCalled();
+  });
+
+  it('reports account row preparation errors', async () => {
+    service.getAll.mockReturnValue(of([{ ...accounts[0], unavailabilityPeriods: undefined }]));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    await fixture.componentInstance.exportAccounts();
+    expect(fixture.componentInstance.error()).toBe('Unable to export accounts to Excel.');
+    expect(alerts.error).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('missing unavailability data') }));
+    expect(fixture.componentInstance.exportingAccounts()).toBe(false);
+  });
+
+  it('places Import from Excel beside export and guards navigation', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    const buttons = fixture.nativeElement.querySelectorAll('.tree-export button') as NodeListOf<HTMLButtonElement>;
+    expect(Array.from(buttons, button => button.textContent?.trim())).toEqual(['Export to Excel', 'Import from Excel']);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    buttons[1].click();
+    expect(navigate).toHaveBeenCalledWith(['/accounts/tree', 'import-accounts']);
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    fixture.componentInstance.editor()!.form.markAsDirty();
+    navigate.mockClear();
+    buttons[1].click();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.error()).toContain('Save or discard');
+    fixture.componentInstance.deleting.set(true);
+    fixture.detectChanges();
+    expect(buttons[1].disabled).toBe(true);
+    fixture.componentInstance.deleting.set(false);
+    service.isAdmin.mockReturnValue(false);
+    fixture.detectChanges();
+    expect(buttons[1].disabled).toBe(true);
+  });
+
+  it('reports workbook failures and allows retry', async () => {
+    createAccountWorkbook.mockRejectedValue(new Error('failed'));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('.tree-export button') as HTMLButtonElement;
+    button.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Unable to export accounts to Excel.');
+    expect(alerts.error).toHaveBeenCalledWith(expect.objectContaining({ message: 'failed' }));
+    expect(button.disabled).toBe(false);
+  });
 
   it('enables schedule actions after generation and blocks actions while it is running', () => {
     const generation = new Subject<boolean>();
@@ -244,18 +404,18 @@ describe('MainTreeComponent', () => {
     expect(fixture.componentInstance.accounts()).toHaveLength(2);
   });
 
-  it('confirms bulk deletion of all accounts and supports cancellation', () => {
+  it('confirms bulk deletion of non-administrators and supports cancellation', () => {
     const fixture = TestBed.createComponent(MainTreeComponent);
     fixture.detectChanges();
     const component = fixture.componentInstance;
     const button = fixture.nativeElement.querySelector('.tree-delete-all') as HTMLButtonElement;
-    expect(button.textContent?.trim()).toBe('Delete All');
+    expect(button.textContent?.trim()).toBe('Delete All Users');
     expect((fixture.nativeElement.querySelector('.tree-delete') as HTMLButtonElement).textContent?.trim()).toBe('Delete Selected');
     button.click();
     fixture.detectChanges();
     expect(component.deleteDialog()?.isOpen).toBe(true);
-    expect(fixture.nativeElement.textContent).toContain('including all administrators and your own account');
-    expect(fixture.nativeElement.textContent).toContain('next person to register will become an administrator');
+    expect(fixture.nativeElement.textContent).toContain('Delete all non-administrator accounts');
+    expect(fixture.nativeElement.textContent).toContain('Administrator accounts and your session will be retained');
     expect(service.deleteAllUserAccounts).not.toHaveBeenCalled();
     component.cancelDelete();
     component.deleteAllAccounts();
@@ -276,22 +436,22 @@ describe('MainTreeComponent', () => {
     expect(button.disabled).toBe(true);
     component.selectAccount(accounts[1]);
     expect(component.selectedAccount()?.id).toBe('1');
-    response.next([]);
+    response.next([accounts[1]]);
     fixture.detectChanges();
-    expect(component.accounts()).toEqual([]);
+    expect(component.accounts()).toEqual([accounts[1]]);
     expect(component.selectedAccount()).toBeNull();
     expect(component.deleting()).toBe(false);
     expect(button.disabled).toBe(true);
   });
 
-  it('enables bulk deletion when only administrators remain', () => {
+  it('disables bulk deletion when only administrators remain', () => {
     service.getAll.mockReturnValue(of([accounts[1]]));
     const fixture = TestBed.createComponent(MainTreeComponent);
     fixture.detectChanges();
     const button = fixture.nativeElement.querySelector('.tree-delete-all') as HTMLButtonElement;
-    expect(button.disabled).toBe(false);
-    button.click();
-    expect(fixture.componentInstance.pendingDeleteAll()).toBe(true);
+    expect(button.disabled).toBe(true);
+    fixture.componentInstance.confirmDeleteAll();
+    expect(fixture.componentInstance.pendingDeleteAll()).toBe(false);
   });
 
   it('preserves accounts and reports a rejected bulk deletion', () => {
@@ -812,7 +972,7 @@ describe('MainTreeComponent', () => {
     expect(fixture.debugElement.query(By.directive(IgniteCreateAccountComponent)).componentInstance.parentAccountId()).toBe('4');
   });
 
-  it('keeps Ignite navigation in tree order across sibling branches', async () => {
+  it('preserves API order in the tree across sibling branches', async () => {
     const child = { ...accounts[0], id: '3', parentAccountId: '1', firstName: 'Child' };
     const grandchild = { ...accounts[0], id: '4', parentAccountId: '3', firstName: 'Grandchild' };
     const siblingRoot = { ...accounts[0], id: '5', firstName: 'Zoe' };
@@ -821,7 +981,7 @@ describe('MainTreeComponent', () => {
     const fixture = TestBed.createComponent(MainTreeComponent);
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(fixture.componentInstance['tree']()!.nodes.map(node => node.data?.id ?? 'role')).toEqual(['role', '2', 'role', '1', '3', '4', '6', '5']);
+    expect(fixture.componentInstance['tree']()!.nodes.map(node => node.data?.id ?? 'role')).toEqual(['role', '1', '3', '4', '6', '5', 'role', '2']);
     fixture.componentInstance.setFilter('example.com');
     fixture.detectChanges();
     await fixture.whenStable();
@@ -964,13 +1124,19 @@ describe('MainTreeComponent', () => {
     await fixture.whenStable();
     const tabs = fixture.debugElement.query(By.directive(IgxTabsComponent)).componentInstance as IgxTabsComponent;
     expect(Array.from(fixture.nativeElement.querySelectorAll('igx-tab-header'), (header) => (header as HTMLElement).textContent?.trim())).toEqual([
-      'Edit account', 'Tasks I can do', 'Schedules',
+      'Edit account', 'Tasks I can do', 'Unavailability', 'Schedules',
     ]);
     tabs.selectedIndex = 1;
     fixture.detectChanges();
     expect(fixture.componentInstance.panel()).toBe('functions');
     expect(fixture.debugElement.query(By.directive(IgniteFunctionComponent))).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-unavailability')).toBeNull();
     tabs.selectedIndex = 2;
+    fixture.detectChanges();
+    expect(fixture.componentInstance.panel()).toBe('unavailability');
+    expect(fixture.debugElement.query(By.directive(UnavailabilityTabComponent))).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-unavailability')).not.toBeNull();
+    tabs.selectedIndex = 3;
     fixture.detectChanges();
     expect(fixture.componentInstance.panel()).toBe('schedules');
     expect(fixture.debugElement.query(By.directive(IgniteScheduleAllocatorComponent))).not.toBeNull();
@@ -979,6 +1145,49 @@ describe('MainTreeComponent', () => {
     expect(fixture.componentInstance.panel()).toBe('account');
     expect(fixture.componentInstance.editor()).toBeDefined();
   }, 15000);
+
+  it('uses the account editor heading structure across account tabs', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.selectAccount(accounts[0]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-ignite-account-edit > h2')?.textContent?.trim()).toBe('Edit account');
+    for (const [panel, title] of [['functions', 'Tasks I can do'], ['unavailability', 'Periods of unavailability'], ['schedules', 'Schedules']] as const) {
+      fixture.componentInstance.openAccountWorkflow(accounts[0], panel);
+      fixture.detectChanges();
+      const container = fixture.nativeElement.querySelector('.editor-tab-panel') as HTMLElement;
+      expect(container.querySelector('h2')?.textContent?.trim()).toBe(title);
+      expect(container.querySelector('p')).toBeTruthy();
+      if (panel !== 'unavailability') {
+        expect(container.querySelector('h3.editor-section-heading')).toBeTruthy();
+        expect(container.querySelectorAll('h1')).toHaveLength(0);
+      }
+    }
+  });
+
+  it('loads the selected account and blocks navigation during unavailability changes', () => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    const fresh = { ...new Account(), ...accounts[0], schedules: [{ date: '17-09-2026 14:30', userFunction: 'Reader' }] };
+    service.getById.mockReturnValueOnce(of(fresh));
+    fixture.componentInstance.openAccountWorkflow(accounts[0], 'unavailability');
+    fixture.detectChanges();
+    const tab = fixture.debugElement.query(By.directive(UnavailabilityTabComponent)).componentInstance as UnavailabilityTabComponent;
+    expect(tab.accountId()).toBe('1');
+    expect(tab.editor()?.schedules()).toEqual(fresh.schedules);
+    tab.editor()!.busy.set(true);
+    fixture.detectChanges();
+    fixture.componentInstance.openAccountWorkflow(accounts[1], 'functions');
+    expect(fixture.componentInstance.selectedAccount()?.id).toBe('1');
+    expect(fixture.componentInstance.panel()).toBe('unavailability');
+    tab.editor()!.busy.set(false);
+    fixture.componentInstance.openAccountWorkflow(accounts[1], 'unavailability');
+    fixture.detectChanges();
+    const other = fixture.debugElement.query(By.directive(UnavailabilityTabComponent)).componentInstance as UnavailabilityTabComponent;
+    expect(other).not.toBe(tab);
+    expect(other.accountId()).toBe('2');
+    expect(fixture.nativeElement.textContent).toContain('Unavailability is not available for administrator accounts');
+  });
 
   it('switches accounts within a workflow and returns to the account editor', () => {
     const fixture = TestBed.createComponent(MainTreeComponent);
@@ -1168,11 +1377,11 @@ describe('MainTreeComponent', () => {
     expect(fixture.componentInstance.error()).toContain('Save or discard');
   });
 
-  it('groups accounts by role and renders the selected account', async () => {
+  it('groups accounts by role in API order and renders the selected account', async () => {
     const fixture = TestBed.createComponent(MainTreeComponent);
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(fixture.componentInstance.groups().map((group) => group.role)).toEqual(['Admin', 'User']);
+    expect(fixture.componentInstance.groups().map((group) => group.role)).toEqual(['User', 'Admin']);
     const buttons = Array.from(fixture.nativeElement.querySelectorAll('.account-choice')) as HTMLButtonElement[];
     expect(buttons.map((button) => button.textContent?.trim())).toContain('ada@example.com (Ada Smith)');
     buttons.find((button) => button.textContent?.includes('Ada'))?.click();
@@ -1275,15 +1484,15 @@ describe('MainTreeComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const buttons = Array.from(fixture.nativeElement.querySelectorAll('.account-choice')) as HTMLButtonElement[];
-    const sam = buttons.find((button) => button.textContent?.includes('Sam'))!;
-    const samHeader = sam.closest('igx-tree-node')!.querySelector('.igx-tree-node__content') as HTMLElement;
-    expect(fixture.componentInstance['tree']()!.nodes.map(node => node.data?.id ?? 'role')).toEqual(['role', '2', 'role', '1']);
-    samHeader.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+    const ada = buttons.find((button) => button.textContent?.includes('Ada'))!;
+    const adaHeader = ada.closest('igx-tree-node')!.querySelector('.igx-tree-node__content') as HTMLElement;
+    expect(fixture.componentInstance['tree']()!.nodes.map(node => node.data?.id ?? 'role')).toEqual(['role', '1', 'role', '2']);
+    adaHeader.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
     fixture.detectChanges();
-    samHeader.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    adaHeader.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     fixture.detectChanges();
-    expect(fixture.componentInstance.selectedAccount()?.id).toBe('1');
-    expect(fixture.componentInstance.editor()!.form.controls.firstName.value).toBe('Ada');
+    expect(fixture.componentInstance.selectedAccount()?.id).toBe('2');
+    expect(fixture.componentInstance.editor()!.form.controls.firstName.value).toBe('Sam');
   });
 
   it('does not render workflow child nodes under accounts', async () => {
@@ -1406,6 +1615,7 @@ describe('MainTreeComponent', () => {
     const labels = fixture.debugElement.queryAll(By.directive(IgxLabelDirective));
     const phone = fixture.nativeElement.querySelector('app-ignite-title-phone input[type="tel"]') as HTMLInputElement;
     expect(phone.labels?.[0]?.textContent?.trim()).toBe('Phone number');
+    expect(phone.closest('igx-input-group')?.classList.contains('igx-input-group--required')).toBe(false);
     expect(labels.some((item) => item.nativeElement === phone.labels?.[0])).toBe(true);
     expect(fixture.nativeElement.querySelector('igx-select label')?.textContent?.trim()).toBe('Role');
   });
@@ -1636,6 +1846,9 @@ describe('MainTreeComponent', () => {
     component.selectAccount(accounts[0]);
     fixture.detectChanges();
     const editor = component.editor()!;
+    const titlePhone = fixture.debugElement.query(By.directive(IgniteTitlePhone)).componentInstance as IgniteTitlePhone;
+    editor.form.controls.phoneNumber.setValue('');
+    expect(titlePhone.form.phone().valid()).toBe(true);
     editor.form.controls.firstName.setValue('Changed');
     editor.form.markAsDirty();
     component.selectAccount(accounts[1]);
@@ -1643,7 +1856,7 @@ describe('MainTreeComponent', () => {
     expect(component.error()).toContain('Save or discard');
     service.update.mockReturnValue(of({ ...accounts[0], firstName: 'Changed' }));
     editor.save();
-    expect(service.update).toHaveBeenCalledWith('1', expect.objectContaining({ firstName: 'Changed', dob: '12-02-1990' }));
+    expect(service.update).toHaveBeenCalledWith('1', expect.objectContaining({ firstName: 'Changed', phoneNumber: '', dob: '12-02-1990' }));
     expect(service.update.mock.calls[0][1]).not.toHaveProperty('password');
     expect(component.accounts().find((account) => account.id === '1')?.firstName).toBe('Changed');
     expect(editor.form.dirty).toBe(false);

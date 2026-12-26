@@ -232,18 +232,17 @@ describe('AccountService generated API wrapper', () => {
     http.expectNone(`${apiUrl}/refresh-token`);
   });
 
-  it('signs out and cancels refresh only after successful bulk deletion', () => {
-    login();
+  it('retains the administrator session and refresh timer after bulk deletion', () => {
+    const account = login();
     service.deleteAllUserAccounts().subscribe();
     const request = http.expectOne(`${apiUrl}/delete-all-user-accounts`);
     expect(request.request.withCredentials).toBe(true);
-    expect(service.accountValue).not.toBeNull();
-    request.flush([]);
-    expect(service.accountValue).toBeNull();
-    expect(navigate).toHaveBeenCalledWith(['/account/login']);
+    request.flush([account]);
+    expect(service.accountValue).toEqual(account);
+    expect(navigate).not.toHaveBeenCalled();
     http.expectNone(`${apiUrl}/revoke-token`);
-    vi.advanceTimersByTime(3600_000);
-    http.expectNone(`${apiUrl}/refresh-token`);
+    vi.advanceTimersByTime(3540_000);
+    http.expectOne(`${apiUrl}/refresh-token`).flush(account);
   });
 
   it('keeps the session when bulk deletion fails', () => {

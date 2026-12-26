@@ -6,7 +6,7 @@
   <section aria-labelledby="personal-details-heading">
     <h3 id="personal-details-heading">Personal details</h3>
     <fieldset class="paired-fields" [disabled]="saving()">
-      <app-ignite-title-phone [model]="titlePhone()" (modelChange)="updateTitlePhone($event)" [showErrors]="false" />
+      <app-ignite-title-phone [model]="titlePhone()" (modelChange)="updateTitlePhone($event)" [showErrors]="false" [phoneRequired]="false" />
       <app-ignite-first-last [model]="firstLast()" (modelChange)="updateFirstLast($event)" [showErrors]="false" />
       <app-ignite-email-and-dob [model]="emailDob()" (modelChange)="updateEmailDob($event)" />
     </fieldset>

@@ -166,6 +166,205 @@ public class ChildAccountTests
         finally { File.Delete(path); }
     }
 
+    [Fact]
+    public void AccountImportAllowsBlankTasksWithRelationshipsAndRepeatedRows()
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            AddImportRow(workbook, 0, "parent", "family@example.test", 1);
+            workbook.Worksheets[0].Cells[0, 7].PutValue(" ");
+            AddImportRow(workbook, 1, "child", "family@example.test", 2, parent: 1);
+            workbook.Worksheets[0].Cells[1, 7].PutValue(" ");
+            AddImportRow(workbook, 2, "child", "family@example.test", 2, parent: 1);
+            workbook.Save(path);
+            fixture.Service.UploadUserAccounts(path);
+            fixture.Context.ChangeTracker.Clear();
+            var accounts = fixture.Context.Accounts.Include(account => account.UserFunctions).ToList();
+            Assert.Equal(2, accounts.Count);
+            var parent = accounts.Single(account => account.FirstName == "parent");
+            var child = accounts.Single(account => account.FirstName == "child");
+            Assert.Empty(parent.UserFunctions);
+            Assert.Equal(parent.Id, child.ParentAccountId);
+            Assert.Equal("Acolyte", Assert.Single(child.UserFunctions).UserFunction);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void AccountImportAllowsWorkbookWithNoTaskColumn()
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            AddImportRow(workbook, 0, "person", "person@example.test", 1);
+            workbook.Worksheets[0].Cells[0, 7].PutValue(string.Empty);
+            workbook.Save(path);
+            fixture.Service.UploadUserAccounts(path);
+            fixture.Context.ChangeTracker.Clear();
+            var account = Assert.Single(fixture.Context.Accounts.Include(item => item.UserFunctions));
+            Assert.Empty(account.UserFunctions);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AccountImportRejectsGroupWithoutTaskAndUnknownTasks(bool groupWithoutTask)
+    {
+        using var fixture = new Fixture();
+        var existing = fixture.Service.Create(Request("existing"));
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            AddImportRow(workbook, 0, "imported", "imported@example.test", 1);
+            workbook.Worksheets[0].Cells[0, 7].PutValue(groupWithoutTask ? " " : "UnknownTask");
+            if (groupWithoutTask) workbook.Worksheets[0].Cells[0, 8].PutValue("A");
+            workbook.Save(path);
+            var error = Assert.Throws<AppException>(() => fixture.Service.UploadUserAccounts(path));
+            Assert.Contains(groupWithoutTask ? "group requires a task" : "UnknownTask", error.Message);
+            fixture.Context.ChangeTracker.Clear();
+            Assert.Equal(existing.Id, Assert.Single(fixture.Context.Accounts).Id);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void AccountImportRestoresUnavailabilityUsingUsersWorksheetRows()
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            AddImportRow(workbook, 0, "first", "first@example.test", 1);
+            AddImportRow(workbook, 1, "second", "second@example.test", 2);
+            var unavailability = workbook.Worksheets.Add("Unavailability");
+            unavailability.Cells[0, 0].PutValue("User Row");
+            unavailability.Cells[0, 1].PutValue("Start");
+            unavailability.Cells[0, 2].PutValue("End");
+            unavailability.Cells[1, 0].PutValue(2);
+            unavailability.Cells[1, 1].PutValue("2026-10-03T09:00");
+            unavailability.Cells[1, 2].PutValue("2026-10-03T11:00");
+            unavailability.Cells[2, 0].PutValue(1);
+            unavailability.Cells[2, 1].PutValue("2026-10-01T08:00");
+            unavailability.Cells[2, 2].PutValue("2026-10-01T10:00");
+            workbook.Save(path);
+
+            fixture.Service.UploadUserAccounts(path);
+            fixture.Context.ChangeTracker.Clear();
+            var first = fixture.Context.Accounts.Single(account => account.FirstName == "first");
+            var second = fixture.Context.Accounts.Single(account => account.FirstName == "second");
+            var periods = fixture.Context.UnavailabilityPeriods.OrderBy(period => period.Start).ToArray();
+            Assert.Equal(2, periods.Length);
+            Assert.Equal(first.Id, periods[0].AccountId);
+            Assert.Equal("2026-10-01T08:00", periods[0].Start);
+            Assert.Equal(second.Id, periods[1].AccountId);
+            Assert.Equal("2026-10-03T09:00", periods[1].Start);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void AccountImportRejectsInvalidUnavailabilityUserRowAndRollsBack()
+    {
+        using var fixture = new Fixture();
+        var existing = fixture.Service.Create(Request("existing"));
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            AddImportRow(workbook, 0, "imported", "imported@example.test", 1);
+            var unavailability = workbook.Worksheets.Add("Unavailability");
+            unavailability.Cells[0, 0].PutValue("User Row");
+            unavailability.Cells[0, 1].PutValue("Start");
+            unavailability.Cells[0, 2].PutValue("End");
+            unavailability.Cells[1, 0].PutValue(2);
+            unavailability.Cells[1, 1].PutValue("2026-10-03T09:00");
+            unavailability.Cells[1, 2].PutValue("2026-10-03T11:00");
+            workbook.Save(path);
+
+            var error = Assert.Throws<AppException>(() => fixture.Service.UploadUserAccounts(path));
+            Assert.Contains("does not refer to an account row", error.Message);
+            fixture.Context.ChangeTracker.Clear();
+            Assert.Equal(existing.Id, Assert.Single(fixture.Context.Accounts).Id);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void AccountImportSkipsEmptyRowsAndUsesActualSpreadsheetRowNumbers()
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            var cells = workbook.Worksheets[0].Cells;
+            cells[0, 0].PutValue(" ");
+            AddImportRow(workbook, 1, "parent", "family@example.test", 1);
+            cells[2, 3].PutValue("  ");
+            AddImportRow(workbook, 3, "child", "family@example.test", 2, parent: 2);
+            cells[4, 0].PutValue(" ");
+            workbook.Save(path);
+            fixture.Service.UploadUserAccounts(path);
+            fixture.Context.ChangeTracker.Clear();
+            var accounts = fixture.Context.Accounts.ToList();
+            Assert.Equal(2, accounts.Count);
+            Assert.Equal(accounts.Single(item => item.FirstName == "parent").Id,
+                accounts.Single(item => item.FirstName == "child").ParentAccountId);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AccountImportRejectsBlankOnlyOrPartiallyFilledRowsAndPreservesExistingAccounts(bool partial)
+    {
+        using var fixture = new Fixture();
+        var existing = fixture.Service.Create(Request("existing"));
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            workbook.Worksheets[0].Cells[2, 3].PutValue(partial ? "partial@example.test" : " ");
+            workbook.Save(path);
+            var error = Assert.Throws<AppException>(() => fixture.Service.UploadUserAccounts(path));
+            Assert.Contains(partial ? "row 3" : "spreadsheet is empty", error.Message);
+            fixture.Context.ChangeTracker.Clear();
+            Assert.Equal(existing.Id, Assert.Single(fixture.Context.Accounts).Id);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void AccountImportRejectsReferenceToSkippedBlankRow()
+    {
+        using var fixture = new Fixture();
+        var existing = fixture.Service.Create(Request("existing"));
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            AddImportRow(workbook, 0, "parent", "family@example.test", 1);
+            AddImportRow(workbook, 2, "child", "family@example.test", 2, parent: 2);
+            workbook.Save(path);
+            var error = Assert.Throws<AppException>(() => fixture.Service.UploadUserAccounts(path));
+            Assert.Contains("Row 3", error.Message);
+            Assert.Contains("earlier spreadsheet row number", error.Message);
+            fixture.Context.ChangeTracker.Clear();
+            Assert.Equal(existing.Id, Assert.Single(fixture.Context.Accounts).Id);
+        }
+        finally { File.Delete(path); }
+    }
+
     [Theory]
     [InlineData("2", "parent")]
     [InlineData("abc", "parent")]
@@ -205,6 +404,72 @@ public class ChildAccountTests
             Assert.Contains("email and date of birth", error.Message);
             fixture.Context.ChangeTracker.Clear();
             Assert.Equal(existing.Id, Assert.Single(fixture.Context.Accounts).Id);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void ImportSkipsAdministratorDataButPreservesReferencesAndPeriods()
+    {
+        using var fixture = new Fixture();
+        var admin = fixture.Service.Create(Request("admin"));
+        var existingAdmin = fixture.Context.Accounts.Include(account => account.UserFunctions).Single(account => account.Id == admin.Id);
+        existingAdmin.Role = Role.Admin;
+        existingAdmin.UserFunctions.Add(new AgentTask { UserFunction = "Original", Group = "", PreferredTime = "00:00" });
+        fixture.Context.UnavailabilityPeriods.Add(new UnavailabilityPeriod { AccountId = admin.Id, Start = "2026-01-01T08:00", End = "2026-01-01T09:00" });
+        fixture.Context.SaveChanges();
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            AddImportRow(workbook, 0, "admin", "ADMIN@example.test", 1);
+            workbook.Worksheets[0].Cells[0, 6].PutValue("");
+            workbook.Worksheets[0].Cells[0, 7].PutValue("InvalidTask");
+            AddImportRow(workbook, 1, "child", "admin@example.test", 2, parent: 1);
+            var sheet = workbook.Worksheets.Add("Unavailability");
+            sheet.Cells[0, 0].PutValue("User Row");
+            sheet.Cells[0, 1].PutValue("Start");
+            sheet.Cells[0, 2].PutValue("End");
+            sheet.Cells[1, 0].PutValue(1);
+            sheet.Cells[1, 1].PutValue("ignored");
+            sheet.Cells[2, 0].PutValue(2);
+            sheet.Cells[2, 1].PutValue("2026-10-01T08:00");
+            sheet.Cells[2, 2].PutValue("2026-10-01T10:00");
+            workbook.Save(path);
+
+            fixture.Service.UploadUserAccounts(path);
+            fixture.Context.ChangeTracker.Clear();
+            var savedAdmin = fixture.Context.Accounts.Include(account => account.UserFunctions).Single(account => account.Id == admin.Id);
+            Assert.Equal("Original", Assert.Single(savedAdmin.UserFunctions).UserFunction);
+            Assert.True(BCrypt.Net.BCrypt.Verify("password", savedAdmin.PasswordHash));
+            var child = fixture.Context.Accounts.Single(account => account.FirstName == "child");
+            Assert.Equal(admin.Id, child.ParentAccountId);
+            Assert.Equal("2026-01-01T08:00", Assert.Single(fixture.Context.UnavailabilityPeriods.Where(period => period.AccountId == admin.Id)).Start);
+            Assert.Equal("2026-10-01T08:00", Assert.Single(fixture.Context.UnavailabilityPeriods.Where(period => period.AccountId == child.Id)).Start);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void AdministratorOnlyImportDoesNotDeleteExistingUsers()
+    {
+        using var fixture = new Fixture();
+        var admin = fixture.Service.Create(Request("admin"));
+        fixture.Context.Accounts.Single(account => account.Id == admin.Id).Role = Role.Admin;
+        fixture.Context.SaveChanges();
+        var user = fixture.Service.Create(Request("existing"));
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            AddImportRow(workbook, 0, "admin", "admin@example.test", 1);
+            workbook.Worksheets[0].Cells[0, 6].PutValue("");
+            workbook.Save(path);
+            var error = Assert.Throws<AppException>(() => fixture.Service.UploadUserAccounts(path));
+            Assert.Contains("no non-administrator accounts", error.Message);
+            fixture.Context.ChangeTracker.Clear();
+            Assert.Equal(2, fixture.Context.Accounts.Count());
+            Assert.Contains(fixture.Context.Accounts, account => account.Id == user.Id);
         }
         finally { File.Delete(path); }
     }
@@ -255,6 +520,148 @@ public class ChildAccountTests
         finally { File.Delete(path); }
     }
 
+    [Theory]
+    [InlineData(9)]
+    [InlineData(10)]
+    public void AccountImportRejectsInconsistentRelationshipReferencesAcrossRepeatedRows(int column)
+    {
+        using var fixture = new Fixture();
+        var existing = fixture.Service.Create(Request("existing"));
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            AddImportRow(workbook, 0, "related", "family@example.test", 1);
+            AddImportRow(workbook, 1, "repeated", "family@example.test", 2, parent: column == 9 ? 1 : null,
+                spouse: column == 10 ? 1 : null);
+            AddImportRow(workbook, 2, "repeated", "family@example.test", 2);
+            workbook.Save(path);
+
+            var error = Assert.Throws<AppException>(() => fixture.Service.UploadUserAccounts(path));
+            Assert.Contains($"{(column == 9 ? "Parent" : "Spouse")} reference must be consistent", error.Message);
+            fixture.Context.ChangeTracker.Clear();
+            Assert.Equal(existing.Id, Assert.Single(fixture.Context.Accounts).Id);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData(true, "DOB")]
+    [InlineData(false, "Password")]
+    public void AccountImportRequiresDateOfBirthAndPasswordWhenTrailingColumnsAreEmpty(bool omitDateOfBirth, string expectedError)
+    {
+        using var fixture = new Fixture();
+        var existing = fixture.Service.Create(Request("existing"));
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            var cells = workbook.Worksheets[0].Cells;
+            cells[0, 0].PutValue("Mx");
+            cells[0, 1].PutValue("partial");
+            cells[0, 2].PutValue("Example");
+            cells[0, 3].PutValue("partial@example.test");
+            if (!omitDateOfBirth)
+            {
+                cells[0, 5].PutValue(new DateTime(2000, 1, 1));
+                var style = workbook.CreateStyle();
+                style.Number = 14;
+                cells[0, 5].SetStyle(style);
+            }
+            if (omitDateOfBirth) cells[0, 6].PutValue("password");
+            workbook.Save(path);
+
+            var error = Assert.Throws<AppException>(() => fixture.Service.UploadUserAccounts(path));
+            Assert.Contains(expectedError, error.Message);
+            fixture.Context.ChangeTracker.Clear();
+            Assert.Equal(existing.Id, Assert.Single(fixture.Context.Accounts).Id);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void TimeSlotImportSkipsEmptyRowsAndPreservesRepeatedTasks()
+    {
+        using var fixture = new Fixture();
+        fixture.Context.AgentTaskConfigs.Add(new AgentTaskConfig { AgentTaskStr = "Reader" });
+        fixture.Context.TimeSlotsTasks.Add(new TimeSlotTasks { Date = "01-01-2020 10:00", Tasks = "Reader" });
+        fixture.Context.SaveChanges();
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-slots-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            var cells = workbook.Worksheets[0].Cells;
+            cells[1, 0].PutValue("17-09-2026 14:35");
+            cells[1, 1].PutValue("Reader Reader");
+            cells[3, 0].PutValue("   ");
+            cells[3, 1].PutValue(" ");
+            cells[5, 0].PutValue("18-09-2026 09:00");
+            cells[5, 1].PutValue("Reader");
+            cells[6, 0].PutValue(" ");
+            cells[6, 1].PutValue(" ");
+            workbook.Save(path);
+            fixture.Service.ImportTimeSlotsTasks(path);
+            fixture.Context.ChangeTracker.Clear();
+            var slots = fixture.Context.TimeSlotsTasks.OrderBy(slot => slot.Date).ToArray();
+            Assert.Equal(2, slots.Length);
+            Assert.Contains(slots, slot => slot.Date == "17-09-2026 14:35" && slot.Tasks == "Reader Reader");
+            Assert.Contains(slots, slot => slot.Date == "18-09-2026 09:00" && slot.Tasks == "Reader");
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void TimeSlotImportAllowsAnEmptyTaskColumn()
+    {
+        using var fixture = new Fixture();
+        fixture.Context.TimeSlotsTasks.Add(new TimeSlotTasks { Date = "01-01-2020 10:00", Tasks = "Reader" });
+        fixture.Context.SaveChanges();
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-slots-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            var cells = workbook.Worksheets[0].Cells;
+            cells[0, 0].PutValue("17-09-2026 14:35");
+            cells[0, 1].PutValue(" ");
+            cells[1, 0].PutValue("18-09-2026 09:00");
+            workbook.Save(path);
+            fixture.Service.ImportTimeSlotsTasks(path);
+            fixture.Context.ChangeTracker.Clear();
+            var slots = fixture.Context.TimeSlotsTasks.OrderBy(slot => slot.Date).ToArray();
+            Assert.Equal(2, slots.Length);
+            Assert.All(slots, slot => Assert.Equal(string.Empty, slot.Tasks));
+            Assert.Contains(slots, slot => slot.Date == "17-09-2026 14:35");
+            Assert.Contains(slots, slot => slot.Date == "18-09-2026 09:00");
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData(" ", " ", "at least one time slot")]
+    [InlineData(" ", "Reader", "Invalid date at row 3")]
+    public void TimeSlotImportRejectsEmptyOrPartialDataWithoutReplacingExistingSlots(string date, string tasks, string message)
+    {
+        using var fixture = new Fixture();
+        fixture.Context.AgentTaskConfigs.Add(new AgentTaskConfig { AgentTaskStr = "Reader" });
+        fixture.Context.TimeSlotsTasks.Add(new TimeSlotTasks { Date = "01-01-2020 10:00", Tasks = "Reader" });
+        fixture.Context.SaveChanges();
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-slots-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            workbook.Worksheets[0].Cells[2, 0].PutValue(date);
+            workbook.Worksheets[0].Cells[2, 1].PutValue(tasks);
+            workbook.Save(path);
+            var error = Assert.Throws<AppException>(() => fixture.Service.ImportTimeSlotsTasks(path));
+            Assert.Contains(message, error.Message);
+            fixture.Context.ChangeTracker.Clear();
+            var existing = Assert.Single(fixture.Context.TimeSlotsTasks);
+            Assert.Equal("01-01-2020 10:00", existing.Date);
+            Assert.Equal("Reader", existing.Tasks);
+        }
+        finally { File.Delete(path); }
+    }
+
     [Fact]
     public void EmptyImportPreservesAccounts()
     {
@@ -272,7 +679,7 @@ public class ChildAccountTests
     }
 
     [Fact]
-    public void RegistrationAfterDeletingAllAccountsCreatesAnAdministrator()
+    public void RegistrationAfterDeletingUsersKeepsExistingAdministrator()
     {
         using var fixture = new Fixture();
         var previous = fixture.Service.Create(Request("previous"));
@@ -282,7 +689,10 @@ public class ChildAccountTests
         var registration = new RegisterRequest { Title = "Mx", FirstName = "New", LastName = "Example", Email = "new@example.test", Dob = "01-01-2000", Password = "password", ConfirmPassword = "password", AcceptTerms = true };
         Assert.True(fixture.Service.Register(registration, "http://localhost:4200").Succeeded);
         fixture.Context.ChangeTracker.Clear();
-        Assert.Equal(Role.Admin, Assert.Single(fixture.Context.Accounts).Role);
+        var accounts = fixture.Context.Accounts.ToList();
+        Assert.Equal(2, accounts.Count);
+        Assert.Equal(Role.Admin, accounts.Single(account => account.Id == previous.Id).Role);
+        Assert.Equal(Role.User, accounts.Single(account => account.Id != previous.Id).Role);
     }
 
     [Fact]
@@ -555,20 +965,23 @@ public class ChildAccountTests
     }
 
     [Fact]
-    public void BulkDeleteRemovesAdminsAndChildren()
+    public void BulkDeleteRetainsAdminChildrenAndClearsDeletedParent()
     {
         using var fixture = new Fixture();
         var root = fixture.Service.Create(Request("root"));
         var child = fixture.Service.Create(Request("child", root.Id));
         fixture.Context.Accounts.Single(account => account.Id == child.Id).Role = Role.Admin;
         fixture.Context.SaveChanges();
-        Assert.Empty(fixture.Service.DeleteAllUserAccounts());
+        var remaining = fixture.Service.DeleteAllUserAccounts().ToArray();
+        Assert.Equal(child.Id, Assert.Single(remaining).Id);
         fixture.Context.ChangeTracker.Clear();
-        Assert.Empty(fixture.Context.Accounts);
+        var admin = Assert.Single(fixture.Context.Accounts);
+        Assert.Equal(child.Id, admin.Id);
+        Assert.Null(admin.ParentAccountId);
     }
 
     [Fact]
-    public void BulkDeleteRemovesSpousesIncludingAdministrators()
+    public void BulkDeleteRetainsAdministratorsAndClearsDeletedSpouse()
     {
         using var fixture = new Fixture();
         var target = fixture.Service.Create(Request("target"));
@@ -576,10 +989,16 @@ public class ChildAccountTests
         spouseRequest.SpouseAccountId = target.Id;
         var spouse = fixture.Service.Create(spouseRequest);
         fixture.Context.Accounts.Single(account => account.Id == spouse.Id).Role = Role.Admin;
+        var otherAdmin = fixture.Service.Create(Request("other-admin"));
+        fixture.Context.Accounts.Single(account => account.Id == otherAdmin.Id).Role = Role.Admin;
         fixture.Context.SaveChanges();
-        Assert.Empty(fixture.Service.DeleteAllUserAccounts());
+        var remaining = fixture.Service.DeleteAllUserAccounts().ToArray();
+        Assert.Equal(2, remaining.Length);
         fixture.Context.ChangeTracker.Clear();
-        Assert.Empty(fixture.Context.Accounts);
+        var admins = fixture.Context.Accounts.ToList();
+        Assert.Equal(2, admins.Count);
+        Assert.Contains(admins, account => account.Id == otherAdmin.Id);
+        Assert.Null(admins.Single(account => account.Id == spouse.Id).SpouseAccountId);
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 import { Role } from './role';
 import { Schedule } from './schedule';
 import { Task } from './task';
+import { UnavailabilityPeriod } from './unavailability-period';
 
 export class Account {
   id!: string;
@@ -14,6 +15,7 @@ export class Account {
   role!: Role;
   schedules: Schedule[] = [];
   userFunctions: Task[] = [];
+  unavailabilityPeriods: UnavailabilityPeriod[] = [];
   jwtToken?: string;
   dob!: string;
   availability!: boolean;

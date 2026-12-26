@@ -288,7 +288,7 @@ export class AccountService {
   deleteAllUserAccounts() {
     return this.asLegacyResponse<Account[]>(
       this.api.accountsDeleteAllUserAccountsDelete('body', false, accountApiOptions({ withCredentials: true })),
-    ).pipe(tap(() => this.clearSession()));
+    );
   }
   getAutoEmail(): Observable<boolean> {
     return this.api.accountsAutoEmailGet();

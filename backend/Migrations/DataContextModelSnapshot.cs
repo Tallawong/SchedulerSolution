@@ -513,6 +513,31 @@ namespace WebApi.Migrations
                     b.ToTable("TimeSlotsTasks");
                 });
 
+            modelBuilder.Entity("WebApi.Entities.UnavailabilityPeriod", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AccountId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("End")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Start")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.ToTable("UnavailabilityPeriods");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -601,6 +626,15 @@ namespace WebApi.Migrations
                         .WithMany("Schedules")
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.ClientCascade);
+                });
+
+            modelBuilder.Entity("WebApi.Entities.UnavailabilityPeriod", b =>
+                {
+                    b.HasOne("WebApi.Entities.Account", null)
+                        .WithMany("UnavailabilityPeriods")
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("WebApi.Entities.Account", b =>

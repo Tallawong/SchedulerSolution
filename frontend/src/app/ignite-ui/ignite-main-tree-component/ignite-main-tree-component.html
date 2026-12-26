@@ -1,4 +1,4 @@
-<section class="accounts-view" aria-labelledby="accounts-heading">
+<section #accountsView class="accounts-view" aria-labelledby="accounts-heading">
   <div class="panels">
     <div class="panel accounts-panel">
       <header>
@@ -43,10 +43,10 @@
           <button
             type="button"
             class="account-choice tree-delete-all"
-            [disabled]="panel() === 'create' || pendingAccountSelected() || panelBusy() || !hasAccounts() || !isAdmin()"
+            [disabled]="panel() === 'create' || pendingAccountSelected() || panelBusy() || !hasDeletableAccounts() || !isAdmin()"
             (click)="confirmDeleteAll()"
           >
-            Delete All
+            Delete All Users
           </button>
         </div>
         <div class="tree-filter">
@@ -68,6 +68,26 @@
           >
             Clear
           </button>
+        </div>
+        <div class="tree-export">
+          <button
+            type="button"
+            class="schedule-action"
+            [disabled]="loading() || panelBusy() || !isAdmin() || !hasMatchingAccounts()"
+            aria-describedby="tree-export-description"
+            (click)="exportAccounts()"
+          >
+            {{ exportingAccounts() ? 'Exporting...' : 'Export to Excel' }}
+          </button>
+          <button
+            type="button"
+            class="schedule-action"
+            [disabled]="panelBusy() || !isAdmin()"
+            (click)="openWorkflow('import-accounts')"
+          >
+            Import from Excel
+          </button>
+          <span id="tree-export-description">Administrator accounts and links to them are excluded. Reimporting can remove those links or fail for shared emails; add administrator reference rows before importing. Password cells are blank.</span>
         </div>
         <div #treePanel class="tree-scroll">
           @if (loading()) {
@@ -198,7 +218,7 @@
           (rightButtonSelect)="deleteAccount()"
         >
           @if (pendingDeleteAll()) {
-            <p>Delete every account, including all administrators and your own account? You will be signed out. The next person to register will become an administrator. This action cannot be undone.</p>
+            <p>Delete all non-administrator accounts? Administrator accounts and your session will be retained. Parent and spouse links to deleted accounts will be cleared. This action cannot be undone.</p>
           } @else {
             <p>
               Delete {{ pendingDelete() ? accountLabel(pendingDelete()!) : 'this account' }} and all its descendants, including any administrator descendants? Spouse links to deleted accounts will be cleared. This action cannot be undone.
@@ -383,6 +403,10 @@
             <igx-tab-content />
           </igx-tab-item>
           <igx-tab-item [disabled]="panelBusy()">
+            <igx-tab-header><span igxTabHeaderLabel>Unavailability</span></igx-tab-header>
+            <igx-tab-content />
+          </igx-tab-item>
+          <igx-tab-item [disabled]="panelBusy()">
             <igx-tab-header><span igxTabHeaderLabel>Schedules</span></igx-tab-header>
             <igx-tab-content />
           </igx-tab-item>
@@ -395,6 +419,11 @@
             @case ('functions') {
               @for (item of [account]; track item.id) {
                 <app-account-functions [accountId]="item.id" />
+              }
+            }
+            @case ('unavailability') {
+              @for (item of [account]; track item.id) {
+                <app-unavailability-tab [accountId]="item.id" />
               }
             }
             @case ('schedules') {

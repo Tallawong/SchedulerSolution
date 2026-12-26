@@ -40,6 +40,7 @@ namespace WebApi.Entities
 
         public List<Schedule> Schedules { get; set; }
         public List<AgentTask> UserFunctions { get; set; }
+        public List<UnavailabilityPeriod> UnavailabilityPeriods { get; set; }
         public List<RefreshToken> RefreshTokens { get; set; }
 
         public bool OwnsToken(string token)

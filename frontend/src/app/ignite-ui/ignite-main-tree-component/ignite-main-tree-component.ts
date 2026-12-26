@@ -31,7 +31,7 @@ import {
   IgxTabsComponent,
   ITabsSelectedIndexChangingEventArgs,
 } from 'igniteui-angular/tabs';
-import { Subscription, finalize, first } from 'rxjs';
+import { Subscription, finalize, first, firstValueFrom } from 'rxjs';
 import { Account, Role } from '../../entities';
 import { getErrorMessage } from '../../core/helpers/error-message';
 import { AccountService, AlertService } from '../../services';
@@ -43,7 +43,9 @@ import {
   IgniteCreateAccountComponent,
 } from '../ignite-create-account-component/ignite-create-account.component';
 import { IgniteScheduleAllocatorComponent } from '../ignite-schedule-allocator-component/ignite-schedule-allocator.component';
+import { UnavailabilityTabComponent } from '../unavailability-component/unavailability-tab.component';
 import { TreeSelectionService, TreeViewState } from './tree-selection.service';
+import { ACCOUNT_WORKBOOK_EXPORTER, accountExportRows } from './account-tree-export';
 
 @Component({
   selector: 'app-main-tree',
@@ -64,6 +66,7 @@ import { TreeSelectionService, TreeViewState } from './tree-selection.service';
     IgniteCreateAccountComponent,
     IgniteFunctionComponent,
     IgniteScheduleAllocatorComponent,
+    UnavailabilityTabComponent,
   ],
   templateUrl: './ignite-main-tree-component.html',
   styleUrl: './ignite-main-tree-component.css',
@@ -76,12 +79,15 @@ export class MainTreeComponent {
   private readonly treeSelection = inject(TreeSelectionService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly createAccountWorkbook = inject(ACCOUNT_WORKBOOK_EXPORTER);
   readonly editor = viewChild(IgniteAccountEditComponent);
   readonly deleteDialog = viewChild(IgxDialogComponent);
   private readonly createEditor = viewChild(IgniteCreateAccountComponent);
   private readonly functionsEditor = viewChild(IgniteFunctionComponent);
   private readonly schedulesEditor = viewChild(IgniteScheduleAllocatorComponent);
+  private readonly unavailabilityEditor = viewChild(UnavailabilityTabComponent);
   private readonly tree = viewChild(IgxTreeComponent);
+  private readonly accountsView = viewChild<ElementRef<HTMLElement>>('accountsView');
   private readonly treePanel = viewChild<ElementRef<HTMLElement>>('treePanel');
   private readonly roleNodes = viewChildren<IgxTreeNodeComponent<undefined>>('roleNode');
   private readonly accountNodes = viewChildren<IgxTreeNodeComponent<Account>>('accountNode');
@@ -96,6 +102,15 @@ export class MainTreeComponent {
   private lastDraftRole: Role | null = null;
   private scheduleAvailabilityRequest?: Subscription;
   private guardedTreePanel: HTMLElement | null = null;
+  private viewportObserver?: ResizeObserver;
+  private readonly updateViewHeight = (): void => {
+    const view = this.accountsView()?.nativeElement;
+    if (!view) return;
+    const top = Math.max(0, view.getBoundingClientRect().top + window.scrollY);
+    const height = `${Math.max(0, window.innerHeight - top - 16)}px`;
+    if (view.style.getPropertyValue('--accounts-available-height') !== height)
+      view.style.setProperty('--accounts-available-height', height);
+  };
   private readonly guardTreePointer = (event: MouseEvent): void => {
     if (!(event.target instanceof Element) || !event.target.closest('.igx-tree-node__wrapper')) return;
     if (!this.panelBusy() && !this.editor()?.form.dirty && !this.createEditor()?.hasChanges()) return;
@@ -111,19 +126,20 @@ export class MainTreeComponent {
   readonly hasSchedules = signal(false);
   readonly generatingSchedules = signal(false);
   readonly downloadingSchedules = signal(false);
+  readonly exportingAccounts = signal(false);
   readonly scheduleError = signal('');
   readonly accounts = signal<Account[]>([]);
   readonly selectedAccount = signal<Account | null>(null);
   readonly createParent = signal<Account | null>(null);
-  readonly panel = signal<'account' | 'functions' | 'schedules' | 'create'>('account');
+  readonly panel = signal<'account' | 'functions' | 'unavailability' | 'schedules' | 'create'>('account');
   readonly editorTabIndex = computed(() =>
-    this.panel() === 'functions' ? 1 : this.panel() === 'schedules' ? 2 : 0,
+    this.panel() === 'functions' ? 1 : this.panel() === 'unavailability' ? 2 : this.panel() === 'schedules' ? 3 : 0,
   );
   readonly pendingAccount = signal<CreatedAccount | null>(null);
   readonly pendingAccountSelected = signal(false);
   readonly pendingDelete = signal<Account | null>(null);
   readonly pendingDeleteAll = signal(false);
-  readonly hasAccounts = computed(() => this.accounts().length > 0);
+  readonly hasDeletableAccounts = computed(() => this.accounts().some(account => account.role !== Role.Admin));
   readonly deleting = signal(false);
   readonly refreshingAccounts = signal(false);
   readonly draftRole = computed(() => this.createEditor()?.model().role ?? Role.User);
@@ -133,10 +149,12 @@ export class MainTreeComponent {
       this.deleting() ||
       this.generatingSchedules() ||
       this.downloadingSchedules() ||
+      this.exportingAccounts() ||
       !!this.editor()?.saving() ||
       !!this.createEditor()?.busy() ||
       !!this.functionsEditor()?.busy() ||
-      !!this.schedulesEditor()?.busy(),
+      !!this.schedulesEditor()?.busy() ||
+      !!this.unavailabilityEditor()?.editor()?.busy(),
   );
   readonly loading = signal(true);
   readonly error = signal('');
@@ -151,9 +169,7 @@ export class MainTreeComponent {
       siblings.push(account);
       children.set(account.parentAccountId, siblings);
     }
-    for (const siblings of children.values()) {
-      siblings.sort((a, b) => this.accountName(a).localeCompare(this.accountName(b)));
-    }
+    // TEMP: preserve the API order while investigating account-tree sorting.
     return children;
   });
   readonly visibleAccountIds = computed(() => {
@@ -200,12 +216,8 @@ export class MainTreeComponent {
     if (pending && !pending.parentAccountId && !grouped.has(pending.role)) grouped.set(pending.role, []);
     const draftRole = this.panel() === 'create' && !this.createParent() ? this.draftRole() : null;
     if (draftRole && !grouped.has(draftRole)) grouped.set(draftRole, []);
-    return [...grouped.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([role, accounts]) => ({
-        role,
-        accounts: accounts.sort((a, b) => this.accountName(a).localeCompare(this.accountName(b))),
-      }));
+    // TEMP: preserve the API order while investigating account-tree sorting.
+    return [...grouped.entries()].map(([role, accounts]) => ({ role, accounts }));
   });
   readonly filteredGroups = computed(() => {
     const visible = this.visibleAccountIds();
@@ -221,7 +233,7 @@ export class MainTreeComponent {
   });
   readonly hasMatchingAccounts = computed(() => {
     const term = this.filterTerm();
-    return this.accounts().some(account => this.accountLabel(account).toLocaleLowerCase().includes(term));
+    return this.accounts().some(account => account.role !== Role.Admin && this.accountLabel(account).toLocaleLowerCase().includes(term));
   });
 
   visibleChildren(account: Account): Account[] {
@@ -249,8 +261,18 @@ export class MainTreeComponent {
     this.destroyRef.onDestroy(() => {
       this.guardedTreePanel?.removeEventListener('pointerdown', this.guardTreePointer, true);
       this.guardedTreePanel?.removeEventListener('mousedown', this.guardTreePointer, true);
+      if (this.viewportObserver) {
+        this.viewportObserver.disconnect();
+        window.removeEventListener('resize', this.updateViewHeight);
+      }
     });
     afterEveryRender(() => {
+      if (!this.viewportObserver && this.accountsView()) {
+        this.viewportObserver = new ResizeObserver(this.updateViewHeight);
+        this.viewportObserver.observe(document.body);
+        window.addEventListener('resize', this.updateViewHeight);
+      }
+      this.updateViewHeight();
       const treePanel = this.treePanel()?.nativeElement;
       if (treePanel && treePanel !== this.guardedTreePanel) {
         this.guardedTreePanel?.removeEventListener('pointerdown', this.guardTreePointer, true);
@@ -380,7 +402,8 @@ export class MainTreeComponent {
     }
     if (event.newIndex === 0) this.selectAccount(account);
     else if (event.newIndex === 1) this.openAccountWorkflow(account, 'functions');
-    else if (event.newIndex === 2) this.openAccountWorkflow(account, 'schedules');
+    else if (event.newIndex === 2) this.openAccountWorkflow(account, 'unavailability');
+    else if (event.newIndex === 3) this.openAccountWorkflow(account, 'schedules');
     event.cancel = this.editorTabIndex() !== event.newIndex;
   }
 
@@ -443,7 +466,7 @@ export class MainTreeComponent {
   }
 
   confirmDeleteAll(): void {
-    if (this.panelBusy() || this.panel() === 'create' || this.pendingAccountSelected() || !this.hasAccounts() || !this.isAdmin()) return;
+    if (this.panelBusy() || this.panel() === 'create' || this.pendingAccountSelected() || !this.hasDeletableAccounts() || !this.isAdmin()) return;
     if (this.editor()?.form.dirty) {
       this.error.set('Save or discard your changes before deleting accounts.');
       return;
@@ -457,7 +480,7 @@ export class MainTreeComponent {
   deleteAllAccounts(): void {
     const confirmed = this.pendingDeleteAll();
     this.cancelDelete();
-    if (!confirmed || this.panelBusy() || this.panel() === 'create' || !this.hasAccounts() || !this.isAdmin()) return;
+    if (!confirmed || this.panelBusy() || this.panel() === 'create' || !this.hasDeletableAccounts() || !this.isAdmin()) return;
     if (this.editor()?.form.dirty) {
       this.error.set('Save or discard your changes before deleting accounts.');
       return;
@@ -742,6 +765,44 @@ export class MainTreeComponent {
       });
   }
 
+  async exportAccounts(): Promise<void> {
+    if (this.loading() || this.panelBusy() || !this.isAdmin() || !this.hasMatchingAccounts()) return;
+    const term = this.filterTerm();
+    this.exportingAccounts.set(true);
+    this.error.set('');
+    try {
+      const accounts = await firstValueFrom(this.accountService.getAll().pipe(takeUntilDestroyed(this.destroyRef)));
+      if (this.destroyRef.destroyed) return;
+      const rows = accountExportRows(accounts, term, account => this.accountLabel(account));
+      if (!rows.length) throw new Error('No matching non-administrator accounts remain to export.');
+      const data = await this.createAccountWorkbook(rows);
+      if (this.destroyRef.destroyed) return;
+      const url = URL.createObjectURL(new Blob([data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }));
+      try {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'Accounts.xlsx';
+        document.body.appendChild(link);
+        try {
+          link.click();
+        } finally {
+          link.remove();
+        }
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      }
+    } catch (error) {
+      if (!this.destroyRef.destroyed) {
+        this.alertService.error(error);
+        this.error.set('Unable to export accounts to Excel.');
+      }
+    } finally {
+      if (!this.destroyRef.destroyed) this.exportingAccounts.set(false);
+    }
+  }
+
   openScheduleModifier(): void {
     if (!this.hasSchedules()) return;
     this.navigateFromTree(['/accounts/schedule-modify']);
@@ -765,7 +826,7 @@ export class MainTreeComponent {
     void this.router.navigate(commands);
   }
 
-  openAccountWorkflow(account: Account, path: 'functions' | 'schedules'): void {
+  openAccountWorkflow(account: Account, path: 'functions' | 'unavailability' | 'schedules'): void {
     if (this.panelBusy()) return;
     if (this.createEditor()?.hasChanges()) {
       this.error.set('Create the account or discard your changes before leaving.');

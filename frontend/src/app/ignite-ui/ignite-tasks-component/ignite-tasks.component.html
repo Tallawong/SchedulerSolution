@@ -2,7 +2,6 @@
   <header class="task-page-heading">
     <h1 id="tasks-heading">Agent Tasks</h1>
     <p>Manage agent task names and groups.</p>
-    <button igxButton="contained" type="button" routerLink="/accounts/tree" [disabled]="busy()">Back</button>
   </header>
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   @if (loading()) {

@@ -7,7 +7,6 @@ using Microsoft.Extensions.Options;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Net.Http.Headers;
 using System.Threading.Tasks;
 using WebApi.Entities;
 using WebApi.Helpers;
@@ -639,25 +638,9 @@ namespace WebApi.Controllers
             try
             {
                 var file = Request.Form.Files[0];
-                string folderName = "Upload";
-                string contentRootPath = _hostingEnvironment.ContentRootPath;
-                string newPath = Path.Combine(contentRootPath, folderName);
-                if (!Directory.Exists(newPath))
-                {
-                    Directory.CreateDirectory(newPath);
-                }
-                string fileName = "";
+                var useTestPassword = string.Equals(Request.Form["useTestPassword"].ToString(), "true", StringComparison.OrdinalIgnoreCase);
                 if (file.Length > 0)
-                {
-                    fileName = ContentDispositionHeaderValue.Parse(file.ContentDisposition).FileName.Trim('"');
-                    string fullPath = Path.Combine(newPath, fileName);
-                    System.IO.File.Delete(fullPath);
-                    using (var stream = new FileStream(fullPath, FileMode.Create))
-                    {
-                        file.CopyTo(stream);
-                    }
-                    _accountService.UploadUserAccounts(fullPath);
-                }
+                    ProcessUploadedWorkbook(file, path => _accountService.UploadUserAccounts(path, useTestPassword));
                 return Ok();
             }
             catch (System.Exception ex)
@@ -673,30 +656,48 @@ namespace WebApi.Controllers
             try
             {
                 var file = Request.Form.Files[0];
-                string folderName = "Upload";
-                string contentRootPath = _hostingEnvironment.ContentRootPath;
-                string newPath = Path.Combine(contentRootPath, folderName);
-                if (!Directory.Exists(newPath))
-                {
-                    Directory.CreateDirectory(newPath);
-                }
-                string fileName = "";
                 if (file.Length > 0)
-                {
-                    fileName = ContentDispositionHeaderValue.Parse(file.ContentDisposition).FileName.Trim('"');
-                    string fullPath = Path.Combine(newPath, fileName);
-                    System.IO.File.Delete(fullPath);
-                    using (var stream = new FileStream(fullPath, FileMode.Create))
-                    {
-                        file.CopyTo(stream);
-                    }
-                    _accountService.ImportTimeSlotsTasks(fullPath);
-                }
+                    ProcessUploadedWorkbook(file, _accountService.ImportTimeSlotsTasks);
                 return Ok();
             }
             catch (System.Exception ex)
             {
                 return BadRequest(ex.Message);
+            }
+        }
+
+        private void ProcessUploadedWorkbook(IFormFile file, Action<string> import)
+        {
+            var directory = Path.Combine(_hostingEnvironment.ContentRootPath, "Upload");
+            Directory.CreateDirectory(directory);
+            var path = Path.Combine(directory, $"import-{Guid.NewGuid():N}.xlsx");
+            var created = false;
+            try
+            {
+                using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    created = true;
+                    file.CopyTo(stream);
+                }
+                import(path);
+            }
+            finally
+            {
+                if (created)
+                {
+                    try
+                    {
+                        System.IO.File.Delete(path);
+                    }
+                    catch (IOException ex)
+                    {
+                        log.LogWarning(ex, "Unable to remove temporary import workbook {Path}", path);
+                    }
+                    catch (UnauthorizedAccessException ex)
+                    {
+                        log.LogWarning(ex, "Unable to remove temporary import workbook {Path}", path);
+                    }
+                }
             }
         }
 
@@ -783,7 +784,6 @@ namespace WebApi.Controllers
             try
             {
                 var accounts = _accountService.DeleteAllUserAccounts();
-                Response.Cookies.Delete("refreshToken", new CookieOptions { HttpOnly = true, Secure = true, SameSite = SameSiteMode.None });
                 return Ok(accounts);
             }
             catch (System.Exception ex)

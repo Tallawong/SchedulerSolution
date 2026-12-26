@@ -24,5 +24,6 @@ namespace WebApi.Models.Accounts
         public bool IsVerified { get; set; }
         public List<Schedule> Schedules { get; set; }
         public List<AgentTask> UserFunctions { get; set; }
+        public List<UnavailabilityPeriod> UnavailabilityPeriods { get; set; }
     }
 }

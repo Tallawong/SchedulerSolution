@@ -42,6 +42,7 @@
     "@ng-bootstrap/ng-bootstrap": "^21.0.0",
     "@popperjs/core": "^2.11.8",
     "bootstrap": "^5.3.8",
+    "exceljs": "4.4.0",
     "express": "^5.1.0",
     "igniteui-angular": "^22.3.2",
     "igniteui-i18n-core": "^2.0.0",

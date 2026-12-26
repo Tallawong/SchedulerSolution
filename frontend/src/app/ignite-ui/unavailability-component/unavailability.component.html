@@ -1,0 +1,34 @@
+<section class="unavailability" aria-labelledby="unavailability-heading">
+  <h2 id="unavailability-heading">Periods of unavailability</h2>
+  <p>These periods are recorded for future schedule generation; generation does not yet take them into account.</p>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (loading()) { <p role="status">Loading unavailability periods...</p> }
+  @else if (loadFailed()) { <button igxButton="flat" type="button" (click)="load()">Retry</button> }
+  @else {
+    <form [formGroup]="form" (ngSubmit)="add()" class="period-form">
+      <label>From <input type="datetime-local" formControlName="start" /></label>
+      <label>Until <input type="datetime-local" formControlName="end" /></label>
+      <button igxButton="contained" class="add-button" type="submit" [disabled]="busy() || !validRange">Add period</button>
+    </form>
+    @if (form.touched && !validRange) { <p class="error" role="alert">Enter a start and an end after the start.</p> }
+    @if (periods().length === 0) { <p>No unavailability periods recorded.</p> }
+    @else {
+      <ul class="period-list">
+        @for (period of periods(); track period.id) {
+          <li>
+            <div>
+              <span>{{ display(period.start) }} to {{ display(period.end) }} (end exclusive)</span>
+              @if (conflicts(period); as overlapping) {
+                @if (overlapping.length) {
+                  <p class="warning" role="status">Existing assignments overlap this period and have not been removed:</p>
+                  <ul>@for (schedule of overlapping; track $index) { <li>{{ schedule.date }} - {{ schedule.userFunction }}</li> }</ul>
+                }
+              }
+            </div>
+            <button igxButton="flat" type="button" [disabled]="busy()" (click)="remove(period)" [attr.aria-label]="'Delete period ' + display(period.start) + ' to ' + display(period.end)">Delete</button>
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>

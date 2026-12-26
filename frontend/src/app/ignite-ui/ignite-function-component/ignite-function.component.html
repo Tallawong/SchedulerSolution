@@ -1,11 +1,15 @@
 <section class="admin-page functions-page" aria-labelledby="functions-heading">
-  <h1 id="functions-heading">Functions</h1>
+  @if (accountId()) {
+    <h2 id="functions-heading">Tasks I can do</h2>
+    <p>Manage the tasks this account holder can perform.</p>
+  } @else { <h1 id="functions-heading">Functions</h1> }
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   @if (loading()) { <p role="status">Loading account tasks...</p> }
   @if (account(); as selectedAccount) {
     @if (isAdmin) { <p>Functions are not available for administrator accounts.</p> }
     @else {
-      <h2 class="function-heading">Choose Task for {{ selectedAccount.firstName }} {{ selectedAccount.lastName }}</h2>
+      @if (accountId()) { <h3 class="editor-section-heading">Choose Task for {{ selectedAccount.firstName }} {{ selectedAccount.lastName }}</h3> }
+      @else { <h2 class="function-heading">Choose Task for {{ selectedAccount.firstName }} {{ selectedAccount.lastName }}</h2> }
       @if (isLoggedAsAdmin) {
         <form class="form-section slot-panel function-form" [formGroup]="form" (ngSubmit)="onAddTask()">
           <div class="fields function-fields">
@@ -20,7 +24,8 @@
         </form>
       }
       <section class="slot-panel" aria-labelledby="functions-list-heading">
-        <h2 id="functions-list-heading" class="function-heading">Assigned Functions</h2>
+        @if (accountId()) { <h3 id="functions-list-heading" class="editor-section-heading">Assigned Functions</h3> }
+        @else { <h2 id="functions-list-heading" class="function-heading">Assigned Functions</h2> }
         <igx-grid [data]="userTasks()" primaryKey="functionId" rowSelection="single" (rowSelectionChanging)="rowSelectionChanging($event)" [allowFiltering]="true" [height]="'394px'" [width]="'100%'" [rowHeight]="40">
           <igx-column field="userFunction" header="Task" [sortable]="true"></igx-column>
           <igx-column field="preferredTime" header="Preferred Time" [sortable]="true"></igx-column>
@@ -29,6 +34,7 @@
           <igx-paginator [perPage]="5" [selectOptions]="[5]"></igx-paginator>
         </igx-grid>
       </section>
+      @if (!accountId()) { <app-unavailability [accountId]="id" [schedules]="selectedAccount.schedules" /> }
     }
   }
   <igx-dialog #dialog [title]="pendingDelete() ? 'Task Deletion' : 'User Task Update'" leftButtonLabel="Cancel" [rightButtonLabel]="pendingDelete() ? 'Delete' : 'Continue'" (leftButtonSelect)="closeDialog()" (rightButtonSelect)="pendingDelete() ? delete() : confirmUpdate()">

@@ -1,0 +1,17 @@
+:host { display: block; margin-top: 16px; }
+.unavailability { padding: 12px; border: 1px solid #d6dbe8; border-radius: 8px; }
+h2 { margin: 0 0 8px; }
+:host(:not(.embedded)) h2 { font-family: var(--ig-font-family, 'Titillium Web', sans-serif); font-size: 1.375rem; }
+:host(.embedded) { margin-top: 0; }
+:host(.embedded) .unavailability { padding: 0; border: 0; }
+:host(.embedded) p { margin: 0 0 8px; }
+.period-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.period-form label { display: flex; flex-direction: column; gap: 4px; }
+.period-form input { max-width: 100%; padding: 5px; }
+.add-button { --foreground: #fff; --disabled-background: #e2e5e9; --disabled-foreground: #606872; --disabled-border-color: #b9c0c8; }
+.add-button:not(:disabled) { background: linear-gradient(90deg, #6a11cb, #2575fc); }
+.period-list { margin: 12px 0 0; padding: 0; list-style: none; }
+.period-list > li { display: flex; align-items: start; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid #d6dbe8; }
+.period-list ul { margin: 4px 0; }
+.error { color: #a11b1b; }
+.warning { margin: 4px 0; color: #8a4b00; }

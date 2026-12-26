@@ -51,6 +51,7 @@ describe('Accounts tree routing', () => {
             getTimeSlotsTasks: () => of([]),
             isAdmin: () => true,
             uploadAccountsFile: vi.fn(() => of(new HttpResponse({ status: 200 }))),
+            uploadTimeSlotsFile: vi.fn(() => of(new HttpResponse({ status: 200 }))),
           },
         },
         { provide: AlertService, useValue: { clear: vi.fn(), error: vi.fn(), info: vi.fn() } },
@@ -78,14 +79,12 @@ describe('Accounts tree routing', () => {
       'Accounts',
       'Define Tasks',
       'Define Time Slots',
-      'Import Accounts',
-      'Import Time Slots',
     ]);
     expect(navigation.activePath()).toBe('');
     await harness.navigateByUrl('/accounts/tree/tasks', AccountsTabsComponent);
     expect(navigation.activePath()).toBe('tasks');
     await harness.navigateByUrl('/accounts/tree/import-time-slots', AccountsTabsComponent);
-    expect(navigation.activePath()).toBe('import-time-slots');
+    expect(navigation.activePath()).toBeNull();
     await harness.navigateByUrl('/accounts/tree', AccountsTabsComponent);
     expect(navigation.activePath()).toBe('');
   });
@@ -127,15 +126,15 @@ describe('Accounts tree routing', () => {
   }, 15000);
 
   it.each(['tasks', 'time-slots', 'import-accounts', 'import-time-slots'])(
-    'returns from %s using Back',
+    'returns from %s using Accounts navigation without a Back button',
     async path => {
       const harness = await RouterTestingHarness.create();
       await harness.navigateByUrl(`/accounts/tree/${path}`, AccountsTabsComponent);
-      const back = Array.from(harness.fixture.nativeElement.querySelectorAll('button')).find(
-        button => (button as HTMLButtonElement).textContent?.trim() === 'Back',
-      ) as HTMLButtonElement;
-      expect(back).toBeTruthy();
-      back.click();
+      const back = Array.from(harness.fixture.nativeElement.querySelectorAll('button, a')).find(
+        button => (button as HTMLElement).textContent?.trim() === 'Back',
+      );
+      expect(back).toBeUndefined();
+      TestBed.inject(AccountsNavigationService).select('');
       await harness.fixture.whenStable();
       harness.detectChanges();
       expect(TestBed.inject(Router).url).toBe('/accounts/tree');
@@ -203,6 +202,28 @@ describe('Accounts tree routing', () => {
       .componentInstance as MainTreeComponent;
     expect(tree.error()).toContain('Unable to load accounts');
     expect(tree.accounts()).toEqual([]);
+  });
+
+  it('opens the time-slot importer and reloads the panel after import', async () => {
+    const service = TestBed.inject(AccountService);
+    const slot = { date: '17-09-2026 14:35', tasks: 'Reader Reader', highlighted: false, isDeleting: false };
+    const getSlots = vi.spyOn(service, 'getTimeSlotsTasks').mockReturnValueOnce(of([])).mockReturnValueOnce(of([slot]));
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/accounts/tree/time-slots', AccountsTabsComponent);
+    const buttons = harness.fixture.nativeElement.querySelectorAll('.time-slot-excel-actions button') as NodeListOf<HTMLButtonElement>;
+    buttons[1].click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(TestBed.inject(Router).url).toBe('/accounts/tree/import-time-slots');
+    const importer = harness.fixture.debugElement.query(By.directive(IgniteImportComponent)).componentInstance as IgniteImportComponent;
+    importer.file.set(new File(['test'], 'timeslots.xlsx'));
+    importer.upload();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(TestBed.inject(Router).url).toBe('/accounts/tree/time-slots');
+    const panel = harness.fixture.debugElement.query(By.directive(IgniteTimeSlotsComponent)).componentInstance as IgniteTimeSlotsComponent;
+    expect(getSlots).toHaveBeenCalledTimes(2);
+    expect(panel.slots()).toEqual([slot]);
   });
 
   it('navigates to the import workflows and back to the tree', async () => {

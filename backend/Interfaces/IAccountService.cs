@@ -59,7 +59,7 @@ public interface IAccountService
 
     void DeleteAllAgentTaskConfigs();
 
-    void UploadUserAccounts(string path);
+    void UploadUserAccounts(string path, bool useTestPassword = false);
     Boolean GenerateSchedules();
     void ImportTimeSlotsTasks(string xlsmfullPath);
 

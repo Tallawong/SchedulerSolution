@@ -9,11 +9,12 @@ import { Account, Role } from '../../entities';
 import { AgentTaskConfig } from '../../entities/agenttaskconfig';
 import { Task } from '../../entities/task';
 import { AccountService, AlertService } from '../../services';
+import { UnavailabilityComponent } from '../unavailability-component/unavailability.component';
 
 @Component({
   selector: 'app-account-functions',
   host: { '[class.embedded]': '!!accountId()' },
-  imports: [ReactiveFormsModule, IgxButtonDirective, IgxCellTemplateDirective, IgxColumnComponent, IgxDialogComponent, IgxGridComponent, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxPaginatorComponent, IgxSelectComponent, IgxSelectItemComponent],
+  imports: [ReactiveFormsModule, IgxButtonDirective, IgxCellTemplateDirective, IgxColumnComponent, IgxDialogComponent, IgxGridComponent, IgxInputDirective, IgxInputGroupComponent, IgxLabelDirective, IgxPaginatorComponent, IgxSelectComponent, IgxSelectItemComponent, UnavailabilityComponent],
   templateUrl: './ignite-function.component.html',
   styleUrl: '../../core/styles/ignite-workflows.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

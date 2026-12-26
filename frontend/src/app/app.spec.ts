@@ -87,7 +87,7 @@ describe('App', () => {
     expect(nav.querySelector('a[href="/profile"]')).toBeNull();
     const tabs = Array.from(nav.querySelectorAll<HTMLElement>('[role="tab"]'));
     expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(role === Role.Admin
-      ? ['Accounts', 'Define Tasks', 'Define Time Slots', 'Import Accounts', 'Import Time Slots', 'Logout'] : []);
+      ? ['Accounts', 'Define Tasks', 'Define Time Slots', 'Logout'] : []);
     if (role === Role.User) expect(nav.querySelector('.logout-action')?.textContent?.trim()).toBe('Logout');
   });
 

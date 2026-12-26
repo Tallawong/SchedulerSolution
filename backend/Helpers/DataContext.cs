@@ -24,6 +24,7 @@ namespace WebApi.Helpers
         public DbSet<TimeSlotTasks> TimeSlotsTasks { get; set; }
 
         public DbSet<AgentTaskConfig> AgentTaskConfigs { get; set; }
+        public DbSet<UnavailabilityPeriod> UnavailabilityPeriods { get; set; }
 
         private readonly IConfiguration Configuration;
 
@@ -134,6 +135,14 @@ namespace WebApi.Helpers
                 .HasMany<RefreshToken>(a => a.RefreshTokens)
                 .WithOne(r => r.Account)
                 .OnDelete(DeleteBehavior.ClientCascade);
+            modelBuilder.Entity<UnavailabilityPeriod>()
+                .HasOne<Account>()
+                .WithMany(a => a.UnavailabilityPeriods)
+                .HasForeignKey(p => p.AccountId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<UnavailabilityPeriod>().Property(p => p.Start).IsRequired();
+            modelBuilder.Entity<UnavailabilityPeriod>().Property(p => p.End).IsRequired();
         }
         public bool IsDisposed()
         {

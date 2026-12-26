@@ -19,8 +19,6 @@ export class AccountsNavigationService {
     { path: '', label: 'Accounts' },
     { path: 'tasks', label: 'Define Tasks' },
     { path: 'time-slots', label: 'Define Time Slots' },
-    { path: 'import-accounts', label: 'Import Accounts' },
-    { path: 'import-time-slots', label: 'Import Time Slots' },
   ];
   readonly activePath = signal<string | null>(this.currentPath());
   readonly busy = computed(() => this.currentPage()?.page.busy() ?? false);
