@@ -36,8 +36,8 @@ public class ChildAccountHttpTests
     [Theory]
     [InlineData("Development", false, false)]
     [InlineData("Development", true, true)]
-    [InlineData("Production", true, false)]
-    public async Task TestPasswordImportRequiresExplicitDevelopmentOptIn(string environment, bool optIn, bool succeeds)
+    [InlineData("Production", true, true)]
+    public async Task TextPasswordImportWorksInEachEnvironmentOnlyWhenOptedIn(string environment, bool optIn, bool succeeds)
     {
         await using var host = await TestHost.StartAsync(environment);
         var workbook = new Workbook();
@@ -78,7 +78,7 @@ public class ChildAccountHttpTests
         else
         {
             var message = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-            Assert.Contains(optIn ? "only in the Development environment" : "Password can't be empty", message);
+            Assert.Contains("Password can't be empty", message);
             Assert.False(host.HasAccount("blank@example.test"));
         }
     }

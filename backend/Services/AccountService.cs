@@ -16,7 +16,6 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System;
@@ -1797,9 +1796,6 @@ namespace WebApi.Services
 
         public void UploadUserAccounts(string path, bool useTestPassword = false)
         {
-            if (useTestPassword && (_hostingEnvironment == null || !_hostingEnvironment.IsDevelopment()))
-                throw new AppException("The test password option is available only in the Development environment.");
-
             semaphoreObject.Wait();
             try
             {

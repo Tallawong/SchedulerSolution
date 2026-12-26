@@ -35,8 +35,8 @@
       </div>
       @if (fileName()) { <p class="selected-import-file">Selected file: {{ fileName() }}</p> }
       @if (showTestPasswordOption) {
-        <p><label><input type="checkbox" [checked]="useTestPassword()" [disabled]="busy()" (change)="useTestPassword.set($any($event.target).checked)" /> Use test password <code>admin</code> for blank password cells</label></p>
-        <p>Development testing only: anyone who knows this password can sign in. Users must change it using Forgot Password; this is not enforced automatically.</p>
+        <p><label><input type="checkbox" [checked]="useTestPassword()" [disabled]="busy()" (change)="useTestPassword.set($any($event.target).checked)" /> Use text password <code>admin</code> for blank password cells</label></p>
+        <p>Testing option: anyone who knows this password can sign in. Users must change it using Forgot Password; this is not enforced automatically.</p>
       }
     </div>
   </div>

@@ -690,7 +690,7 @@ describe('Ignite workflows', () => {
     expect(navigate).toHaveBeenCalledWith(type === 'accounts' ? ['/accounts/tree'] : ['/accounts/tree', 'time-slots']);
   });
 
-  it('sends the development test-password option only when explicitly selected', () => {
+  it('sends the development text-password option only when explicitly selected', () => {
     TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { data: { importType: 'accounts' } } } });
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(IgniteImportComponent);

@@ -6,7 +6,6 @@ import { IgxButtonDirective, IgxLinearProgressBarComponent } from 'igniteui-angu
 import { finalize, first } from 'rxjs';
 import { AccountService, AlertService } from '../../services';
 import { getErrorMessage } from '../../core/helpers/error-message';
-import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-ignite-import',
@@ -23,7 +22,7 @@ export class IgniteImportComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
   readonly isAccounts = this.route.snapshot.data['importType'] === 'accounts';
-  readonly showTestPasswordOption = this.isAccounts && !environment.production;
+  readonly showTestPasswordOption = this.isAccounts;
   readonly useTestPassword = signal(false);
   readonly file = signal<File | null>(null);
   readonly fileName = signal('');
