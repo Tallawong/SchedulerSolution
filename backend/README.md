@@ -1,4 +1,4 @@
- # aspnet-core-3-signup-verification-api
+# aspnet-core-3-signup-verification-api
 
 ASP.NET Core 3.1 - Boilerplate API with Email Sign Up, Verification, Authentication & Forgot Password
 
@@ -34,29 +34,29 @@ The administrator-only Excel report contains two worksheets:
 
 This worksheet has no header row and keeps the sample account-import column layout. The first account is on worksheet row 1.
 
-| Column | Field | Notes |
-| --- | --- | --- |
-| A | Title | |
-| B | First name | |
-| C | Last name | |
-| D | Email | |
-| E | Phone | |
-| F | Date of birth | |
-| G | Password | Always blank; stored passwords cannot be recovered. |
-| H | Tasks | Task names and preferred times are combined. |
-| I | Team group | |
-| J | Parent row | The parent’s 1-based worksheet row, or blank. |
-| K | Spouse row | The earlier spouse’s 1-based worksheet row, or blank. |
+| Column | Field         | Notes                                                 |
+| ------ | ------------- | ----------------------------------------------------- |
+| A      | Title         |                                                       |
+| B      | First name    |                                                       |
+| C      | Last name     |                                                       |
+| D      | Email         |                                                       |
+| E      | Phone         |                                                       |
+| F      | Date of birth |                                                       |
+| G      | Password      | Always blank; stored passwords cannot be recovered.   |
+| H      | Tasks         | Task names and preferred times are combined.          |
+| I      | Team group    |                                                       |
+| J      | Parent row    | The parent’s 1-based worksheet row, or blank.         |
+| K      | Spouse row    | The earlier spouse’s 1-based worksheet row, or blank. |
 
 #### `Unavailability`
 
 This worksheet has a header row on row 1. Each following row represents one unavailable period; accounts with multiple periods have multiple rows. `User Row` refers to the 1-based data row of that account in `Users` (which has no header row).
 
-| Column | Field | Notes |
-| --- | --- | --- |
-| A | User Row | Row number of the account in `Users`. |
-| B | Start | Start date and time of the unavailable period. |
-| C | End | End date and time; the end is exclusive. |
+| Column | Field    | Notes                                          |
+| ------ | -------- | ---------------------------------------------- |
+| A      | User Row | Row number of the account in `Users`.          |
+| B      | Start    | Start date and time of the unavailable period. |
+| C      | End      | End date and time; the end is exclusive.       |
 
 Export reloads account data, including unavailability periods, before creating the workbook. The tree filter exports matching non-administrator accounts together with non-administrator parents or spouses needed to resolve relationship references. Administrators and their unavailability periods are excluded, and links to an administrator have blank parent or spouse cells. Importing this workbook without restoring those references can remove those relationships, or fail when users share an administrator's email. To preserve such relationships, add matching administrator reference rows before their related users and set the appropriate row numbers. The `Unavailability` worksheet includes periods for exported users. Since passwords are blank, importing normally requires supplying passwords; the development-only test option described above is an exception.
 
