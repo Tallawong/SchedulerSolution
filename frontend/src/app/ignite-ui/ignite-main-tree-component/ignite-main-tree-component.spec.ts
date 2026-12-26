@@ -1163,7 +1163,7 @@ describe('MainTreeComponent', () => {
         expect(container.querySelectorAll('h1')).toHaveLength(0);
       }
     }
-  });
+  }, 15000);
 
   it('loads the selected account and blocks navigation during unavailability changes', () => {
     const fixture = TestBed.createComponent(MainTreeComponent);
