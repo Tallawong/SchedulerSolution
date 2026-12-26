@@ -92,7 +92,7 @@ describe('account tree export', () => {
     expect(workbook.getWorksheet('Users')!.rowCount).toBe(3);
     const periods = workbook.getWorksheet('Unavailability')!;
     expect(periods.rowCount).toBe(2);
-    expect(periods.getRow(2).values).toEqual([1, '2026-10-02T08:00', '2026-10-02T09:00']);
+    expect(periods.getRow(2).values).toEqual([undefined, 1, '2026-10-02T08:00', '2026-10-02T09:00']);
   });
 
   it('writes all tasks into one import-style row and resolves parent references from row 1', () => {
@@ -135,9 +135,9 @@ describe('account tree export', () => {
     await workbook.xlsx.load(await createAccountWorkbook(rows));
     const sheet = workbook.getWorksheet('Unavailability')!;
     expect(sheet.rowCount).toBe(3);
-    expect(sheet.getRow(1).values).toEqual(['User Row', 'Start', 'End']);
-    expect(sheet.getRow(2).values).toEqual([2, '2026-10-01T08:00', '2026-10-01T10:00']);
-    expect(sheet.getRow(3).values).toEqual([2, '2026-10-03T09:00', '2026-10-03T11:00']);
+    expect(sheet.getRow(1).values).toEqual([undefined, 'User Row', 'Start', 'End']);
+    expect(sheet.getRow(2).values).toEqual([undefined, 2, '2026-10-01T08:00', '2026-10-01T10:00']);
+    expect(sheet.getRow(3).values).toEqual([undefined, 2, '2026-10-03T09:00', '2026-10-03T11:00']);
   });
 
   it('fails rather than silently exporting empty unavailability when API data is missing', () => {
