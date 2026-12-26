@@ -14,7 +14,7 @@ describe('time slot workbook', () => {
     const sheet = workbook.getWorksheet('Time Slots')!;
     expect(sheet.rowCount).toBe(1501);
     expect(sheet.columnCount).toBe(2);
-    expect(sheet.getRow(1).values).toEqual([, 'Date', 'Tasks']);
+    expect(sheet.getRow(1).values).toEqual(['Date', 'Tasks']);
     expect(sheet.getCell('A2').value).toBe(slots[0].date);
     expect(sheet.getCell('B2').value).toBe('=Example Reader Reader');
     expect(sheet.getCell('B1501').value).toBe(slots[1499].tasks);
