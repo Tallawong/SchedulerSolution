@@ -81,7 +81,7 @@ h1, h2 { margin: 0 0 12px; }
 .task-page-heading > h1, .task-page-heading > p { margin: 0; }
 .task-workspace { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; align-items: start; margin-top: 16px; }
 .task-workspace > .task-panel { width: 100%; margin: 0; }
-.create-account-form { border: 0; padding: 0; }
+.create-account-form { width: 100%; border: 0; padding: 0; }
 .create-fields, .create-confirmation { box-sizing: border-box; min-width: 0; margin: 0; padding: 12px; border: 1px solid #d6dbe8; border-radius: 8px; }
 .create-confirmation { margin-top: 16px; }
 .create-confirmation .task-actions { margin-top: 16px; }
