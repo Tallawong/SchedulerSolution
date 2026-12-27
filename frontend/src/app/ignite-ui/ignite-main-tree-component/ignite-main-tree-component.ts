@@ -130,6 +130,8 @@ export class MainTreeComponent {
   readonly scheduleError = signal('');
   readonly accounts = signal<Account[]>([]);
   readonly selectedAccount = signal<Account | null>(null);
+  readonly selectedRole = signal<Role | null>(null);
+  readonly createRole = signal(Role.User);
   readonly createParent = signal<Account | null>(null);
   readonly panel = signal<'account' | 'functions' | 'unavailability' | 'schedules' | 'create'>('account');
   readonly editorTabIndex = computed(() =>
@@ -212,6 +214,9 @@ export class MainTreeComponent {
       accounts.push(account);
       grouped.set(role, accounts);
     }
+    for (const role of Object.values(Role)) {
+      if (!grouped.has(role)) grouped.set(role, []);
+    }
     const pending = this.pendingAccount();
     if (pending && !pending.parentAccountId && !grouped.has(pending.role)) grouped.set(pending.role, []);
     const draftRole = this.panel() === 'create' && !this.createParent() ? this.draftRole() : null;
@@ -227,6 +232,7 @@ export class MainTreeComponent {
       .filter(
         group =>
           group.accounts.length > 0 ||
+          group.role === Role.User || group.role === Role.Admin ||
           (this.panel() === 'create' && !this.createParent() && group.role === this.draftRole()) ||
           (!this.pendingAccount()?.parentAccountId && group.role === this.pendingAccount()?.role),
       );
@@ -381,16 +387,37 @@ export class MainTreeComponent {
 
   accountNodeActivated(node: IgxTreeNode<Account | undefined>): void {
     if (!node.data) return;
-    const account = node.data;
-    if (account.id !== this.selectedAccount()?.id) this.selectAccount(account);
-    const selectedId = this.selectedAccount()?.id;
-    if (selectedId && account?.id !== selectedId) {
-      const selectedNode = this.tree()?.findNodes(
-        selectedId,
-        (id, candidate) => candidate.data?.id === id,
-      )?.[0];
-      if (selectedNode) selectedNode.active = true;
+    if (node.data.id !== this.selectedAccount()?.id) this.selectAccount(node.data);
+    const selectedRoleIndex = this.filteredGroups().findIndex(group => group.role === this.selectedRole());
+    const selectedNode = this.selectedRole()
+      ? this.roleNodes()[selectedRoleIndex]
+      : this.accountNodes().find(item => item.data?.id === this.selectedAccount()?.id);
+    if (selectedNode && selectedNode !== node) selectedNode.active = true;
+  }
+
+  selectRole(role: string): void {
+    if ((role !== Role.User && role !== Role.Admin) || this.panelBusy()) return;
+    if (this.selectedRole() === role && this.panel() === 'account') return;
+    if (this.createEditor()?.hasChanges()) {
+      this.error.set('Create the account or discard your changes before leaving.');
+      return;
     }
+    if (this.editor()?.form.dirty) {
+      if (!this.editor()?.error()) this.error.set('Save or discard your changes before selecting another account.');
+      return;
+    }
+    this.selectedAccount.set(null);
+    this.selectedRole.set(role);
+    this.pendingAccountSelected.set(false);
+    this.createParent.set(null);
+    this.panel.set('account');
+    this.error.set('');
+  }
+
+  addAccount(): void {
+    if (this.loading() || this.pendingAccountSelected() || this.panel() === 'create' || this.panelBusy()) return;
+    if (this.selectedAccount()) this.openCreateAccount(this.selectedAccount());
+    else if (this.selectedRole()) this.openCreateAccount();
   }
 
   selectEditorTab(event: ITabsSelectedIndexChangingEventArgs): void {
@@ -426,6 +453,7 @@ export class MainTreeComponent {
       return;
     }
     this.selectedAccount.set(account);
+    this.selectedRole.set(null);
     this.pendingAccountSelected.set(false);
     this.panel.set('account');
     this.createParent.set(null);
@@ -603,13 +631,15 @@ export class MainTreeComponent {
       return;
     }
     this.createParent.set(parent);
+    this.createRole.set(parent ? Role.User : this.selectedRole() ?? Role.User);
     if (parent) {
       this.selectedAccount.set(parent);
+      this.selectedRole.set(null);
       this.revealAccount(parent);
     }
     this.panel.set('create');
     this.pendingAccountSelected.set(false);
-    if (!parent) this.pendingExpandedRole = Role.User;
+    if (!parent) this.pendingExpandedRole = this.createRole();
     this.error.set('');
   }
 
@@ -640,6 +670,7 @@ export class MainTreeComponent {
     this.setFilter('');
     this.panel.set('account');
     this.createParent.set(null);
+    this.selectedRole.set(null);
     this.error.set(parent && created.parentAccountId !== parent.id ? parentWarning : '');
     if (parent) this.revealAccount(parent);
     else this.pendingExpandedRole = created.role;
@@ -837,6 +868,7 @@ export class MainTreeComponent {
       return;
     }
     this.selectedAccount.set(account);
+    this.selectedRole.set(null);
     this.pendingAccountSelected.set(false);
     this.panel.set(path);
     this.error.set('');

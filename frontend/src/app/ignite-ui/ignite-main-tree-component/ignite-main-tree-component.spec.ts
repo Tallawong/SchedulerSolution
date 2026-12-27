@@ -460,7 +460,7 @@ describe('MainTreeComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.componentInstance.filteredGroups().map(group => group.role)).toEqual([
-      Role.User,
+      Role.User, Role.Admin,
     ]);
     expect(roles()[0].expanded).toBe(true);
     expect(fixture.componentInstance.filteredGroups()[0].accounts).toEqual([accounts[0]]);
@@ -468,7 +468,7 @@ describe('MainTreeComponent', () => {
     input.value = 'SAM@EXAMPLE';
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    expect(fixture.componentInstance.filteredGroups()[0].accounts).toEqual([accounts[1]]);
+    expect(fixture.componentInstance.filteredGroups().find(group => group.role === Role.Admin)?.accounts).toEqual([accounts[1]]);
     input.value = 'not-found';
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
@@ -498,11 +498,11 @@ describe('MainTreeComponent', () => {
     );
   });
 
-  it('offers a visible Add Child action for the selected account', () => {
+  it('offers a contextual Add Account action for the selected account', () => {
     const fixture = TestBed.createComponent(MainTreeComponent);
     fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('.tree-add-child') as HTMLButtonElement;
-    expect(button.textContent?.trim()).toBe('Add Child...');
+    const button = fixture.nativeElement.querySelector('.tree-add-account') as HTMLButtonElement;
+    expect(button.textContent?.trim()).toBe('Add Account...');
     expect(button.disabled).toBe(true);
     fixture.componentInstance.selectAccount(accounts[0]);
     fixture.detectChanges();
@@ -524,6 +524,56 @@ describe('MainTreeComponent', () => {
     expect(fixture.nativeElement.querySelector('.editor-panel').textContent).toContain(
       'Adding a child to ada@example.com',
     );
+  });
+
+  it('creates a root account from an empty filtered Admin role and protects an edited draft', () => {
+    service.getAll.mockReturnValue(of([]));
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.setFilter('no match');
+    fixture.detectChanges();
+    const roles = Array.from(fixture.nativeElement.querySelectorAll('.role-choice')) as HTMLButtonElement[];
+    expect(roles.map(role => role.textContent?.trim())).toEqual(['User', 'Admin']);
+    const add = fixture.nativeElement.querySelector('.tree-add-account') as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    roles[1].click();
+    fixture.detectChanges();
+    expect(component.selectedRole()).toBe(Role.Admin);
+    expect(add.disabled).toBe(false);
+    add.click();
+    fixture.detectChanges();
+    const create = fixture.debugElement.query(By.directive(IgniteCreateAccountComponent))
+      .componentInstance as IgniteCreateAccountComponent;
+    expect(create.model().role).toBe(Role.Admin);
+    expect(create.parentAccountId()).toBeNull();
+    expect(create.hasChanges()).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Spouse');
+    create.model.update(model => ({ ...model, role: Role.User }));
+    expect(create.hasChanges()).toBe(true);
+    component.selectRole(Role.User);
+    expect(component.panel()).toBe('create');
+    expect(component.error()).toContain('discard');
+    component.discardCreateAccount();
+    fixture.detectChanges();
+    expect(component.selectedRole()).toBe(Role.Admin);
+  });
+
+  it.each([Role.User, Role.Admin])('creates a parentless %s account using the selected role', role => {
+    const fixture = TestBed.createComponent(MainTreeComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.selectRole(role);
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.tree-add-account') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const create = fixture.debugElement.query(By.directive(IgniteCreateAccountComponent))
+      .componentInstance as IgniteCreateAccountComponent;
+    expect(create.model().role).toBe(role);
+    create.model.update(model => ({ ...model, title: 'Ms', firstName: 'New', lastName: 'User', email: 'new@example.com', dob: '1990-02-12', password: 'secret1', confirmPassword: 'secret1' }));
+    create.termsAccepted.set(true);
+    create.save();
+    expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ role, spouseAccountId: null }));
+    expect(service.create.mock.calls[0][0]).not.toHaveProperty('parentAccountId');
   });
 
   it('confirms deletion of the selected account and keeps the tree unchanged on cancellation', () => {
@@ -548,12 +598,12 @@ describe('MainTreeComponent', () => {
     fixture.detectChanges();
     const component = fixture.componentInstance;
     const button = fixture.nativeElement.querySelector('.tree-delete-all') as HTMLButtonElement;
-    expect(button.textContent?.trim()).toBe('Delete All Users');
+    expect(button.textContent?.trim()).toBe('Delete All Accounts');
     expect(
       (
         fixture.nativeElement.querySelector('.tree-delete') as HTMLButtonElement
       ).textContent?.trim(),
-    ).toBe('Delete Selected');
+    ).toBe('Delete Account');
     button.click();
     fixture.detectChanges();
     expect(component.deleteDialog()?.isOpen).toBe(true);
@@ -774,7 +824,7 @@ describe('MainTreeComponent', () => {
     fixture.detectChanges();
     component.editor()!.form.markAsDirty();
     const button = Array.from(fixture.nativeElement.querySelectorAll('.tree-panel button')).find(
-      item => (item as HTMLButtonElement).textContent?.trim() === 'New Account',
+      item => (item as HTMLButtonElement).textContent?.trim() === 'Add Account...',
     ) as HTMLButtonElement;
     expect(fixture.nativeElement.querySelector('.tree-scroll').contains(button)).toBe(false);
     expect(fixture.nativeElement.querySelector('.tree-scroll igx-tree')).toBeTruthy();
@@ -782,6 +832,8 @@ describe('MainTreeComponent', () => {
     expect(component.panel()).toBe('account');
     expect(component.error()).toContain('Save or discard');
     component.editor()!.form.markAsPristine();
+    component.selectRole(Role.User);
+    fixture.detectChanges();
     const tree = fixture.nativeElement.querySelector('igx-tree');
     button.click();
     fixture.detectChanges();
@@ -791,7 +843,7 @@ describe('MainTreeComponent', () => {
       fixture.nativeElement.querySelector('.editor-panel app-ignite-create-account'),
     ).toBeTruthy();
     expect(fixture.nativeElement.querySelector('igx-tree')).toBe(tree);
-    expect(button.getAttribute('aria-current')).toBe('true');
+    expect(button.disabled).toBe(true);
     const draft = Array.from(fixture.debugElement.queryAll(By.directive(IgxTreeNodeComponent)))
       .map(item => item.componentInstance as IgxTreeNodeComponent<Account | undefined>)
       .find(
@@ -810,7 +862,7 @@ describe('MainTreeComponent', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     component.openWorkflow('tasks');
     expect(component.panel()).toBe('create');
-    expect(component.selectedAccount()?.id).toBe('1');
+    expect(component.selectedRole()).toBe(Role.User);
     expect(navigate).not.toHaveBeenCalled();
     expect(component.error()).toContain('discard');
     create.busy.set(true);
@@ -826,7 +878,7 @@ describe('MainTreeComponent', () => {
     discard.click();
     fixture.detectChanges();
     expect(component.panel()).toBe('account');
-    expect(component.selectedAccount()?.id).toBe('1');
+    expect(component.selectedRole()).toBe(Role.User);
     expect(
       Array.from(fixture.nativeElement.querySelectorAll('.tree-panel button')).some(
         item => (item as HTMLButtonElement).textContent?.trim() === 'New',
@@ -983,7 +1035,7 @@ describe('MainTreeComponent', () => {
     expect(draft.parentNode?.nativeElement.textContent).toContain('Admin');
     fixture.componentInstance.discardCreateAccount();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('igx-tree')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.role-choice')).toHaveLength(2);
   });
 
   it('keeps the saved account visible if refreshing the list fails', () => {
@@ -1036,7 +1088,7 @@ describe('MainTreeComponent', () => {
     ).find(button => button.textContent?.includes('ada@example.com'))!;
     accountButton.click();
     fixture.detectChanges();
-    (fixture.nativeElement.querySelector('.tree-add-child') as HTMLButtonElement).click();
+    (fixture.nativeElement.querySelector('.tree-add-account') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(fixture.componentInstance.createParent()?.id).toBe('1');
     expect(fixture.nativeElement.querySelector('.editor-panel').textContent).toContain(
@@ -1390,7 +1442,7 @@ describe('MainTreeComponent', () => {
         ?.classList.contains('parent-icon'),
     ).toBe(true);
     expect(fixture.componentInstance['tree']()!.nodes.map(node => node.data?.id ?? 'role')).toEqual(
-      ['role', '1', '3', '4'],
+      ['role', '1', '3', '4', 'role'],
     );
     expect(
       fixture.componentInstance
@@ -1583,7 +1635,7 @@ describe('MainTreeComponent', () => {
     expect(
       new Set(
         Array.from(
-          fixture.nativeElement.querySelectorAll('.tree-scroll button.account-choice'),
+          fixture.nativeElement.querySelectorAll('.tree-scroll button.account-choice:not(.role-choice)'),
           button => (button as HTMLButtonElement).textContent?.trim(),
         ),
       ),

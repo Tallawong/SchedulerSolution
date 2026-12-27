@@ -43,7 +43,9 @@ export class IgniteCreateAccountComponent implements OnInit, OnChanges {
   private readonly destroyRef = inject(DestroyRef);
   private readonly emailDob = viewChild(IgniteEmailAndDobComponent);
   private readonly initialEmail = signal('');
+  private readonly initialRoleValue = signal(Role.User);
   readonly embedded = input(false);
+  readonly initialRole = input(Role.User);
   readonly parentAccountId = input<string | null>(null);
   readonly parentEmail = input<string | null>(null);
   readonly accounts = input<Account[]>([]);
@@ -68,7 +70,7 @@ export class IgniteCreateAccountComponent implements OnInit, OnChanges {
   readonly termsAccepted = signal(false);
   readonly hasChanges = computed(() => {
     const { role, email: emailValue, ...values } = this.model();
-    return role !== Role.User || emailValue !== this.initialEmail() || Object.values(values).some((value) => value !== '') || !!this.spouseId() || this.termsAccepted();
+    return role !== this.initialRoleValue() || emailValue !== this.initialEmail() || Object.values(values).some((value) => value !== '') || !!this.spouseId() || this.termsAccepted();
   });
 
   constructor() {
@@ -76,6 +78,10 @@ export class IgniteCreateAccountComponent implements OnInit, OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['initialRole']) {
+      this.initialRoleValue.set(this.initialRole());
+      this.model.update(model => ({ ...model, role: this.initialRole() }));
+    }
     if (changes['parentAccountId']) {
       const email = this.parentAccountId() ? this.parentEmail() ?? '' : '';
       this.initialEmail.set(email);

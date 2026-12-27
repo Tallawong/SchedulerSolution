@@ -12,9 +12,9 @@ ng serve
 
 Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
 
-## Child accounts
+## Creating accounts
 
-Select an account in the tree and click **Add Child...** above the tree to create an account underneath it. Children can have children of their own. Account details and sign-in fields use the same form as other new accounts. An account with children cannot be deleted until its children are removed. The backend database migration is applied on startup.
+Select the **User** or **Admin** role in the tree and click **Add Account...** to create a top-level account. The selected role is the initial value and can be changed in the form. Select an existing account instead to create a child linked to it; children are created as users and cannot be assigned a spouse during creation. Children can have children of their own.
 
 ## Code scaffolding
 

@@ -14,21 +14,11 @@
         <div class="tree-actions">
           <button
             type="button"
-            class="account-choice new-account"
-            [class.selected]="panel() === 'create' && !createParent()"
-            [attr.aria-current]="panel() === 'create' && !createParent() ? 'true' : null"
-            [disabled]="panelBusy()"
-            (click)="openCreateAccount()"
+            class="account-choice tree-add-account"
+            [disabled]="loading() || (!selectedAccount() && !selectedRole()) || panel() === 'create' || pendingAccountSelected() || panelBusy()"
+            (click)="addAccount()"
           >
-            New Account
-          </button>
-          <button
-            type="button"
-            class="account-choice tree-add-child"
-            [disabled]="!selectedAccount() || panel() === 'create' || pendingAccountSelected() || panelBusy()"
-            (click)="openCreateAccount(selectedAccount())"
-          >
-            Add Child...
+            Add Account...
           </button>
           <button
             type="button"
@@ -38,7 +28,7 @@
             "
             (click)="confirmDelete()"
           >
-            Delete Selected
+            Delete Account
           </button>
           <button
             type="button"
@@ -46,7 +36,7 @@
             [disabled]="panel() === 'create' || pendingAccountSelected() || panelBusy() || !hasDeletableAccounts() || !isAdmin()"
             (click)="confirmDeleteAll()"
           >
-            Delete All Users
+            Delete All Accounts
           </button>
         </div>
         <div class="tree-filter">
@@ -93,10 +83,10 @@
           @if (loading()) {
             <p role="status">Loading accounts...</p>
           }
-          @if (!loading() && groups().length === 0) {
+          @if (!loading() && accounts().length === 0) {
             <p>No accounts available.</p>
           }
-          @if (!loading() && filterTerm() && groups().length > 0 && !hasMatchingAccounts()) {
+          @if (!loading() && filterTerm() && accounts().length > 0 && !hasMatchingAccounts()) {
             <p role="status">No matching accounts.</p>
           }
           @if (filteredGroups().length > 0) {
@@ -112,6 +102,7 @@
               @for (group of filteredGroups(); track group.role) {
                 <igx-tree-node
                   #roleNode
+                  [active]="selectedRole() === group.role && panel() !== 'create'"
                   [expanded]="
                     filterTerm()
                       ? true
@@ -122,7 +113,11 @@
                           : true
                   "
                 >
-                  {{ group.role }}
+                  @if (group.role === 'User' || group.role === 'Admin') {
+                    <button type="button" class="account-choice role-choice" [class.selected]="selectedRole() === group.role && panel() !== 'create'" [attr.aria-current]="selectedRole() === group.role && panel() !== 'create' ? 'true' : null" [disabled]="panelBusy()" (click)="$event.stopPropagation(); selectRole(group.role)">{{ group.role }}</button>
+                  } @else {
+                    {{ group.role }}
+                  }
                   <ng-template #accountTree let-account>
                     <igx-tree-node
                       #accountNode
@@ -380,6 +375,7 @@
         }
         <app-ignite-create-account
           [embedded]="true"
+          [initialRole]="createRole()"
           [parentAccountId]="createParent()?.id ?? null"
           [parentEmail]="createParent()?.email ?? null"
           [accounts]="accounts()"
