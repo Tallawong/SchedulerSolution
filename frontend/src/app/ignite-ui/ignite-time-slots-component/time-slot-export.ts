@@ -1,9 +1,9 @@
 import { InjectionToken } from '@angular/core';
+import { createExcelWorkbook } from '../../core/helpers/excel-workbook';
 import { TimeSlotsTasksDTO } from '../../entities/timeslotstasksDTO';
 
 export async function createTimeSlotWorkbook(slots: TimeSlotsTasksDTO[]): Promise<ArrayBuffer> {
-  const ExcelJS = await import('exceljs');
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createExcelWorkbook();
   const sheet = workbook.addWorksheet('Time Slots');
   sheet.columns = [
     { header: 'Date', key: 'date', width: 22 },

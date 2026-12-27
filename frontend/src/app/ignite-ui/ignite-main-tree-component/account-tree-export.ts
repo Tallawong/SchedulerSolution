@@ -1,4 +1,5 @@
 import { InjectionToken } from '@angular/core';
+import { createExcelWorkbook } from '../../core/helpers/excel-workbook';
 import { Account, Role } from '../../entities';
 import { Task } from '../../entities/task';
 import { UnavailabilityPeriod } from '../../entities/unavailability-period';
@@ -116,8 +117,7 @@ export function accountExportRows(
 }
 
 export async function createAccountWorkbook(rows: AccountExportRow[]): Promise<ArrayBuffer> {
-  const ExcelJS = await import('exceljs');
-  const workbook = new ExcelJS.Workbook();
+  const workbook = await createExcelWorkbook();
   const sheet = workbook.addWorksheet('Users');
   sheet.columns = [
     { key: 'title', width: 12 },
