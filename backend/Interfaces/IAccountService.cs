@@ -68,6 +68,7 @@ public interface IAccountService
     TimeSlotTasks[] GetTimeSlotsTasks();
 
     TimeSlotTasks[] SetTimeSlotsTasks(TimeSlotTasks tasks);
+    TimeSlotTasks[] GenerateWeekendTimeSlots(int year);
     Boolean DeleteTimeSlotsTasks(TimeSlotTasks slotFromClient);
 
     IEnumerable<AccountResponse> DeleteAllUserAccounts();

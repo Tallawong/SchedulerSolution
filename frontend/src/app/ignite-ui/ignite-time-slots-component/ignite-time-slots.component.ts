@@ -1,7 +1,11 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  afterEveryRender,
+  computed,
   inject,
   signal,
   viewChild,
@@ -31,6 +35,13 @@ import { TimeSlotsTasksDTO } from '../../entities/timeslotstasksDTO';
 import { AccountService } from '../../services';
 import { TIME_SLOT_WORKBOOK_EXPORTER } from './time-slot-export';
 
+const SLOT_ROW_HEIGHT = 40;
+// The selection cell enforces a 50px minimum plus the row border at the app's density.
+const SLOT_ROW_STRIDE = 51;
+// Space for the grid's column header and paginator at the app's standard density.
+const GRID_CHROME_HEIGHT = 110;
+const STACKED_MIN_ROWS_PER_PAGE = 5;
+
 @Component({
   selector: 'app-ignite-time-slots',
   host: { class: 'time-slots' },
@@ -55,14 +66,27 @@ export class IgniteTimeSlotsComponent {
   private readonly service = inject(AccountService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
   private readonly createWorkbook = inject(TIME_SLOT_WORKBOOK_EXPORTER);
+  private readonly page = viewChild<ElementRef<HTMLElement>>('slotPage');
+  private readonly gridElement = viewChild<IgxGridComponent, ElementRef<HTMLElement>>('slotGrid', { read: ElementRef });
+  private readonly grid = viewChild<IgxGridComponent>('slotGrid');
+  private viewportObserver?: ResizeObserver;
   readonly dialog = viewChild(IgxDialogComponent);
   readonly tasks = signal<AgentTaskConfig[]>([]);
   readonly slots = signal<TimeSlotsTasksDTO[]>([]);
+  readonly rowHeight = SLOT_ROW_HEIGHT;
+  readonly pageSize = signal(STACKED_MIN_ROWS_PER_PAGE);
+  readonly pageSizeOptions = computed(() => [this.pageSize()]);
+  readonly gridHeight = computed(() => `${GRID_CHROME_HEIGHT + this.pageSize() * SLOT_ROW_STRIDE}px`);
   readonly loading = signal(true);
+  readonly loaded = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
+  readonly generationMessage = signal('');
   readonly pendingDelete = signal<TimeSlotsTasksDTO | null>(null);
+  readonly pendingDeleteAll = signal(false);
+  readonly generationYear = new FormControl<number | null>(new Date().getFullYear(), [Validators.required, Validators.min(1), Validators.max(9999), Validators.pattern(/^\d+$/)]);
   readonly date = new FormControl<Date | null>(new Date(), Validators.required);
   readonly counts = new FormGroup<Record<string, FormControl<number | null>>>({});
   readonly dateSorting = {
@@ -81,12 +105,46 @@ export class IgniteTimeSlotsComponent {
       );
     },
   };
+  readonly sortedSlots = computed(() => this.dateSorting.sort(this.slots(), 'date', SortingDirection.Asc));
 
   get hasAssignedTasks(): boolean {
     return Object.values(this.counts.controls).some(control => (control.value ?? 0) > 0);
   }
 
+  private readonly updatePageSize = (): void => {
+    const page = this.page()?.nativeElement;
+    const grid = this.gridElement()?.nativeElement;
+    if (!page || !grid) return;
+    const panel = grid.parentElement;
+    if (!panel) return;
+    const bottomSpacing = [panel, page, page.parentElement].reduce((total, element) => {
+      if (!element) return total;
+      const styles = getComputedStyle(element);
+      return total + (parseFloat(styles.paddingBottom) || 0) + (parseFloat(styles.borderBottomWidth) || 0) + (parseFloat(styles.marginBottom) || 0);
+    }, 0);
+    const gridTop = grid.getBoundingClientRect().top + window.scrollY;
+    const available = window.innerHeight - gridTop - bottomSpacing;
+    const minRows = window.innerWidth <= 1120 ? STACKED_MIN_ROWS_PER_PAGE : 1;
+    this.pageSize.set(Math.max(minRows, Math.floor((available - GRID_CHROME_HEIGHT) / SLOT_ROW_STRIDE)));
+  };
+
   constructor() {
+    afterEveryRender(() => {
+      const page = this.page()?.nativeElement;
+      if (!page) return;
+      if (!this.viewportObserver) {
+        this.viewportObserver = new ResizeObserver(this.updatePageSize);
+        this.viewportObserver.observe(page);
+        window.addEventListener('resize', this.updatePageSize);
+      }
+      this.updatePageSize();
+    });
+    this.destroyRef.onDestroy(() => {
+      if (this.viewportObserver) {
+        this.viewportObserver.disconnect();
+        window.removeEventListener('resize', this.updatePageSize);
+      }
+    });
     forkJoin({
       tasks: this.service.getAllAgentTaskConfigs().pipe(first()),
       slots: this.service.getTimeSlotsTasks().pipe(first()),
@@ -106,6 +164,7 @@ export class IgniteTimeSlotsComponent {
               ]),
             );
           this.slots.set(slots);
+          this.loaded.set(true);
           this.loading.set(false);
         },
         error: () => {
@@ -184,6 +243,30 @@ export class IgniteTimeSlotsComponent {
       });
   }
 
+  generateWeekends(): void {
+    const year = this.generationYear.value;
+    if (this.busy() || !this.loaded() || this.generationYear.invalid || year === null) {
+      this.generationYear.markAsTouched();
+      return;
+    }
+    this.error.set('');
+    this.generationMessage.set('');
+    this.busy.set(true);
+    this.document.body.classList.add('time-slots-waiting');
+    this.service.generateWeekendTimeSlots(year)
+      .pipe(first(), finalize(() => {
+        this.document.body.classList.remove('time-slots-waiting');
+        this.busy.set(false);
+      }), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: slots => {
+          this.slots.set(slots);
+          this.generationMessage.set(`Weekend time slots for ${year} are saved. Existing slots were preserved.`);
+        },
+        error: () => this.error.set('Unable to confirm weekend time slot generation. Reload the page to check saved slots. If the problem persists, check the server weekend schedule configuration.'),
+      });
+  }
+
   openImport(): void {
     if (this.busy()) return;
     void this.router.navigate(['/accounts/tree', 'import-time-slots']);
@@ -222,12 +305,36 @@ export class IgniteTimeSlotsComponent {
   }
 
   confirmDelete(slot: TimeSlotsTasksDTO): void {
+    if (this.busy()) return;
+    this.pendingDeleteAll.set(false);
     this.pendingDelete.set(slot);
     this.dialog()?.open();
   }
-  delete(): void {
-    const slot = this.pendingDelete();
+
+  confirmDeleteAll(): void {
+    if (this.busy() || !this.loaded() || !this.slots().length) return;
+    this.pendingDelete.set(null);
+    this.pendingDeleteAll.set(true);
+    this.dialog()?.open();
+  }
+
+  cancelDelete(): void {
     this.dialog()?.close();
+    this.clearPendingDelete();
+  }
+
+  clearPendingDelete(): void {
+    this.pendingDelete.set(null);
+    this.pendingDeleteAll.set(false);
+  }
+
+  delete(): void {
+    if (this.pendingDeleteAll()) {
+      this.deleteAll();
+      return;
+    }
+    const slot = this.pendingDelete();
+    this.cancelDelete();
     if (!slot || this.busy()) return;
     this.error.set('');
     this.busy.set(true);
@@ -255,6 +362,30 @@ export class IgniteTimeSlotsComponent {
           this.busy.set(false);
           this.error.set('Unable to delete the time slot.');
         },
+      });
+  }
+
+  private deleteAll(): void {
+    const confirmed = this.pendingDeleteAll();
+    this.cancelDelete();
+    if (!confirmed || this.busy() || !this.loaded() || !this.slots().length) return;
+    this.error.set('');
+    this.generationMessage.set('');
+    this.busy.set(true);
+    this.document.body.classList.add('time-slots-waiting');
+    this.service.deleteAllTimeSlots()
+      .pipe(first(), finalize(() => {
+        this.document.body.classList.remove('time-slots-waiting');
+        this.busy.set(false);
+      }), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.grid()?.deselectAllRows(false);
+          this.slots.set([]);
+          this.counts.reset(Object.fromEntries(this.tasks().map(task => [task.agentTaskStr, 0])));
+        },
+        error: () => this.error.set('Unable to confirm deletion of all time slots. Reload the page to check the saved slots.'),
       });
   }
 }

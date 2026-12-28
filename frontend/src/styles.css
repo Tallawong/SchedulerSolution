@@ -18,6 +18,8 @@
   );
 }
 
+body.time-slots-waiting, body.time-slots-waiting * { cursor: wait !important; }
+
 .app-main-nav .admin-tabs igx-tab-header { color: #334155; background: #edf2f7; border-radius: 999px; margin: 4px; }
 .app-main-nav .admin-tabs igx-tab-header[aria-selected='true'] { color: #fff; background: #0756a3; font-weight: 700; }
 .app-main-nav igx-tab-header[aria-disabled='true'] { color: #555; background: #d3d3d3; cursor: not-allowed; }

@@ -1,13 +1,22 @@
-<section class="admin-page slot-page time-slot-page" aria-labelledby="slots-heading">
+<section #slotPage class="admin-page slot-page time-slot-page" aria-labelledby="slots-heading">
   <div class="slot-page-heading">
     <h1 id="slots-heading">Time Slots</h1>
   </div>
   <p>Manage time slots and their tasks.</p>
-  <div class="time-slot-excel-actions">
-    <button igxButton="contained" class="task-submit" type="button" [disabled]="loading() || busy() || !slots().length" (click)="exportSlots()">Export to Excel</button>
-    <button igxButton="contained" class="task-submit" type="button" [disabled]="busy()" (click)="openImport()">Import from Excel</button>
+  <div class="time-slot-action-row">
+    <div class="time-slot-excel-actions">
+      <button igxButton="contained" class="task-submit" type="button" [disabled]="loading() || busy() || !slots().length" (click)="exportSlots()">Export to Excel</button>
+      <button igxButton="contained" class="task-submit" type="button" [disabled]="busy()" (click)="openImport()">Import from Excel</button>
+    </div>
+    <p class="time-slot-export-description">Exports all saved time slots. Exported files can be imported again.</p>
   </div>
-  <p class="time-slot-export-description">Exports all saved time slots as a report, not an import file.</p>
+  <div class="time-slot-action-row">
+    <igx-input-group class="time-slot-year" type="border"><label igxLabel for="weekend-year">Year</label><input igxInput id="weekend-year" type="number" min="1" max="9999" step="1" [readOnly]="busy()" [formControl]="generationYear" /></igx-input-group>
+    <button igxButton="contained" class="task-submit" type="button" [disabled]="!loaded() || busy() || generationYear.invalid" (click)="generateWeekends()">Generate weekend slots</button>
+    <p>Creates missing weekend slots for the selected year using configured times, with no tasks. Existing slots are unchanged.</p>
+  </div>
+  @if (generationYear.invalid && generationYear.touched) { <p class="error" role="alert">Enter a whole year between 1 and 9999.</p> }
+  @if (generationMessage()) { <p role="status">{{ generationMessage() }}</p> }
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   @if (loading()) {
   <p role="status">Loading time slots...</p>
@@ -29,8 +38,11 @@
       @if (counts.invalid && counts.touched) { <p class="error" role="alert">Task counts must be whole numbers between 0 and 10.</p> }
     </form>
     <section class="slot-panel" aria-labelledby="slot-dates-heading">
-      <h2 id="slot-dates-heading" class="schedule-heading">Time Slot Dates</h2>
-      <igx-grid [data]="slots()" primaryKey="date" rowSelection="single" (rowSelectionChanging)="rowSelectionChanging($event)" [height]="'524px'" [width]="'100%'" [rowHeight]="72">
+      <div class="time-slot-grid-heading">
+        <h2 id="slot-dates-heading" class="schedule-heading">Time Slot Dates</h2>
+        <button igxButton="contained" class="task-submit" type="button" [disabled]="!loaded() || busy() || !slots().length" (click)="confirmDeleteAll()">Delete All Time Slots</button>
+      </div>
+      <igx-grid #slotGrid [data]="sortedSlots()" primaryKey="date" rowSelection="single" (rowSelectionChanging)="rowSelectionChanging($event)" [height]="gridHeight()" [width]="'100%'" [rowHeight]="rowHeight">
         <igx-column field="date" header="Date" [sortable]="true" [sortStrategy]="dateSorting"></igx-column>
         <igx-column field="tasks" header="Tasks" [sortable]="true">
           <ng-template igxCell let-cell="cell">
@@ -46,12 +58,16 @@
             <button igxButton="flat" type="button" [disabled]="busy()" (pointerdown)="$event.stopPropagation()" (pointerup)="$event.stopPropagation()" (click)="$event.stopPropagation(); confirmDelete(cell.row.data)">Delete</button>
           </ng-template>
         </igx-column>
-        <igx-paginator [perPage]="5" [selectOptions]="[5]"></igx-paginator>
+        <igx-paginator [perPage]="pageSize()" [selectOptions]="pageSizeOptions()"></igx-paginator>
       </igx-grid>
     </section>
   </div>
   }
-  <igx-dialog title="Time Slot Deletion" leftButtonLabel="Cancel" rightButtonLabel="Delete" (leftButtonSelect)="dialog()?.close()" (rightButtonSelect)="delete()">
+  <igx-dialog title="Time Slot Deletion" leftButtonLabel="Cancel" rightButtonLabel="Delete" (leftButtonSelect)="cancelDelete()" (rightButtonSelect)="delete()" (closed)="clearPendingDelete()">
+    @if (pendingDeleteAll()) {
+    <p>Delete all time slots and their assigned tasks, across every page and year? This cannot be undone. Existing schedules are not deleted.</p>
+    } @else {
     <p>Are you sure you want to delete this time slot? All associated information will be permanently deleted.</p>
+    }
   </igx-dialog>
 </section>

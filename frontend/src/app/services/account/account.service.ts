@@ -1,4 +1,4 @@
-import { HttpEvent } from '@angular/common/http';
+import { HttpClient, HttpEvent } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { BehaviorSubject, Observable, map, tap } from 'rxjs';
@@ -24,12 +24,14 @@ import { AccountRequest } from '../../shared/openapi-api-client/model/accountReq
 import { CreateRequest } from '../../shared/openapi-api-client/model/createRequest';
 import { accountApiOptions } from './account-api.interceptor';
 import { VerifyEmailRequest } from '../../dto/requests/verify-email-request';
+import { environment } from '../../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
 export class AccountService {
   private accountSubject: BehaviorSubject<Account | null>;
   public account: Observable<Account | null>;
   private api = inject(AccountsService);
+  private http = inject(HttpClient);
   private router = inject(Router);
 
   constructor() {
@@ -152,8 +154,14 @@ export class AccountService {
   setTimeSlotsTasks(tasks: TimeSlotsTasksDTO) {
     return this.asLegacyResponse<TimeSlotsTasksDTO[]>(this.api.accountsTimeslotsTasksPut(tasks));
   }
+  generateWeekendTimeSlots(year: number): Observable<TimeSlotsTasksDTO[]> {
+    return this.http.post<TimeSlotsTasksDTO[]>(`${environment.apiUrl}/Accounts/timeslots-tasks/weekends/${year}`, null);
+  }
   deleteTimeSlotsTasks(tasks: TimeSlotsTasksDTO) {
     return this.api.accountsTimeslotsTasksPost(tasks);
+  }
+  deleteAllTimeSlots(): Observable<void> {
+    return this.http.delete<void>(`${environment.apiUrl}/Accounts/timeslots-tasks`);
   }
 
   downloadSchedulesFile() {

@@ -893,31 +893,22 @@ namespace WebApi.Services
         {
             log.LogInformation("DeleteAllTimeSlots before locking");
             semaphoreObject.Wait();
-
-            using (IDbContextTransaction transaction = _context.Database.BeginTransaction())
+            try
             {
-                try
-                {
-                    var foundSchedules = _context.Schedules.ToArray().ToList();
-                    _context.TimeSlotsTasks.RemoveRange(_context.TimeSlotsTasks.ToArray().ToList());
-
-                    _context.SaveChanges();
-                    transaction.Commit();
-                    return true;
-                }
-                catch (Exception ex)
-                {
-                    transaction.Rollback();
-                    Console.WriteLine(Thread.CurrentThread.Name + "Error occurred.");
-                    log.LogError(ex, Thread.CurrentThread.Name + "Error occurred in DeleteAllTimeSlots:");
-                    ExceptionDispatchInfo.Throw(ex);
-                    throw;
-                }
-                finally
-                {
-                    semaphoreObject.Release();
-                    log.LogInformation("DeleteAllTimeSlots after locking");
-                }
+                using var transaction = _context.Database.BeginTransaction();
+                _context.TimeSlotsTasks.ExecuteDelete();
+                transaction.Commit();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                log.LogError(ex, "Error occurred in DeleteAllTimeSlots");
+                throw;
+            }
+            finally
+            {
+                semaphoreObject.Release();
+                log.LogInformation("DeleteAllTimeSlots after locking");
             }
         }
 
@@ -1935,6 +1926,72 @@ namespace WebApi.Services
             }
         }
 
+        public TimeSlotTasks[] GenerateWeekendTimeSlots(int year)
+        {
+            if (year < 1 || year > 9999)
+                throw new ArgumentOutOfRangeException(nameof(year));
+
+            var rules = GetWeekendTimeSlotRules();
+            semaphoreObject.Wait();
+            try
+            {
+                using var transaction = _context.Database.BeginTransaction();
+                var existing = _context.TimeSlotsTasks.ToArray();
+                var dates = existing.Select(slot => slot.Date).ToHashSet(StringComparer.Ordinal);
+                var start = new DateTime(year, 1, 1);
+                for (var day = 0; day < (DateTime.IsLeapYear(year) ? 366 : 365); day++)
+                {
+                    var date = start.AddDays(day);
+                    if (!rules.TryGetValue(date.DayOfWeek, out var times))
+                        continue;
+                    foreach (var time in times)
+                    {
+                        var key = date.Add(time).ToString(ConstantsDefined.DateTimeFormat, CultureInfo.InvariantCulture);
+                        if (dates.Add(key))
+                            _context.TimeSlotsTasks.Add(new TimeSlotTasks { Date = key, Tasks = string.Empty });
+                    }
+                }
+                _context.SaveChanges();
+                transaction.Commit();
+                return _context.TimeSlotsTasks.ToArray();
+            }
+            catch (Exception ex)
+            {
+                log.LogError(ex, "Unable to generate weekend time slots for {Year}", year);
+                throw;
+            }
+            finally
+            {
+                semaphoreObject.Release();
+            }
+        }
+
+        private Dictionary<DayOfWeek, List<TimeSpan>> GetWeekendTimeSlotRules()
+        {
+            var rules = new Dictionary<DayOfWeek, List<TimeSpan>>();
+            foreach (var day in _configuration.GetSection("WeekendTimeSlots").GetChildren())
+            {
+                if ((!day.Key.Equals("Saturday", StringComparison.OrdinalIgnoreCase) && !day.Key.Equals("Sunday", StringComparison.OrdinalIgnoreCase)) || day.Value != null)
+                    throw new InvalidOperationException($"Invalid WeekendTimeSlots day '{day.Key}'. Use Saturday or Sunday with an array of times.");
+                var dayOfWeek = Enum.Parse<DayOfWeek>(day.Key, true);
+                var times = new List<TimeSpan>();
+                foreach (var entry in day.GetChildren())
+                {
+                    if (entry.GetChildren().Any() || !TimeOnly.TryParseExact(entry.Value, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+                        throw new InvalidOperationException($"Invalid WeekendTimeSlots time for {day.Key}. Use HH:mm in 24-hour time.");
+                    if (times.Contains(time.ToTimeSpan()))
+                        throw new InvalidOperationException($"Duplicate WeekendTimeSlots time for {day.Key}: {entry.Value}.");
+                    times.Add(time.ToTimeSpan());
+                }
+                if (times.Count == 0)
+                    throw new InvalidOperationException($"WeekendTimeSlots {day.Key} must contain at least one time.");
+                rules.Add(dayOfWeek, times);
+            }
+            if (rules.Count == 0)
+                throw new InvalidOperationException("WeekendTimeSlots must specify at least one Saturday or Sunday time.");
+            return rules;
+        }
+
         public Boolean DeleteTimeSlotsTasks(TimeSlotTasks slotFromClient)
         {
             log.LogInformation("DeleteTimeSlotsTasks before locking");
@@ -1995,6 +2052,11 @@ namespace WebApi.Services
                 {
                     var value = worksheet.Cells[row, 0].Value;
                     var tasksValue = worksheet.Cells[row, 1].Value;
+                    if (row == 0 && value is string header &&
+                        string.Equals(header.Trim(), "Date", StringComparison.OrdinalIgnoreCase) &&
+                        (tasksValue == null || tasksValue is string taskHeader &&
+                            (string.IsNullOrWhiteSpace(taskHeader) || string.Equals(taskHeader.Trim(), "Tasks", StringComparison.OrdinalIgnoreCase))))
+                        continue;
                     if ((value == null || value is string dateText && string.IsNullOrWhiteSpace(dateText)) &&
                         (tasksValue == null || tasksValue is string taskText && string.IsNullOrWhiteSpace(taskText)))
                         continue;
@@ -2915,8 +2977,20 @@ namespace WebApi.Services
             var user2Functions = new Dictionary<string, List<AgentTask>>();
             var importedRows = new Dictionary<int, Account>();
             var importedRelationships = new Dictionary<string, (string ParentId, string SpouseId)>();
+            var firstDataRow = 0;
+            if (string.Equals(worksheet.Cells[0, 0].StringValue?.Trim(), "Title", StringComparison.OrdinalIgnoreCase))
+            {
+                var headers = new[] { "Title", "First Name", "Last Name", "Email", "Phone Number", "Date of Birth", "Password", "Tasks", "Team Group", "Parent Row", "Spouse Row" };
+                for (var column = 0; column < headers.Length; column++)
+                {
+                    var cell = worksheet.Cells[0, column];
+                    if (cell.IsFormula || !string.Equals(cell.StringValue?.Trim(), headers[column], StringComparison.OrdinalIgnoreCase))
+                        throw new AppException($"The account spreadsheet header in column {column + 1} must be '{headers[column]}'.");
+                }
+                firstDataRow = 1;
+            }
 
-            for (int row = 0; row <= worksheet.Cells.MaxDataRow; row++)
+            for (int row = firstDataRow; row <= worksheet.Cells.MaxDataRow; row++)
             {
                 var isEmpty = true;
                 for (int col = 0; col <= worksheet.Cells.MaxDataColumn; col++)

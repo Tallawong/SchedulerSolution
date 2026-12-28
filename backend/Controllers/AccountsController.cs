@@ -732,6 +732,23 @@ namespace WebApi.Controllers
         }
 
         [Authorize]
+        [HttpPost("timeslots-tasks/weekends/{year:int}")]
+        public ActionResult<TimeSlotTasks[]> GenerateWeekendTimeSlots(int year)
+        {
+            if (year < 1 || year > 9999)
+                return BadRequest("Year must be between 1 and 9999.");
+            try
+            {
+                return Ok(_accountService.GenerateWeekendTimeSlots(year));
+            }
+            catch (Exception ex)
+            {
+                log.LogError(ex, "Unable to generate weekend time slots for {Year}", year);
+                return BadRequest("Unable to generate weekend time slots.");
+            }
+        }
+
+        [Authorize]
         [HttpPost("timeslots-tasks")]
         public ActionResult<Boolean> DeleteTimeSlotsTasks(TimeSlotTasks tasks)
         {
@@ -744,6 +761,23 @@ namespace WebApi.Controllers
             catch (System.Exception ex)
             {
                 return BadRequest(ex.Message);
+            }
+        }
+
+        [Authorize]
+        [HttpDelete("timeslots-tasks")]
+        public IActionResult DeleteAllTimeSlots()
+        {
+            try
+            {
+                if (!_accountService.DeleteAllTimeSlots())
+                    return BadRequest("Unable to delete all time slots.");
+                return NoContent();
+            }
+            catch (Exception ex)
+            {
+                log.LogError(ex, "Unable to delete all time slots");
+                return BadRequest("Unable to delete all time slots.");
             }
         }
 

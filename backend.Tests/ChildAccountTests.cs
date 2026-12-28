@@ -134,20 +134,24 @@ public class ChildAccountTests
         }
     }
 
-    [Fact]
-    public void ImportCreatesFamilyRelationshipsAndSharedEmails()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ImportCreatesFamilyRelationshipsAndSharedEmails(bool withHeaders)
     {
         using var fixture = new Fixture();
         var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
         try
         {
             var workbook = new Workbook();
-            AddImportRow(workbook, 0, "parent", "family@example.test", 1);
-            AddImportRow(workbook, 1, "spouse", "family@example.test", 2, spouse: 1);
-            AddImportRow(workbook, 2, "child", "family@example.test", 3, parent: 1);
-            AddImportRow(workbook, 3, "sibling", "FAMILY@example.test", 4, parent: 1);
-            AddImportRow(workbook, 4, "grandchild", "family@example.test", 5, parent: 3);
-            AddImportRow(workbook, 5, "child", "family@example.test", 3, parent: 1);
+            var offset = withHeaders ? 1 : 0;
+            if (withHeaders) AddAccountHeaders(workbook);
+            AddImportRow(workbook, offset, "parent", "family@example.test", 1);
+            AddImportRow(workbook, offset + 1, "spouse", "family@example.test", 2, spouse: offset + 1);
+            AddImportRow(workbook, offset + 2, "child", "family@example.test", 3, parent: offset + 1);
+            AddImportRow(workbook, offset + 3, "sibling", "FAMILY@example.test", 4, parent: offset + 1);
+            AddImportRow(workbook, offset + 4, "grandchild", "family@example.test", 5, parent: offset + 3);
+            AddImportRow(workbook, offset + 5, "child", "family@example.test", 3, parent: offset + 1);
             workbook.Save(path);
             fixture.Service.UploadUserAccounts(path);
             fixture.Context.ChangeTracker.Clear();
@@ -162,6 +166,66 @@ public class ChildAccountTests
             Assert.Equal(parent.Id, accounts.Single(account => account.FirstName == "sibling").ParentAccountId);
             Assert.Equal(child.Id, accounts.Single(account => account.FirstName == "grandchild").ParentAccountId);
             Assert.Equal(2, child.UserFunctions.Count);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void AccountImportAcceptsCaseInsensitiveTrimmedHeaders()
+    {
+        using var fixture = new Fixture();
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            AddAccountHeaders(workbook);
+            for (var column = 0; column < 11; column++)
+                workbook.Worksheets[0].Cells[0, column].PutValue(" " + workbook.Worksheets[0].Cells[0, column].StringValue.ToLowerInvariant() + " ");
+            AddImportRow(workbook, 1, "person", "person@example.test", 1);
+            workbook.Save(path);
+            fixture.Service.UploadUserAccounts(path);
+            fixture.Context.ChangeTracker.Clear();
+            Assert.Equal("person", Assert.Single(fixture.Context.Accounts).FirstName);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData("invalid-header", "header in column 2")]
+    [InlineData("formula-header", "header in column 2")]
+    [InlineData("header-only", "spreadsheet is empty")]
+    [InlineData("header-parent", "parent must reference an earlier")]
+    [InlineData("header-spouse", "spouse must reference an earlier")]
+    [InlineData("header-period", "does not refer to an account row")]
+    public void AccountImportRejectsInvalidHeadersOrHeaderReferencesAndRollsBack(string scenario, string message)
+    {
+        using var fixture = new Fixture();
+        var existing = fixture.Service.Create(Request("existing"));
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            AddAccountHeaders(workbook);
+            if (scenario != "header-only") AddImportRow(workbook, 1, "person", "person@example.test", 1);
+            if (scenario == "invalid-header") workbook.Worksheets[0].Cells[0, 1].PutValue("Wrong");
+            if (scenario == "formula-header") workbook.Worksheets[0].Cells[0, 1].Formula = "=\"First Name\"";
+            if (scenario == "header-parent") workbook.Worksheets[0].Cells[1, 9].PutValue(1);
+            if (scenario == "header-spouse") workbook.Worksheets[0].Cells[1, 10].PutValue(1);
+            if (scenario == "header-period")
+            {
+                var sheet = workbook.Worksheets.Add("Unavailability");
+                sheet.Cells[0, 0].PutValue("User Row");
+                sheet.Cells[0, 1].PutValue("Start");
+                sheet.Cells[0, 2].PutValue("End");
+                sheet.Cells[1, 0].PutValue(1);
+                sheet.Cells[1, 1].PutValue("2026-10-01T08:00");
+                sheet.Cells[1, 2].PutValue("2026-10-01T09:00");
+            }
+            workbook.Save(path);
+            var error = Assert.Throws<AppException>(() => fixture.Service.UploadUserAccounts(path));
+            Assert.Contains(message, error.Message);
+            fixture.Context.ChangeTracker.Clear();
+            Assert.Equal(existing.Id, Assert.Single(fixture.Context.Accounts).Id);
         }
         finally { File.Delete(path); }
     }
@@ -235,24 +299,28 @@ public class ChildAccountTests
         finally { File.Delete(path); }
     }
 
-    [Fact]
-    public void AccountImportRestoresUnavailabilityUsingUsersWorksheetRows()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AccountImportRestoresUnavailabilityUsingUsersWorksheetRows(bool withHeaders)
     {
         using var fixture = new Fixture();
         var path = Path.Combine(Path.GetTempPath(), $"scheduler-import-{Guid.NewGuid():N}.xlsx");
         try
         {
             var workbook = new Workbook();
-            AddImportRow(workbook, 0, "first", "first@example.test", 1);
-            AddImportRow(workbook, 1, "second", "second@example.test", 2);
+            var offset = withHeaders ? 1 : 0;
+            if (withHeaders) AddAccountHeaders(workbook);
+            AddImportRow(workbook, offset, "first", "first@example.test", 1);
+            AddImportRow(workbook, offset + 1, "second", "second@example.test", 2);
             var unavailability = workbook.Worksheets.Add("Unavailability");
             unavailability.Cells[0, 0].PutValue("User Row");
             unavailability.Cells[0, 1].PutValue("Start");
             unavailability.Cells[0, 2].PutValue("End");
-            unavailability.Cells[1, 0].PutValue(2);
+            unavailability.Cells[1, 0].PutValue(offset + 2);
             unavailability.Cells[1, 1].PutValue("2026-10-03T09:00");
             unavailability.Cells[1, 2].PutValue("2026-10-03T11:00");
-            unavailability.Cells[2, 0].PutValue(1);
+            unavailability.Cells[2, 0].PutValue(offset + 1);
             unavailability.Cells[2, 1].PutValue("2026-10-01T08:00");
             unavailability.Cells[2, 2].PutValue("2026-10-01T10:00");
             workbook.Save(path);
@@ -408,8 +476,10 @@ public class ChildAccountTests
         finally { File.Delete(path); }
     }
 
-    [Fact]
-    public void ImportSkipsAdministratorDataButPreservesReferencesAndPeriods()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ImportSkipsAdministratorDataButPreservesReferencesAndPeriods(bool withHeaders)
     {
         using var fixture = new Fixture();
         var admin = fixture.Service.Create(Request("admin"));
@@ -422,17 +492,19 @@ public class ChildAccountTests
         try
         {
             var workbook = new Workbook();
-            AddImportRow(workbook, 0, "admin", "ADMIN@example.test", 1);
-            workbook.Worksheets[0].Cells[0, 6].PutValue("");
-            workbook.Worksheets[0].Cells[0, 7].PutValue("InvalidTask");
-            AddImportRow(workbook, 1, "child", "admin@example.test", 2, parent: 1);
+            var offset = withHeaders ? 1 : 0;
+            if (withHeaders) AddAccountHeaders(workbook);
+            AddImportRow(workbook, offset, "admin", "ADMIN@example.test", 1);
+            workbook.Worksheets[0].Cells[offset, 6].PutValue("");
+            workbook.Worksheets[0].Cells[offset, 7].PutValue("InvalidTask");
+            AddImportRow(workbook, offset + 1, "child", "admin@example.test", 2, parent: offset + 1);
             var sheet = workbook.Worksheets.Add("Unavailability");
             sheet.Cells[0, 0].PutValue("User Row");
             sheet.Cells[0, 1].PutValue("Start");
             sheet.Cells[0, 2].PutValue("End");
-            sheet.Cells[1, 0].PutValue(1);
+            sheet.Cells[1, 0].PutValue(offset + 1);
             sheet.Cells[1, 1].PutValue("ignored");
-            sheet.Cells[2, 0].PutValue(2);
+            sheet.Cells[2, 0].PutValue(offset + 2);
             sheet.Cells[2, 1].PutValue("2026-10-01T08:00");
             sheet.Cells[2, 2].PutValue("2026-10-01T10:00");
             workbook.Save(path);
@@ -579,6 +651,145 @@ public class ChildAccountTests
         finally { File.Delete(path); }
     }
 
+    [Theory]
+    [InlineData(2026, 156)]
+    [InlineData(2028, 159)]
+    [InlineData(2022, 157)]
+    [InlineData(2023, 158)]
+    public void WeekendGenerationCreatesConfiguredTimesAndPreservesExistingSlots(int year, int expectedCount)
+    {
+        using var fixture = new Fixture();
+        var first = Enumerable.Range(0, DateTime.IsLeapYear(year) ? 366 : 365)
+            .Select(day => new DateTime(year, 1, 1).AddDays(day))
+            .First(date => date.DayOfWeek == DayOfWeek.Saturday).AddHours(6);
+        var firstDate = first.ToString("dd-MM-yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        var previousMidnight = first.Date.ToString("dd-MM-yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        fixture.Context.TimeSlotsTasks.Add(new TimeSlotTasks { Date = firstDate, Tasks = "Reader" });
+        fixture.Context.TimeSlotsTasks.Add(new TimeSlotTasks { Date = previousMidnight, Tasks = "Legacy" });
+        fixture.Context.TimeSlotsTasks.Add(new TimeSlotTasks { Date = "01-01-2020 10:00", Tasks = "Other" });
+        fixture.Context.SaveChanges();
+
+        fixture.Service.GenerateWeekendTimeSlots(year);
+        fixture.Service.GenerateWeekendTimeSlots(year);
+        fixture.Context.ChangeTracker.Clear();
+        var slots = fixture.Context.TimeSlotsTasks.ToArray();
+        var expectedDates = Enumerable.Range(0, DateTime.IsLeapYear(year) ? 366 : 365)
+            .Select(day => new DateTime(year, 1, 1).AddDays(day))
+            .SelectMany(date => date.DayOfWeek switch
+            {
+                DayOfWeek.Saturday => new[] { date.AddHours(6) },
+                DayOfWeek.Sunday => new[] { date.AddHours(8).AddMinutes(30), date.AddHours(10) },
+                _ => Array.Empty<DateTime>()
+            })
+            .Select(date => date.ToString("dd-MM-yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture))
+            .OrderBy(date => date).ToArray();
+        var generated = slots.Where(slot => slot.Date.Contains($"-{year} ") && slot.Date != previousMidnight).ToArray();
+        Assert.Equal(expectedCount, generated.Length);
+        Assert.Equal(expectedDates, generated.Select(slot => slot.Date).OrderBy(date => date).ToArray());
+        Assert.Equal("Reader", Assert.Single(generated, slot => slot.Date == firstDate).Tasks);
+        Assert.All(generated.Where(slot => slot.Date != firstDate), slot => Assert.Equal(string.Empty, slot.Tasks));
+        Assert.Contains(slots, slot => slot.Date == previousMidnight && slot.Tasks == "Legacy");
+        Assert.Contains(slots, slot => slot.Date == "01-01-2020 10:00" && slot.Tasks == "Other");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(9999)]
+    public void WeekendGenerationSupportsCalendarYearBoundaries(int year)
+    {
+        using var fixture = new Fixture();
+        var slots = fixture.Service.GenerateWeekendTimeSlots(year);
+        Assert.NotEmpty(slots);
+        Assert.All(slots, slot => Assert.Equal(year, DateTime.ParseExact(slot.Date, "dd-MM-yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture).Year));
+    }
+
+    [Fact]
+    public void WeekendGenerationUsesConfiguredTimesAndAllowsOneDay()
+    {
+        using var fixture = new Fixture(weekendRules: new Dictionary<string, string?> { ["WeekendTimeSlots:Sunday:0"] = "14:15" });
+        var slots = fixture.Service.GenerateWeekendTimeSlots(2026);
+        Assert.Equal(52, slots.Length);
+        Assert.All(slots, slot => Assert.EndsWith(" 14:15", slot.Date));
+        Assert.Contains(slots, slot => slot.Date == "04-01-2026 14:15");
+    }
+
+    [Theory]
+    [InlineData("WeekendTimeSlots:Monday:0", "06:00")]
+    [InlineData("WeekendTimeSlots:Saturday:0", "24:00")]
+    [InlineData("WeekendTimeSlots:Saturday", "06:00")]
+    public void WeekendGenerationRejectsInvalidConfigurationWithoutChangingSlots(string key, string value)
+    {
+        using var fixture = new Fixture(weekendRules: new Dictionary<string, string?> { [key] = value });
+        fixture.Context.TimeSlotsTasks.Add(new TimeSlotTasks { Date = "01-01-2020 10:00", Tasks = "Reader" });
+        fixture.Context.SaveChanges();
+        Assert.Throws<InvalidOperationException>(() => fixture.Service.GenerateWeekendTimeSlots(2026));
+        fixture.Context.ChangeTracker.Clear();
+        Assert.Equal("01-01-2020 10:00", Assert.Single(fixture.Context.TimeSlotsTasks).Date);
+    }
+
+    [Fact]
+    public void WeekendGenerationRejectsMissingOrDuplicateRules()
+    {
+        using var missing = new Fixture(weekendRules: new Dictionary<string, string?>());
+        Assert.Throws<InvalidOperationException>(() => missing.Service.GenerateWeekendTimeSlots(2026));
+        using var duplicate = new Fixture(weekendRules: new Dictionary<string, string?>
+        {
+            ["WeekendTimeSlots:Saturday:0"] = "06:00",
+            ["WeekendTimeSlots:Saturday:1"] = "06:00"
+        });
+        Assert.Throws<InvalidOperationException>(() => duplicate.Service.GenerateWeekendTimeSlots(2026));
+        Assert.Empty(duplicate.Context.TimeSlotsTasks);
+    }
+
+    [Fact]
+    public void WeekendGenerationRollsBackOnFailure()
+    {
+        using var fixture = new Fixture();
+        fixture.Context.TimeSlotsTasks.Add(new TimeSlotTasks { Date = "01-01-2020 10:00", Tasks = "Reader" });
+        fixture.Context.SaveChanges();
+        fixture.Context.Database.ExecuteSqlRaw("CREATE TRIGGER FailWeekend BEFORE INSERT ON TimeSlotsTasks WHEN NEW.Date = '11-01-2026 08:30' BEGIN SELECT RAISE(FAIL, 'test failure'); END;");
+        Assert.ThrowsAny<Exception>(() => fixture.Service.GenerateWeekendTimeSlots(2026));
+        fixture.Context.ChangeTracker.Clear();
+        Assert.Equal("01-01-2020 10:00", Assert.Single(fixture.Context.TimeSlotsTasks).Date);
+    }
+
+    [Fact]
+    public void DeleteAllTimeSlotsRemovesEverySlotAndPreservesOtherData()
+    {
+        using var fixture = new Fixture();
+        var account = fixture.Service.Create(Request("existing"));
+        fixture.Context.AgentTaskConfigs.Add(new AgentTaskConfig { AgentTaskStr = "Reader" });
+        fixture.Context.TimeSlotsTasks.AddRange(
+            new TimeSlotTasks { Date = "01-01-2020 10:00", Tasks = "Reader" },
+            new TimeSlotTasks { Date = "01-01-2026 10:00", Tasks = "Reader Reader" });
+        fixture.Context.SaveChanges();
+
+        Assert.True(fixture.Service.DeleteAllTimeSlots());
+        fixture.Context.ChangeTracker.Clear();
+        Assert.Empty(fixture.Context.TimeSlotsTasks);
+        Assert.True(fixture.Context.Accounts.Any(item => item.Id == account.Id));
+        Assert.True(fixture.Context.AgentTaskConfigs.Any(item => item.AgentTaskStr == "Reader"));
+        Assert.True(fixture.Service.DeleteAllTimeSlots());
+    }
+
+    [Fact]
+    public void DeleteAllTimeSlotsRollsBackOnFailureAndReleasesLock()
+    {
+        using var fixture = new Fixture();
+        fixture.Context.TimeSlotsTasks.AddRange(
+            new TimeSlotTasks { Date = "01-01-2020 10:00", Tasks = "Reader" },
+            new TimeSlotTasks { Date = "01-01-2026 10:00", Tasks = "Reader Reader" });
+        fixture.Context.SaveChanges();
+        fixture.Context.Database.ExecuteSqlRaw("CREATE TRIGGER FailDelete BEFORE DELETE ON TimeSlotsTasks WHEN OLD.Date = '01-01-2026 10:00' BEGIN SELECT RAISE(FAIL, 'test failure'); END;");
+
+        Assert.ThrowsAny<Exception>(() => fixture.Service.DeleteAllTimeSlots());
+        fixture.Context.ChangeTracker.Clear();
+        Assert.Equal(2, fixture.Context.TimeSlotsTasks.Count());
+        fixture.Context.Database.ExecuteSqlRaw("DROP TRIGGER FailDelete;");
+        Assert.True(fixture.Service.DeleteAllTimeSlots());
+        Assert.Empty(fixture.Context.TimeSlotsTasks);
+    }
+
     [Fact]
     public void TimeSlotImportSkipsEmptyRowsAndPreservesRepeatedTasks()
     {
@@ -606,6 +817,64 @@ public class ChildAccountTests
             Assert.Equal(2, slots.Length);
             Assert.Contains(slots, slot => slot.Date == "17-09-2026 14:35" && slot.Tasks == "Reader Reader");
             Assert.Contains(slots, slot => slot.Date == "18-09-2026 09:00" && slot.Tasks == "Reader");
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData("Date", "Tasks")]
+    [InlineData(" date ", " tasks ")]
+    [InlineData("Date", null)]
+    public void TimeSlotImportAcceptsExportHeaders(string dateHeader, string? taskHeader)
+    {
+        using var fixture = new Fixture();
+        fixture.Context.AgentTaskConfigs.Add(new AgentTaskConfig { AgentTaskStr = "Reader" });
+        fixture.Context.TimeSlotsTasks.Add(new TimeSlotTasks { Date = "01-01-2020 10:00", Tasks = "Reader" });
+        fixture.Context.SaveChanges();
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-slots-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            var cells = workbook.Worksheets[0].Cells;
+            cells[0, 0].PutValue(dateHeader);
+            cells[0, 1].PutValue(taskHeader);
+            cells[1, 0].PutValue("17-09-2026 14:35");
+            cells[1, 1].PutValue("Reader Reader");
+            cells[2, 0].PutValue("18-09-2026 09:00");
+            workbook.Save(path);
+            fixture.Service.ImportTimeSlotsTasks(path);
+            fixture.Context.ChangeTracker.Clear();
+            var slots = fixture.Context.TimeSlotsTasks.ToArray();
+            Assert.Equal(2, slots.Length);
+            Assert.Contains(slots, slot => slot.Date == "17-09-2026 14:35" && slot.Tasks == "Reader Reader");
+            Assert.Contains(slots, slot => slot.Date == "18-09-2026 09:00" && slot.Tasks == string.Empty);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData("Date", "Tasks", null, "at least one time slot")]
+    [InlineData("Date", "Wrong", "17-09-2026 14:35", "Invalid date at row 1")]
+    [InlineData("Date", "Tasks", "not a date", "Invalid date at row 2")]
+    public void TimeSlotImportRejectsInvalidHeaderOrDataWithoutReplacingSlots(string dateHeader, string taskHeader, string? date, string message)
+    {
+        using var fixture = new Fixture();
+        fixture.Context.TimeSlotsTasks.Add(new TimeSlotTasks { Date = "01-01-2020 10:00", Tasks = "Reader" });
+        fixture.Context.SaveChanges();
+        var path = Path.Combine(Path.GetTempPath(), $"scheduler-slots-{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var workbook = new Workbook();
+            workbook.Worksheets[0].Cells[0, 0].PutValue(dateHeader);
+            workbook.Worksheets[0].Cells[0, 1].PutValue(taskHeader);
+            if (date != null) workbook.Worksheets[0].Cells[1, 0].PutValue(date);
+            workbook.Save(path);
+            var error = Assert.Throws<AppException>(() => fixture.Service.ImportTimeSlotsTasks(path));
+            Assert.Contains(message, error.Message);
+            fixture.Context.ChangeTracker.Clear();
+            var existing = Assert.Single(fixture.Context.TimeSlotsTasks);
+            Assert.Equal("01-01-2020 10:00", existing.Date);
+            Assert.Equal("Reader", existing.Tasks);
         }
         finally { File.Delete(path); }
     }
@@ -1075,6 +1344,13 @@ public class ChildAccountTests
         Assert.Throws<SqliteException>(() => fixture.Context.Database.ExecuteSqlRaw("UPDATE AspNetUsers SET SpouseAccountId = 'missing' WHERE Id = 'old'"));
     }
 
+    private static void AddAccountHeaders(Workbook workbook)
+    {
+        var headers = new[] { "Title", "First Name", "Last Name", "Email", "Phone Number", "Date of Birth", "Password", "Tasks", "Team Group", "Parent Row", "Spouse Row" };
+        for (var column = 0; column < headers.Length; column++)
+            workbook.Worksheets[0].Cells[0, column].PutValue(headers[column]);
+    }
+
     private static void AddImportRow(Workbook workbook, int row, string name, string email, int day, int? parent = null, int? spouse = null)
     {
         var cells = workbook.Worksheets[0].Cells;
@@ -1124,15 +1400,22 @@ public class ChildAccountTests
         public AccountService Service { get; }
         public RecordingEmailService Email { get; } = new();
 
-        public Fixture(bool migrate = true)
+        public Fixture(bool migrate = true, Dictionary<string, string?>? weekendRules = null)
         {
             var connectionString = $"Data Source={Guid.NewGuid():N};Mode=Memory;Cache=Shared;Foreign Keys=True";
             _connection = new SqliteConnection(connectionString);
             _connection.Open();
-            var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            var settings = new Dictionary<string, string?>
             {
                 ["ConnectionStrings:WebApiDatabase"] = connectionString
-            }).Build();
+            };
+            foreach (var rule in weekendRules ?? new Dictionary<string, string?>
+            {
+                ["WeekendTimeSlots:Saturday:0"] = "06:00",
+                ["WeekendTimeSlots:Sunday:0"] = "08:30",
+                ["WeekendTimeSlots:Sunday:1"] = "10:00"
+            }) settings.Add(rule.Key, rule.Value);
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
             var services = new ServiceCollection();
             services.AddLogging();
             services.AddSingleton<IConfiguration>(configuration);

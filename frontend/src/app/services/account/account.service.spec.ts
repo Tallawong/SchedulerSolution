@@ -411,7 +411,9 @@ describe('AccountService generated API wrapper', () => {
     ['generateSchedules', 'POST', '/generate-schedules', (s) => s.generateSchedules()],
     ['getTimeSlots', 'GET', '/timeslots-tasks', (s) => s.getTimeSlotsTasks()],
     ['setTimeSlots', 'PUT', '/timeslots-tasks', (s) => s.setTimeSlotsTasks(slots), slots],
+    ['generateWeekendTimeSlots', 'POST', '/timeslots-tasks/weekends/2026', (s) => s.generateWeekendTimeSlots(2026), null],
     ['deleteTimeSlots', 'POST', '/timeslots-tasks', (s) => s.deleteTimeSlotsTasks(slots), slots],
+    ['deleteAllTimeSlots', 'DELETE', '/timeslots-tasks', (s) => s.deleteAllTimeSlots()],
     [
       'getPoolForAccount',
       'GET',

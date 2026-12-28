@@ -16,6 +16,20 @@ Once the server is running, open your browser and navigate to `http://localhost:
 
 Select the **User** or **Admin** role in the tree and click **Add Account...** to create a top-level account. The selected role is the initial value and can be changed in the form. Select an existing account instead to create a child linked to it; children are created as users and cannot be assigned a spouse during creation. Children can have children of their own.
 
+Accounts export has bold, frozen headers in the `Users` worksheet: Title, First Name, Last Name, Email, Phone Number, Date of Birth, Password, Tasks, Team Group, Parent Row, and Spouse Row. Import accepts these headers (case-insensitive, ignoring surrounding spaces) and older headerless workbooks. Parent Row, Spouse Row, and Unavailability User Row always refer to actual Excel rows; new exports start account data at row 2. Do not add or remove a header manually without updating those references. Passwords remain blank in exports; supply passwords before importing or explicitly enable the testing password option. Existing administrator-exclusion and import-replacement behavior is unchanged.
+
+## Weekend time slots
+
+On the Time Slots page, choose a year and select **Generate weekend slots**. The server's `WeekendTimeSlots` configuration in `backend\appsettings.json` controls the times for each day, using 24-hour `HH:mm` values. The default is Saturday at 06:00 and Sunday at 08:30 and 10:00. Omit a day to generate none for it; at least one Saturday or Sunday time is required. Invalid or duplicate times are rejected. Configuration changes require the server to reload or restart.
+
+Generation includes past dates within the selected year and never creates dates outside that year. New slots have no tasks; existing slots at the same date and time are preserved, including previously generated midnight slots. Select a slot and add tasks before using it for scheduling.
+
+Time slots are displayed chronologically by default, including after updates. Use the column headings to choose a different sort order. **Delete All Time Slots** removes every saved time slot and its assigned tasks after confirmation; existing schedules are not deleted.
+
+The number of slots per page adjusts to the available height, including more than five when space permits. On narrow or very short screens, scrolling may still be needed to reach all controls.
+
+Time Slots import accepts the first worksheet with date/time in column A and optional space-separated tasks in column B. Use Excel date/time values or `dd-MM-yyyy HH:mm` text. The first row may contain `Date` and `Tasks` headers, so files produced by **Export to Excel** can be imported again; headerless files remain supported. Import replaces all existing time slots only after the spreadsheet passes validation.
+
 ## Code scaffolding
 
 Angular CLI includes powerful code scaffolding tools. To generate a new component, run:

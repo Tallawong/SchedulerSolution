@@ -82,7 +82,7 @@ export function accountExportRows(
   };
   accounts.filter(account => included.has(account.id)).forEach(visit);
 
-  const firstRowById = new Map(ordered.map((account, index) => [account.id, index + 1]));
+  const firstRowById = new Map(ordered.map((account, index) => [account.id, index + 2]));
   const rows: AccountExportRow[] = [];
   for (const account of ordered) {
     const parentRow = account.parentAccountId ? firstRowById.get(account.parentAccountId) : undefined;
@@ -120,18 +120,20 @@ export async function createAccountWorkbook(rows: AccountExportRow[]): Promise<A
   const workbook = await createExcelWorkbook();
   const sheet = workbook.addWorksheet('Users');
   sheet.columns = [
-    { key: 'title', width: 12 },
-    { key: 'firstName', width: 20 },
-    { key: 'lastName', width: 24 },
-    { key: 'email', width: 32 },
-    { key: 'phoneNumber', width: 16, style: { numFmt: '@' } },
-    { key: 'dob', width: 16, style: { numFmt: 'mm-dd-yy' } },
-    { key: 'password', width: 16, style: { numFmt: '@' } },
-    { key: 'tasks', width: 40 },
-    { key: 'group', width: 16, style: { numFmt: '@' } },
-    { key: 'parentRow', width: 14 },
-    { key: 'spouseRow', width: 14 },
+    { header: 'Title', key: 'title', width: 12 },
+    { header: 'First Name', key: 'firstName', width: 20 },
+    { header: 'Last Name', key: 'lastName', width: 24 },
+    { header: 'Email', key: 'email', width: 32 },
+    { header: 'Phone Number', key: 'phoneNumber', width: 16, style: { numFmt: '@' } },
+    { header: 'Date of Birth', key: 'dob', width: 16, style: { numFmt: 'mm-dd-yy' } },
+    { header: 'Password', key: 'password', width: 16, style: { numFmt: '@' } },
+    { header: 'Tasks', key: 'tasks', width: 40 },
+    { header: 'Team Group', key: 'group', width: 16, style: { numFmt: '@' } },
+    { header: 'Parent Row', key: 'parentRow', width: 14 },
+    { header: 'Spouse Row', key: 'spouseRow', width: 14 },
   ];
+  sheet.getRow(1).font = { bold: true };
+  sheet.views = [{ state: 'frozen', ySplit: 1 }];
   for (const row of rows) sheet.addRow([
     row.title, row.firstName, row.lastName, row.email, row.phoneNumber,
     row.dob, row.password, row.tasks, row.group, row.parentRow, row.spouseRow,
@@ -148,7 +150,7 @@ export async function createAccountWorkbook(rows: AccountExportRow[]): Promise<A
   rows.forEach((row, index) => {
     for (const period of row.unavailabilityPeriods) {
       unavailability.addRow({
-        userRow: index + 1,
+        userRow: index + 2,
         start: period.start,
         end: period.end,
       });

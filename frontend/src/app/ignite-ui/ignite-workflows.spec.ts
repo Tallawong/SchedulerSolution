@@ -32,7 +32,9 @@ describe('Ignite workflows', () => {
     deleteAgentTaskConfig: ReturnType<typeof vi.fn>;
     getTimeSlotsTasks: ReturnType<typeof vi.fn>;
     setTimeSlotsTasks: ReturnType<typeof vi.fn>;
+    generateWeekendTimeSlots: ReturnType<typeof vi.fn>;
     deleteTimeSlotsTasks: ReturnType<typeof vi.fn>;
+    deleteAllTimeSlots: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
     getAll: ReturnType<typeof vi.fn>;
     uploadAccountsFile: ReturnType<typeof vi.fn>;
@@ -53,7 +55,9 @@ describe('Ignite workflows', () => {
       deleteAgentTaskConfig: vi.fn(() => of(null)),
       getTimeSlotsTasks: vi.fn(() => of([slot])),
       setTimeSlotsTasks: vi.fn(() => of([slot])),
+      generateWeekendTimeSlots: vi.fn(() => of([slot])),
       deleteTimeSlotsTasks: vi.fn(() => of(null)),
+      deleteAllTimeSlots: vi.fn(() => of(undefined)),
       create: vi.fn(() => of({})),
       getAll: vi.fn(() => of([])),
       uploadAccountsFile: vi.fn(() => of(new HttpResponse({ status: 200 }))),
@@ -150,7 +154,140 @@ describe('Ignite workflows', () => {
     generate.mockRestore();
   });
 
+  it('saves missing weekend slots on request and updates the list after success', () => {
+    const response = new Subject<typeof slot[]>();
+    service.generateWeekendTimeSlots.mockReturnValue(response);
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    const button = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find(item => item.textContent?.trim() === 'Generate weekend slots')!;
+    expect(service.generateWeekendTimeSlots).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.generationYear.value).toBe(new Date().getFullYear());
+    fixture.componentInstance.generationYear.setValue(2028);
+    fixture.detectChanges();
+    button.click();
+    fixture.detectChanges();
+    expect(service.generateWeekendTimeSlots).toHaveBeenCalledWith(2028);
+    expect(button.disabled).toBe(true);
+    expect(document.body.classList.contains('time-slots-waiting')).toBe(true);
+    expect((fixture.nativeElement.querySelector('#weekend-year') as HTMLInputElement).readOnly).toBe(true);
+    expect(fixture.componentInstance.slots()).toEqual([slot]);
+    const weekend = { ...slot, date: '01-01-2028 06:00', tasks: '' };
+    response.next([slot, weekend]);
+    response.complete();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.slots()).toEqual([slot, weekend]);
+    expect(fixture.nativeElement.textContent).toContain('Existing slots were preserved.');
+    expect(button.disabled).toBe(false);
+    expect(document.body.classList.contains('time-slots-waiting')).toBe(false);
+  });
+
+  it.each([null, 0, 10000, 2026.5])('rejects invalid weekend generation year %s', year => {
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.generationYear.setValue(year);
+    fixture.detectChanges();
+    const button = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find(item => item.textContent?.trim() === 'Generate weekend slots')!;
+    expect(button.disabled).toBe(true);
+    fixture.componentInstance.generateWeekends();
+    fixture.detectChanges();
+    expect(service.generateWeekendTimeSlots).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('whole year');
+  });
+
+  it('reports an uncertain generation failure without discarding the displayed slots', () => {
+    service.generateWeekendTimeSlots.mockReturnValue(throwError(() => new Error('failed')));
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.generateWeekends();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.slots()).toEqual([slot]);
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Reload the page');
+    expect(fixture.componentInstance.busy()).toBe(false);
+    expect(document.body.classList.contains('time-slots-waiting')).toBe(false);
+  });
+
+  it('confirms all-pages deletion, supports cancel, and clears selection and counts only on success', async () => {
+    const response = new Subject<void>();
+    service.deleteAllTimeSlots.mockReturnValue(response);
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const grid = fixture.debugElement.query(By.directive(IgxGridComponent)).componentInstance as IgxGridComponent;
+    grid.selectRows([slot.date]);
+    component.select(slot);
+    fixture.detectChanges();
+    expect(grid.selectedRows).toContain(slot.date);
+    expect(component.counts.controls['Reader'].value).toBe(2);
+    const button = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find(item => item.textContent?.trim() === 'Delete All Time Slots')!;
+    button.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('across every page and year');
+    expect(fixture.nativeElement.textContent).toContain('assigned tasks');
+    component.cancelDelete();
+    component.delete();
+    expect(service.deleteAllTimeSlots).not.toHaveBeenCalled();
+    expect(document.body.classList.contains('time-slots-waiting')).toBe(false);
+    component.confirmDeleteAll();
+    component.delete();
+    fixture.detectChanges();
+    expect(service.deleteAllTimeSlots).toHaveBeenCalledOnce();
+    expect(button.disabled).toBe(true);
+    expect(document.body.classList.contains('time-slots-waiting')).toBe(true);
+    expect(component.slots()).toEqual([slot]);
+    expect(component.counts.controls['Reader'].value).toBe(2);
+    response.next();
+    response.complete();
+    fixture.detectChanges();
+    expect(component.slots()).toEqual([]);
+    expect(component.counts.controls['Reader'].value).toBe(0);
+    expect(grid.selectedRows).toEqual([]);
+    expect(button.disabled).toBe(true);
+    expect(document.body.classList.contains('time-slots-waiting')).toBe(false);
+    component.confirmDeleteAll();
+    component.delete();
+    expect(service.deleteAllTimeSlots).toHaveBeenCalledOnce();
+  });
+
+  it('preserves displayed slots and task counts when bulk deletion fails', () => {
+    service.deleteAllTimeSlots.mockReturnValue(throwError(() => new Error('failed')));
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.select(slot);
+    component.confirmDeleteAll();
+    component.delete();
+    fixture.detectChanges();
+    expect(component.slots()).toEqual([slot]);
+    expect(component.counts.controls['Reader'].value).toBe(2);
+    expect(component.busy()).toBe(false);
+    expect(document.body.classList.contains('time-slots-waiting')).toBe(false);
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Reload the page');
+  });
+
+  it.each(['generate', 'delete'])('restores the wait cursor when the component is destroyed during %s', operation => {
+    service.generateWeekendTimeSlots.mockReturnValue(NEVER);
+    service.deleteAllTimeSlots.mockReturnValue(NEVER);
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    if (operation === 'generate') {
+      fixture.componentInstance.generateWeekends();
+    } else {
+      fixture.componentInstance.confirmDeleteAll();
+      fixture.componentInstance.delete();
+    }
+    expect(document.body.classList.contains('time-slots-waiting')).toBe(true);
+    fixture.destroy();
+    expect(document.body.classList.contains('time-slots-waiting')).toBe(false);
+  });
+
   it('paginates time slots while preserving task counts', async () => {
+    vi.stubGlobal('innerWidth', 800);
+    vi.stubGlobal('innerHeight', 365);
     TestBed.overrideComponent(IgniteScheduleDateTimeComponent, { set: { template: '' } });
     const tasks = ['Reader', 'Greeter', 'Choir', 'Cleaner', 'Music', 'Hospitality', 'Steward', 'Welcome']
       .map((agentTaskStr) => ({ ...task, agentTaskStr }));
@@ -187,6 +324,57 @@ describe('Ignite workflows', () => {
     const actions = fixture.nativeElement.querySelector('.task-actions') as HTMLElement;
     expect(actions.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Add/Update');
     expect(hasBack(fixture.nativeElement)).toBe(false);
+  });
+
+  it('resizes Time Slots pagination to fit the viewport and retains all records', async () => {
+    const slots = Array.from({ length: 11 }, (_, index) => ({ ...slot, date: `${String(index + 1).padStart(2, '0')}-09-2026 14:35` }));
+    service.getTimeSlotsTasks.mockReturnValueOnce(of(slots));
+    vi.stubGlobal('innerWidth', 1440);
+    vi.stubGlobal('innerHeight', 900);
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const grid = fixture.nativeElement.querySelector('igx-grid') as HTMLElement;
+    const page = fixture.nativeElement.querySelector('.time-slot-page') as HTMLElement;
+    const panel = grid.parentElement!;
+    const host = page.parentElement!;
+    vi.stubGlobal('scrollY', 0);
+    for (const element of [panel, page, host]) {
+      element.style.paddingBottom = '0px';
+      element.style.borderBottomWidth = '0px';
+      element.style.marginBottom = '0px';
+    }
+    vi.spyOn(grid, 'getBoundingClientRect').mockReturnValue({ top: 580 } as DOMRect);
+    window.dispatchEvent(new Event('resize'));
+    fixture.detectChanges();
+    const paginator = fixture.debugElement.query(By.directive(IgxPaginatorComponent)).componentInstance as IgxPaginatorComponent;
+    expect(paginator.perPage).toBe(4);
+    expect(fixture.componentInstance.rowHeight).toBe(40);
+    expect(fixture.componentInstance.gridHeight()).toBe('314px');
+    expect(paginator.totalRecords).toBe(11);
+    paginator.nextPage();
+    fixture.detectChanges();
+    expect(paginator.page).toBe(1);
+    vi.stubGlobal('innerHeight', 700);
+    window.dispatchEvent(new Event('resize'));
+    fixture.detectChanges();
+    expect(paginator.perPage).toBe(1);
+    expect(paginator.totalRecords).toBe(11);
+    vi.stubGlobal('innerHeight', 1200);
+    window.dispatchEvent(new Event('resize'));
+    fixture.detectChanges();
+    expect(paginator.perPage).toBe(10);
+    expect(fixture.componentInstance.gridHeight()).toBe('620px');
+    vi.stubGlobal('innerWidth', 800);
+    window.dispatchEvent(new Event('resize'));
+    fixture.detectChanges();
+    expect(paginator.perPage).toBe(10);
+    vi.stubGlobal('innerHeight', 700);
+    window.dispatchEvent(new Event('resize'));
+    fixture.detectChanges();
+    expect(paginator.perPage).toBe(5);
+    expect(fixture.componentInstance.slots()).toEqual(slots);
+    fixture.destroy();
   });
 
   it('uses the same top spacing for Time Slots and Define Tasks', () => {
@@ -244,7 +432,7 @@ describe('Ignite workflows', () => {
     const grid = timeSlots.debugElement.query(By.directive(IgxGridComponent)).componentInstance as IgxGridComponent;
     const styles = readFileSync(resolve('src/app/core/styles/ignite-workflows.css'), 'utf8');
     const sharedStyles = readFileSync(resolve('src/styles.css'), 'utf8');
-    expect(grid.rowHeight).toBe(72);
+    expect(grid.rowHeight).toBe(40);
     expect(grid.rowSelection).toBe('single');
     expect(styles).not.toContain('slot-dates-grid');
     expect(sharedStyles).toContain('--igx-grid-header-size: 40px');
@@ -353,6 +541,36 @@ describe('Ignite workflows', () => {
     component.delete();
     expect(service.deleteTimeSlotsTasks).toHaveBeenCalledWith(slot);
     expect(service.getTimeSlotsTasks).toHaveBeenCalledTimes(2);
+  });
+
+  it('updates the displayed time slots in chronological order without changing response order', async () => {
+    const earlier = { ...slot, date: '31-12-2025 23:30' };
+    const sameDayEarlier = { ...slot, date: '02-01-2026 09:00' };
+    const sameDayLater = { ...slot, date: '02-01-2026 10:30' };
+    const later = { ...slot, date: '01-12-2026 10:30' };
+    const response = [later, sameDayLater, earlier, sameDayEarlier];
+    service.getTimeSlotsTasks.mockReturnValue(of(response));
+    service.setTimeSlotsTasks.mockReturnValue(of(response));
+    const fixture = TestBed.createComponent(IgniteTimeSlotsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const grid = fixture.debugElement.query(By.directive(IgxGridComponent)).componentInstance as IgxGridComponent;
+    const expected = [earlier, sameDayEarlier, sameDayLater, later];
+    expect(grid.data).toEqual(expected);
+    component.select(sameDayLater);
+    component.save();
+    fixture.detectChanges();
+    expect(service.setTimeSlotsTasks).toHaveBeenCalled();
+    expect(grid.data).toEqual(expected);
+    expect(component.slots()).toEqual(response);
+    grid.sort({ fieldName: 'date', dir: SortingDirection.Desc, ignoreCase: true });
+    fixture.detectChanges();
+    expect(grid.sortingExpressions[0].dir).toBe(SortingDirection.Desc);
+    component.save();
+    fixture.detectChanges();
+    expect(grid.sortingExpressions[0].dir).toBe(SortingDirection.Desc);
   });
 
   it('sorts Time Slot dates chronologically and enables sorting on data columns', () => {

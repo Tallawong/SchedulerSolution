@@ -11,18 +11,19 @@
     <summary>Spreadsheet requirements</summary>
     @if (isAccounts) {
       <ul>
-        <li>Use the first worksheet without a header row. Required for users: title, first name, last name, email, date of birth, and password.</li>
+        <li>Use the first worksheet. Exported headers are supported; older headerless files are also accepted. Columns A-K are Title, First Name, Last Name, Email, Phone Number, Date of Birth, Password, Tasks, Team Group, Parent Row, and Spouse Row.</li>
+        <li>Required for users: title, first name, last name, email, date of birth, and password. Exported passwords are blank; provide passwords before importing, or enable the testing option below.</li>
         <li>Rows matching existing administrators by email and date of birth are skipped; their names must match. These rows can still be used for family references.</li>
         <li>Tasks and team group are optional. A group requires a task.</li>
-        <li>Optional parent and spouse references use earlier worksheet row numbers. Spouse links are made both ways.</li>
+        <li>Optional parent and spouse references use earlier worksheet row numbers, including the header when present. Spouse links are made both ways.</li>
         <li>An optional <code>Unavailability</code> worksheet may have headers <code>User Row</code>, <code>Start</code>, and <code>End</code> in columns A-C. Each period's user row refers to the 1-based worksheet row in the first <code>Users</code> sheet; dates use <code>yyyy-MM-dd'T'HH:mm</code>.</li>
         <li>When the <code>Unavailability</code> worksheet is present, its periods replace periods for imported users; users without period rows have no periods after import. Administrator periods are unchanged.</li>
         <li>Shared email addresses require a parent or spouse relationship and different dates of birth. Blank rows are skipped.</li>
       </ul>
     } @else {
       <ul>
-        <li>Use a worksheet without a header row: date and time in column A, optional tasks in column B.</li>
-        <li>The task column may be blank or omitted. Blank rows are skipped.</li>
+        <li>Use the first worksheet: date and time in column A, optional tasks in column B. An optional first row with Date and Tasks headers is supported, including files from Export to Excel.</li>
+        <li>Use Excel date/time values or text in dd-MM-yyyy HH:mm format. The task column may be blank or omitted. Blank rows are skipped.</li>
       </ul>
     }
   </details>

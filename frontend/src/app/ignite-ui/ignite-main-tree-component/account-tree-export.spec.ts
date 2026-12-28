@@ -27,7 +27,7 @@ describe('account tree export', () => {
     ];
     const rows = accountExportRows(accounts, 'grand', label);
     expect(rows.map(row => row.firstName)).toEqual(['Root', 'Child', 'Grand']);
-    expect(rows.map(row => row.parentRow)).toEqual(['', 1, 2]);
+    expect(rows.map(row => row.parentRow)).toEqual(['', 2, 3]);
     const allRows = accountExportRows(accounts, '', label);
     expect(allRows.slice(0, 3).map(row => row.firstName)).toEqual(['Z Root', 'Root', 'Child']);
     expect(allRows.at(-1)?.firstName).toBe('A Root');
@@ -54,7 +54,7 @@ describe('account tree export', () => {
     expect(rows[0].firstName).toBe('Ada');
     expect(rows[0].spouseRow).toBe('');
     expect(rows[1].firstName).toBe('Sam');
-    expect(rows[1].spouseRow).toBe(1);
+    expect(rows[1].spouseRow).toBe(2);
     expect(rows.find(row => row.firstName === 'Single')).toBeUndefined();
   });
 
@@ -77,7 +77,7 @@ describe('account tree export', () => {
     const accounts = [adminParent, adminSpouse, child, partner, grandchild];
     const rows = accountExportRows(accounts, '', label);
     expect(rows.map(row => row.accountId)).toEqual(['child', 'partner', 'grandchild']);
-    expect(rows.map(row => row.parentRow)).toEqual(['', '', 1]);
+    expect(rows.map(row => row.parentRow)).toEqual(['', '', 2]);
     expect(rows.map(row => row.spouseRow)).toEqual(['', '', '']);
     expect(accountExportRows(accounts, 'admin-parent', label)).toEqual([]);
     expect(accountExportRows(accounts, 'child', label).map(row => row.accountId)).toEqual([
@@ -89,13 +89,13 @@ describe('account tree export', () => {
     ]);
     const workbook = new Workbook();
     await workbook.xlsx.load(await createAccountWorkbook(rows));
-    expect(workbook.getWorksheet('Users')!.rowCount).toBe(3);
+    expect(workbook.getWorksheet('Users')!.rowCount).toBe(4);
     const periods = workbook.getWorksheet('Unavailability')!;
     expect(periods.rowCount).toBe(2);
-    expect(periods.getRow(2).values).toEqual([undefined, 1, '2026-10-02T08:00', '2026-10-02T09:00']);
+    expect(periods.getRow(2).values).toEqual([undefined, 2, '2026-10-02T08:00', '2026-10-02T09:00']);
   });
 
-  it('writes all tasks into one import-style row and resolves parent references from row 1', () => {
+  it('writes all tasks into one import-style row and resolves parent references from row 2', () => {
     const parent = account('parent', 'Parent');
     parent.userFunctions = [
       {
@@ -120,7 +120,7 @@ describe('account tree export', () => {
       group: 'A',
       parentRow: '',
     });
-    expect(rows[1]).toMatchObject({ firstName: 'Child', tasks: '', group: '', parentRow: 1 });
+    expect(rows[1]).toMatchObject({ firstName: 'Child', tasks: '', group: '', parentRow: 2 });
   });
 
   it('references the corresponding Users worksheet row for each unavailability period', async () => {
@@ -136,8 +136,9 @@ describe('account tree export', () => {
     const sheet = workbook.getWorksheet('Unavailability')!;
     expect(sheet.rowCount).toBe(3);
     expect(sheet.getRow(1).values).toEqual([undefined, 'User Row', 'Start', 'End']);
-    expect(sheet.getRow(2).values).toEqual([undefined, 2, '2026-10-01T08:00', '2026-10-01T10:00']);
-    expect(sheet.getRow(3).values).toEqual([undefined, 2, '2026-10-03T09:00', '2026-10-03T11:00']);
+    expect(sheet.getRow(2).values).toEqual([undefined, 3, '2026-10-01T08:00', '2026-10-01T10:00']);
+    expect(sheet.getRow(3).values).toEqual([undefined, 3, '2026-10-03T09:00', '2026-10-03T11:00']);
+    expect(workbook.getWorksheet('Users')!.getCell('B3').value).toBe('Ada');
   });
 
   it('fails rather than silently exporting empty unavailability when API data is missing', () => {
@@ -157,7 +158,7 @@ describe('account tree export', () => {
     ).toThrow('circular parent relationship');
   });
 
-  it('creates the sample Users worksheet without headers using columns A–K', async () => {
+  it('creates the Users worksheet with bold frozen headers using columns A–K', async () => {
     const accounts = Array.from({ length: 1500 }, (_, i) =>
       account(`${i}`, i === 0 ? '=1+1' : `Person ${i}`),
     );
@@ -167,18 +168,21 @@ describe('account tree export', () => {
     const workbook = new Workbook();
     await workbook.xlsx.load(await createAccountWorkbook(rows));
     const sheet = workbook.getWorksheet('Users')!;
-    expect(sheet.rowCount).toBe(1500);
+    expect(sheet.rowCount).toBe(1501);
     expect(sheet.columnCount).toBe(11);
-    expect(sheet.getCell('A1').value).toBe('Mx');
-    expect(sheet.getCell('B1').value).toBe('=1+1');
-    expect(sheet.getCell('D1').value).toBe('0@example.com');
-    expect(sheet.getCell('E1').value).toBe('0123456789');
-    expect(sheet.getCell('F1').value).toEqual(new Date(2000, 0, 1));
-    expect(sheet.getCell('G1').value).toBe('');
-    expect(sheet.getCell('J1').value).toBe('');
-    expect(sheet.getCell('K1').value).toBe('');
-    expect(sheet.getCell('K2').value).toBe(1);
-    expect(sheet.getCell('B1500').value).toBe(rows[1499].firstName);
+    expect(sheet.getRow(1).values).toEqual([undefined, 'Title', 'First Name', 'Last Name', 'Email', 'Phone Number', 'Date of Birth', 'Password', 'Tasks', 'Team Group', 'Parent Row', 'Spouse Row']);
+    expect(sheet.getRow(1).font.bold).toBe(true);
+    expect(sheet.views[0]).toMatchObject({ state: 'frozen', ySplit: 1 });
+    expect(sheet.getCell('A2').value).toBe('Mx');
+    expect(sheet.getCell('B2').value).toBe('=1+1');
+    expect(sheet.getCell('D2').value).toBe('0@example.com');
+    expect(sheet.getCell('E2').value).toBe('0123456789');
+    expect(sheet.getCell('F2').value).toEqual(new Date(2000, 0, 1));
+    expect(sheet.getCell('G2').value).toBe('');
+    expect(sheet.getCell('J2').value).toBe('');
+    expect(sheet.getCell('K2').value).toBe('');
+    expect(sheet.getCell('K3').value).toBe(2);
+    expect(sheet.getCell('B1501').value).toBe(rows[1499].firstName);
     expect(workbook.worksheets.map(worksheet => worksheet.name)).toEqual([
       'Users',
       'Unavailability',
