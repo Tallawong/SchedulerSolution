@@ -36,6 +36,7 @@
         </div>
       </div>
       @if (counts.invalid && counts.touched) { <p class="error" role="alert">Task counts must be whole numbers between 0 and 10.</p> }
+      <p class="slot-save-message" role="status">{{ saveMessage() }}</p>
     </form>
     <section class="slot-panel" aria-labelledby="slot-dates-heading">
       <div class="time-slot-grid-heading">

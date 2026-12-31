@@ -71,6 +71,7 @@ h1, h2 { margin: 0 0 12px; }
 .time-slot-excel-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .time-slot-export-description { font-size: 0.875rem; }
 .time-slot-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+.slot-save-message { min-height: 1.5em; line-height: 1.5; }
 .time-slot-grid-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .time-slot-page .time-slot-workspace > .form-section.slot-panel { margin: 0; }
 .time-slot-page .slot-layout { gap: 8px; }

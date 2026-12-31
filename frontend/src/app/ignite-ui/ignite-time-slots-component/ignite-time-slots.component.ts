@@ -4,7 +4,9 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   afterEveryRender,
+  afterNextRender,
   computed,
   inject,
   signal,
@@ -67,6 +69,8 @@ export class IgniteTimeSlotsComponent {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+  private readonly paginator = viewChild(IgxPaginatorComponent);
   private readonly createWorkbook = inject(TIME_SLOT_WORKBOOK_EXPORTER);
   private readonly page = viewChild<ElementRef<HTMLElement>>('slotPage');
   private readonly gridElement = viewChild<IgxGridComponent, ElementRef<HTMLElement>>('slotGrid', { read: ElementRef });
@@ -84,6 +88,7 @@ export class IgniteTimeSlotsComponent {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly generationMessage = signal('');
+  readonly saveMessage = signal('');
   readonly pendingDelete = signal<TimeSlotsTasksDTO | null>(null);
   readonly pendingDeleteAll = signal(false);
   readonly generationYear = new FormControl<number | null>(new Date().getFullYear(), [Validators.required, Validators.min(1), Validators.max(9999), Validators.pattern(/^\d+$/)]);
@@ -224,7 +229,9 @@ export class IgniteTimeSlotsComponent {
       highlighted: false,
       isDeleting: false,
     };
+    const existed = this.slots().some(item => item.date === slot.date);
     this.error.set('');
+    this.saveMessage.set('');
     this.busy.set(true);
     this.service
       .setTimeSlotsTasks(slot)
@@ -237,10 +244,25 @@ export class IgniteTimeSlotsComponent {
         next: slots => {
           this.slots.set(slots);
           const selected = slots.find(item => item.date === slot.date);
-          if (selected) this.select(selected);
+          if (!selected) return;
+          this.select(selected);
+          this.saveMessage.set(`${existed ? 'Updated' : 'Added'} time slot ${slot.date}.`);
+          afterNextRender(() => this.reveal(slot.date), { injector: this.injector });
         },
         error: () => this.error.set('Unable to save the time slot.'),
       });
+  }
+
+  // Slots are ordered by date, so a saved one is often on a page other than the visible one.
+  private reveal(date: string): void {
+    const grid = this.grid();
+    const paginator = this.paginator();
+    if (!grid || !paginator) return;
+    const rows: TimeSlotsTasksDTO[] = grid.filteredSortedData ?? this.sortedSlots();
+    const index = rows.findIndex(row => row.date === date);
+    if (index < 0) return;
+    paginator.page = Math.floor(index / this.pageSize());
+    grid.selectRows([date], true);
   }
 
   generateWeekends(): void {
@@ -306,6 +328,7 @@ export class IgniteTimeSlotsComponent {
 
   confirmDelete(slot: TimeSlotsTasksDTO): void {
     if (this.busy()) return;
+    this.saveMessage.set('');
     this.pendingDeleteAll.set(false);
     this.pendingDelete.set(slot);
     this.dialog()?.open();
@@ -313,6 +336,7 @@ export class IgniteTimeSlotsComponent {
 
   confirmDeleteAll(): void {
     if (this.busy() || !this.loaded() || !this.slots().length) return;
+    this.saveMessage.set('');
     this.pendingDelete.set(null);
     this.pendingDeleteAll.set(true);
     this.dialog()?.open();
