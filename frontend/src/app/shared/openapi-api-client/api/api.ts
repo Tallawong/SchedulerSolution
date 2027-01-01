@@ -1,5 +1,7 @@
 export * from './accounts.service';
 import { AccountsService } from './accounts.service';
-export * from './schedulemeServer.service';
-import { SchedulemeServerService } from './schedulemeServer.service';
-export const APIS = [AccountsService, SchedulemeServerService];
+export * from './backend.service';
+import { BackendService } from './backend.service';
+export * from './unavailability.service';
+import { UnavailabilityService } from './unavailability.service';
+export const APIS = [AccountsService, BackendService, UnavailabilityService];

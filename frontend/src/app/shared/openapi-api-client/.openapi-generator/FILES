@@ -1,10 +1,12 @@
 .gitignore
+.openapi-generator-ignore
 README.md
 api.base.service.ts
 api.module.ts
 api/accounts.service.ts
 api/api.ts
-api/schedulemeServer.service.ts
+api/backend.service.ts
+api/unavailability.service.ts
 configuration.ts
 encoder.ts
 git_push.sh
@@ -24,6 +26,7 @@ model/dateFunctionTeam.ts
 model/dateFunctionTeamResponse.ts
 model/enableMfaRequest.ts
 model/forgotPasswordRequest.ts
+model/mfaResponse.ts
 model/models.ts
 model/refreshToken.ts
 model/registerRequest.ts
@@ -36,6 +39,8 @@ model/scheduleNoOfTimesAssigned.ts
 model/schedulePoolElement.ts
 model/schedulePoolElementsResponse.ts
 model/timeSlotTasks.ts
+model/unavailabilityPeriod.ts
+model/unavailabilityRequest.ts
 model/updateAgentTaskConfigRequest.ts
 model/updateScheduleRequest.ts
 model/updateUserFunctionRequest.ts
