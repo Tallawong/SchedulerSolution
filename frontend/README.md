@@ -22,7 +22,9 @@ Accounts export has bold, frozen headers in the `Users` worksheet: Title, First 
 
 On the Time Slots page, choose a year and select **Generate weekend slots**. The server's `WeekendTimeSlots` configuration in `backend\appsettings.json` controls the times for each day, using 24-hour `HH:mm` values. The default is Saturday at 06:00 and Sunday at 08:30 and 10:00. Omit a day to generate none for it; at least one Saturday or Sunday time is required. Invalid or duplicate times are rejected. Configuration changes require the server to reload or restart.
 
-Generation includes past dates within the selected year and never creates dates outside that year. New slots have no tasks; existing slots at the same date and time are preserved, including previously generated midnight slots. Select a slot and add tasks before using it for scheduling.
+`WeekendDefaultTasks` in `backend\appsettings.json` supplies optional default task lists for individual day/time pairs. Each entry has a `Time` matching `WeekendTimeSlots` and a `Tasks` array, for example `{ "Time": "08:30", "Tasks": [ "Reader1", "Reader2", "Reader2" ] }`. Task names must match existing task configurations exactly. Repeat a name to request multiple people, up to 10 per task. Omitted entries and empty arrays produce slots without tasks. Invalid names, duplicate entries and times not present in `WeekendTimeSlots` are rejected; update the defaults when changing the configured times.
+
+Generation includes past dates within the selected year and never creates dates outside that year. Defaults apply only to newly created slots; existing slots at the same date and time are preserved, including their tasks and previously generated midnight slots. Select a slot to adjust its tasks before using it for scheduling.
 
 Time slots are displayed chronologically by default, including after updates. Use the column headings to choose a different sort order. **Delete All Time Slots** removes every saved time slot and its assigned tasks after confirmation; existing schedules are not deleted.
 

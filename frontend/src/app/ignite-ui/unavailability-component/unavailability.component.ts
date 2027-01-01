@@ -70,9 +70,25 @@ export class UnavailabilityComponent implements OnInit {
     return !!start && !!end && toDateTime(start).isValid && toDateTime(end).isValid && start < end;
   }
 
+  isSelected(period: UnavailabilityPeriod): boolean {
+    const { start, end } = this.form.getRawValue();
+    return period.start === start && period.end === end;
+  }
+
+  get alreadyRecorded(): boolean {
+    return this.periods().some(period => this.isSelected(period));
+  }
+
+  select(period: UnavailabilityPeriod): void {
+    if (this.busy()) return;
+    this.error.set('');
+    if (this.isSelected(period)) this.form.reset();
+    else this.form.setValue({ start: period.start, end: period.end });
+  }
+
   add(): void {
     this.form.markAllAsTouched();
-    if (this.busy() || !this.validRange) return;
+    if (this.busy() || !this.validRange || this.alreadyRecorded) return;
     this.error.set('');
     this.busy.set(true);
     this.service

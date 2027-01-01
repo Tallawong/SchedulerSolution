@@ -8,16 +8,16 @@
     <form [formGroup]="form" (ngSubmit)="add()" class="period-form">
       <label>From <input type="datetime-local" formControlName="start" /></label>
       <label>Until <input type="datetime-local" formControlName="end" /></label>
-      <button igxButton="contained" class="add-button" type="submit" [disabled]="busy() || !validRange">Add period</button>
+      <button igxButton="contained" class="add-button" type="submit" [disabled]="busy() || !validRange || alreadyRecorded">Add period</button>
     </form>
     @if (form.touched && !validRange) { <p class="error" role="alert">Enter a start and an end after the start.</p> }
     @if (periods().length === 0) { <p>No unavailability periods recorded.</p> }
     @else {
       <ul class="period-list">
         @for (period of periods(); track period.id) {
-          <li>
+          <li [class.selected]="isSelected(period)" (click)="select(period)">
             <div>
-              <span>{{ display(period.start) }} to {{ display(period.end) }} (end exclusive)</span>
+              <span class="period-select" role="button" tabindex="0" [attr.aria-pressed]="isSelected(period)" (keydown.enter)="select(period)" (keydown.space)="$event.preventDefault(); select(period)">{{ display(period.start) }} to {{ display(period.end) }} (end exclusive)</span>
               @if (conflicts(period); as overlapping) {
                 @if (overlapping.length) {
                   <p class="warning" role="status">Existing assignments overlap this period and have not been removed:</p>
@@ -25,7 +25,7 @@
                 }
               }
             </div>
-            <button igxButton="flat" type="button" [disabled]="busy()" (click)="remove(period)" [attr.aria-label]="'Delete period ' + display(period.start) + ' to ' + display(period.end)">Delete</button>
+            <button igxButton="flat" type="button" [disabled]="busy()" (click)="$event.stopPropagation(); remove(period)" [attr.aria-label]="'Delete period ' + display(period.start) + ' to ' + display(period.end)">Delete</button>
           </li>
         }
       </ul>

@@ -53,12 +53,34 @@ describe('UnavailabilityComponent', () => {
     const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     http.expectOne(url).flush([period]);
-    fixture.componentInstance.form.setValue({ start: period.start, end: period.end });
+    fixture.componentInstance.form.setValue({ start: period.start, end: '2026-09-17T17:00' });
     fixture.componentInstance.add();
     http.expectOne(url).flush({}, { status: 500, statusText: 'Error' });
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Unable to save the unavailability period');
     expect(fixture.componentInstance.periods()).toEqual([period]);
+    http.verify();
+  });
+
+  it('fills From and Until from a clicked row without adding a duplicate', () => {
+    const fixture = TestBed.createComponent(UnavailabilityComponent);
+    fixture.componentRef.setInput('accountId', 'account-1');
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne(url).flush([period]);
+    fixture.detectChanges();
+    const row: HTMLLIElement = fixture.nativeElement.querySelector('.period-list > li');
+    row.click();
+    fixture.detectChanges();
+    const inputs: NodeListOf<HTMLInputElement> = fixture.nativeElement.querySelectorAll('input');
+    expect([inputs[0].value, inputs[1].value]).toEqual([period.start, period.end]);
+    expect(row.classList).toContain('selected');
+    expect(fixture.nativeElement.querySelector('.add-button').disabled).toBe(true);
+    fixture.componentInstance.add();
+    row.click();
+    fixture.detectChanges();
+    expect([inputs[0].value, inputs[1].value]).toEqual(['', '']);
+    expect(row.classList).not.toContain('selected');
     http.verify();
   });
 

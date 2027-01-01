@@ -1935,6 +1935,7 @@ namespace WebApi.Services
             semaphoreObject.Wait();
             try
             {
+                var defaultTasks = GetWeekendDefaultTasks(rules);
                 using var transaction = _context.Database.BeginTransaction();
                 var existing = _context.TimeSlotsTasks.ToArray();
                 var dates = existing.Select(slot => slot.Date).ToHashSet(StringComparer.Ordinal);
@@ -1948,7 +1949,10 @@ namespace WebApi.Services
                     {
                         var key = date.Add(time).ToString(ConstantsDefined.DateTimeFormat, CultureInfo.InvariantCulture);
                         if (dates.Add(key))
-                            _context.TimeSlotsTasks.Add(new TimeSlotTasks { Date = key, Tasks = string.Empty });
+                        {
+                            defaultTasks.TryGetValue((date.DayOfWeek, time), out var tasks);
+                            _context.TimeSlotsTasks.Add(new TimeSlotTasks { Date = key, Tasks = tasks ?? string.Empty });
+                        }
                     }
                 }
                 _context.SaveChanges();
@@ -1990,6 +1994,50 @@ namespace WebApi.Services
             if (rules.Count == 0)
                 throw new InvalidOperationException("WeekendTimeSlots must specify at least one Saturday or Sunday time.");
             return rules;
+        }
+
+        private Dictionary<(DayOfWeek Day, TimeSpan Time), string> GetWeekendDefaultTasks(Dictionary<DayOfWeek, List<TimeSpan>> rules)
+        {
+            var defaults = new Dictionary<(DayOfWeek, TimeSpan), string>();
+            var section = _configuration.GetSection("WeekendDefaultTasks");
+            if (section.Value != null)
+                throw new InvalidOperationException("WeekendDefaultTasks must contain Saturday or Sunday lists.");
+
+            var validTasks = GetTasksArray().Concat(GetGroupTasksArray()).ToHashSet(StringComparer.Ordinal);
+            foreach (var day in section.GetChildren())
+            {
+                if ((!day.Key.Equals("Saturday", StringComparison.OrdinalIgnoreCase) && !day.Key.Equals("Sunday", StringComparison.OrdinalIgnoreCase)) || day.Value != null)
+                    throw new InvalidOperationException($"Invalid WeekendDefaultTasks day '{day.Key}'.");
+                var dayOfWeek = Enum.Parse<DayOfWeek>(day.Key, true);
+                foreach (var entry in day.GetChildren())
+                {
+                    if (!int.TryParse(entry.Key, NumberStyles.None, CultureInfo.InvariantCulture, out _) || entry.Value != null ||
+                        entry.GetChildren().Any(child => !child.Key.Equals("Time", StringComparison.OrdinalIgnoreCase) && !child.Key.Equals("Tasks", StringComparison.OrdinalIgnoreCase)) ||
+                        !TimeOnly.TryParseExact(entry["Time"], "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ||
+                        entry.GetSection("Time").GetChildren().Any())
+                        throw new InvalidOperationException($"Invalid WeekendDefaultTasks entry for {day.Key}. Use a Time in HH:mm format and a Tasks array.");
+                    var slot = (dayOfWeek, time.ToTimeSpan());
+                    if (!rules.TryGetValue(dayOfWeek, out var times) || !times.Contains(slot.Item2))
+                        throw new InvalidOperationException($"WeekendDefaultTasks time {day.Key} {time:HH:mm} is not configured in WeekendTimeSlots.");
+                    var tasksSection = entry.GetSection("Tasks");
+                    // The JSON configuration provider represents an empty array as an empty value.
+                    if (!string.IsNullOrEmpty(tasksSection.Value))
+                        throw new InvalidOperationException($"WeekendDefaultTasks tasks for {day.Key} {time:HH:mm} must be an array.");
+                    var tasks = new List<string>();
+                    foreach (var task in tasksSection.GetChildren())
+                    {
+                        if (!int.TryParse(task.Key, NumberStyles.None, CultureInfo.InvariantCulture, out _) || task.GetChildren().Any() ||
+                            string.IsNullOrWhiteSpace(task.Value) || task.Value.Any(char.IsWhiteSpace) || !validTasks.Contains(task.Value))
+                            throw new InvalidOperationException($"Invalid task in WeekendDefaultTasks for {day.Key} {time:HH:mm}. Tasks must match configured task names.");
+                        tasks.Add(task.Value);
+                    }
+                    if (tasks.GroupBy(task => task, StringComparer.Ordinal).Any(group => group.Count() > 10))
+                        throw new InvalidOperationException($"WeekendDefaultTasks for {day.Key} {time:HH:mm} cannot contain more than 10 of the same task.");
+                    if (!defaults.TryAdd(slot, string.Join(" ", tasks)))
+                        throw new InvalidOperationException($"Duplicate WeekendDefaultTasks time for {day.Key}: {time:HH:mm}.");
+                }
+            }
+            return defaults;
         }
 
         public Boolean DeleteTimeSlotsTasks(TimeSlotTasks slotFromClient)

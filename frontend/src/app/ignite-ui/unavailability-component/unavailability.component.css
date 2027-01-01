@@ -12,6 +12,10 @@ h2 { margin: 0 0 8px; }
 .add-button:not(:disabled) { background: linear-gradient(90deg, #6a11cb, #2575fc); }
 .period-list { margin: 12px 0 0; padding: 0; list-style: none; }
 .period-list > li { display: flex; align-items: start; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid #d6dbe8; }
+.period-list > li { cursor: pointer; }
+.period-list > li.selected { background: #e4eaf8; }
+/* Overrides the global [role='button'] colours, which also use !important. */
+.period-list > li:not(.selected) .period-select { background: transparent !important; color: inherit !important; }
 .period-list ul { margin: 4px 0; }
 .error { color: #a11b1b; }
 .warning { margin: 4px 0; color: #8a4b00; }

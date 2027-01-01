@@ -713,6 +713,85 @@ public class ChildAccountTests
         Assert.Contains(slots, slot => slot.Date == "04-01-2026 14:15");
     }
 
+    [Fact]
+    public void WeekendGenerationAppliesDefaultsPerDayAndTimeOnlyToNewSlots()
+    {
+        using var fixture = new Fixture(weekendRules: new Dictionary<string, string?>
+        {
+            ["WeekendTimeSlots:Saturday:0"] = "06:00",
+            ["WeekendTimeSlots:Sunday:0"] = "06:00",
+            ["WeekendTimeSlots:Sunday:1"] = "10:00",
+            ["WeekendDefaultTasks:Saturday:0:Time"] = "06:00",
+            ["WeekendDefaultTasks:Saturday:0:Tasks:0"] = "DefaultReader",
+            ["WeekendDefaultTasks:Saturday:0:Tasks:1"] = "DefaultReader",
+            ["WeekendDefaultTasks:Sunday:0:Time"] = "06:00",
+            ["WeekendDefaultTasks:Sunday:0:Tasks:0"] = "DefaultChoir"
+        });
+        fixture.Context.AgentTaskConfigs.AddRange(
+            new AgentTaskConfig { AgentTaskStr = "DefaultReader" },
+            new AgentTaskConfig { AgentTaskStr = "DefaultChoir", IsGroup = true });
+        fixture.Context.TimeSlotsTasks.Add(new TimeSlotTasks { Date = "03-01-2026 06:00", Tasks = "Existing" });
+        fixture.Context.SaveChanges();
+
+        fixture.Service.GenerateWeekendTimeSlots(2026);
+        fixture.Service.GenerateWeekendTimeSlots(2026);
+        fixture.Context.ChangeTracker.Clear();
+        var slots = fixture.Context.TimeSlotsTasks.ToArray();
+        Assert.Equal("Existing", Assert.Single(slots, slot => slot.Date == "03-01-2026 06:00").Tasks);
+        Assert.Equal("DefaultReader DefaultReader", Assert.Single(slots, slot => slot.Date == "10-01-2026 06:00").Tasks);
+        Assert.Equal("DefaultChoir", Assert.Single(slots, slot => slot.Date == "04-01-2026 06:00").Tasks);
+        Assert.Equal(string.Empty, Assert.Single(slots, slot => slot.Date == "04-01-2026 10:00").Tasks);
+    }
+
+    [Fact]
+    public void WeekendGenerationAcceptsEmptyDefaultTaskArraysFromJson()
+    {
+        const string json = "{\"WeekendTimeSlots\":{\"Saturday\":[\"06:00\"]},\"WeekendDefaultTasks\":{\"Saturday\":[{\"Time\":\"06:00\",\"Tasks\":[]}]}}";
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
+        var configuration = new ConfigurationBuilder().AddJsonStream(stream).Build();
+        var rules = configuration.AsEnumerable().ToDictionary(item => item.Key, item => item.Value);
+        using var fixture = new Fixture(weekendRules: rules);
+
+        var slots = fixture.Service.GenerateWeekendTimeSlots(2026);
+        Assert.NotEmpty(slots);
+        Assert.All(slots, slot => Assert.Equal(string.Empty, slot.Tasks));
+    }
+
+    [Theory]
+    [InlineData("WeekendDefaultTasks:Monday:0:Time", "06:00")]
+    [InlineData("WeekendDefaultTasks:Saturday:0:Time", "07:00")]
+    [InlineData("WeekendDefaultTasks:Saturday:0:Tasks:0", "Unknown")]
+    [InlineData("WeekendDefaultTasks:Saturday:0:Tasks", "Reader")]
+    [InlineData("WeekendDefaultTasks:Saturday:0:Other", "value")]
+    public void WeekendGenerationRejectsInvalidDefaultsWithoutChangingSlots(string key, string value)
+    {
+        var rules = new Dictionary<string, string?>
+        {
+            ["WeekendTimeSlots:Saturday:0"] = "06:00",
+            ["WeekendDefaultTasks:Saturday:0:Time"] = "06:00"
+        };
+        rules[key] = value;
+        using var fixture = new Fixture(weekendRules: rules);
+        fixture.Context.TimeSlotsTasks.Add(new TimeSlotTasks { Date = "01-01-2020 10:00", Tasks = "Existing" });
+        fixture.Context.SaveChanges();
+        Assert.Throws<InvalidOperationException>(() => fixture.Service.GenerateWeekendTimeSlots(2026));
+        fixture.Context.ChangeTracker.Clear();
+        Assert.Equal("Existing", Assert.Single(fixture.Context.TimeSlotsTasks).Tasks);
+    }
+
+    [Fact]
+    public void WeekendGenerationRejectsDuplicateDefaultTimes()
+    {
+        using var fixture = new Fixture(weekendRules: new Dictionary<string, string?>
+        {
+            ["WeekendTimeSlots:Saturday:0"] = "06:00",
+            ["WeekendDefaultTasks:Saturday:0:Time"] = "06:00",
+            ["WeekendDefaultTasks:Saturday:1:Time"] = "06:00"
+        });
+        Assert.Throws<InvalidOperationException>(() => fixture.Service.GenerateWeekendTimeSlots(2026));
+        Assert.Empty(fixture.Context.TimeSlotsTasks);
+    }
+
     [Theory]
     [InlineData("WeekendTimeSlots:Monday:0", "06:00")]
     [InlineData("WeekendTimeSlots:Saturday:0", "24:00")]
